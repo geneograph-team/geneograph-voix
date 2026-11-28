@@ -11,8 +11,8 @@ The main use case is historical church records: given names, surnames,
 patronymics, dates, family roles, places, page numbers and other record details.
 The primary audience is Russian- and Ukrainian-speaking archival researchers,
 genealogists and volunteer indexers. Russian speech recognition is the initial
-optimization focus; Ukrainian speech quality and localization requirements
-need further definition and testing.
+optimization focus. Ukrainian speech quality and model coverage need further
+definition and testing; UI language coverage is independent of recognition.
 
 ## Product principles
 
@@ -51,10 +51,24 @@ uncertainty handling, independent tables and reusable templates. Include an
 embedded archival image viewer with split workspace and navigation in the
 first release; reference existing local files only, never manage or copy
 source images. Reuse the GeneoGraph prototype's dark/light palette without
-assuming its web architecture or a finalized layout.
+assuming its web architecture or a finalized layout. Light, Dark and System
+modes are required, with System as default and live theme switching.
+English, Russian and Ukrainian interfaces are first-release requirements;
+Polish is P1 and additional languages are contribution-driven. Interface
+language is independent of recognition language; live switching is preferred
+where practical. All core translations and themes work offline.
+
+Preserve useful current indexing workflows without preserving the old
+implementation: continuous listening while navigating, column-specific
+append/replace (including multi-utterance long fields), configurable separate
+archival counters such as male/female sequences, safe whole-record sorting,
+layout scaling and column-width reset. Keep many-to-many glossary mapping,
+make quick vocabulary additions practical, and distinguish recognition repair
+from explicitly configured grammatical normalization. Never force an uncertain
+name, grammatical form or sex category. See [technical research](technical-research.md).
 
 Use hybrid managed storage and portable projects, session-only undo/redo,
-and standard CSV/XLSX exchange. Legacy test-build compatibility is not
+and standard CSV/XLSX exchange with schema-only and full-data import. Legacy test-build compatibility is not
 required; leave old files untouched and support schema migration for future
 public versions. Direct microphone input is the release scope; audio-file
 transcription is deferred.

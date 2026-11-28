@@ -37,14 +37,21 @@ that current code conforms; exact tools/configuration require validation.
 - Keep runtime/model/device/precision separate and validate capabilities.
   Recover GPU errors explicitly, never silently downgrade quality.
 - Keyboard-first focus, accessible status, scalable layouts, shared theme
-  tokens and localization independent of persistent IDs.
+  tokens and localization independent of persistent IDs. Use Qt translation
+  contexts, placeholders and plural forms; no hardcoded translatable fragments
+  or scattered color constants. Reuse semantic palette roles and preserve
+  focus, pending edits and recognition state during live language/theme
+  changes. See [#12](https://github.com/geneograph-team/geneograph-voix/issues/12).
 
 ## Data and correction
 
 - Exact historical text is authoritative. Separate raw recognition,
   suggestions, confirmed values and derived normalization. Preserve leading
   zeros, Unicode, partial dates and unknown names; do not silently invent
-  facts. Deterministic correction with consistent ambiguity safeguards.
+  facts. Deterministic correction with consistent ambiguity safeguards;
+  distinguish error repair from explicit grammatical normalization. Preserve
+  whole-record associations when sorting and stable identities during counters,
+  append operations and schema-only/full-data imports.
 - Stable IDs and schema contracts, transactional edit commands and bounded
   session undo; versioned future migrations, backups, explicit errors.
   Legacy test-build compatibility not required; leave old data untouched.

@@ -8,7 +8,8 @@ will choose engines, fixtures and tooling; see the
 
 Use matched archival field recordings/reference text, including Russian
 given names, surnames, patronymics, historical and uncommon forms, dates,
-places, comments, short pauses, silence and noise. Define Ukrainian
+places, comments, inflected names, natural ё and stress, split/merged words,
+long godparent/family descriptions, short pauses, silence and noise. Define Ukrainian
 evaluation scope explicitly before claiming quality for it. Use synthetic,
 appropriately licensed or explicitly authorized data. Private inputs remain
 local; record anonymized aggregate results only.
