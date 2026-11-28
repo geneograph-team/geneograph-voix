@@ -20,8 +20,9 @@ implementation, and update documentation alongside the change.
 | docs/coding-principles.md | Recommended Python/Qt coding and verification standards for the candidate architecture |
 | docs/roadmap.md (planned) | Approved release scope, stages, dependencies and milestone gates |
 | docs/git-branching-model.md / docs/git-commit-style.md | ChatGPT connected GitHub PR workflow |
-| docs/data-contract.md (planned) | Data invariants, schemas and compatibility policy after architecture planning |
-| docs/decisions/ (planned) | Significant approved architecture decisions and rationale |
+| docs/architecture.md | Approved target architecture, decisions and rationale, module boundaries, lifecycle and open interface questions |
+| docs/data-contract.md | Approved logical entities, data invariants, portability and recovery; physical schema pending validation |
+| docs/decisions/ (when needed) | Focused significant decisions that warrant separate records; do not duplicate the architecture or data contract |
 | tests/README.md | Test layout, execution and privacy conventions |
 | benchmarks/README.md | Comparative evaluation protocol and evidence conventions |
 | openspec/README.md and openspec/config.yaml | OpenSpec lifecycle and compact project context |
@@ -44,8 +45,9 @@ issue backlogs. Record verification limits and maintain traceability.
 
 The initial baseline is based on founder direction, testing feedback and
 static inspection of the pushed source. Preliminary research is consolidated
-in [technical research](technical-research.md); final architecture decisions
-and the implementation roadmap remain separate future work. OpenSpec is adopted as the lightweight specification workflow; follow its
+in [technical research](technical-research.md); approved architecture and logical data decisions are in [target architecture](architecture.md)
+and [data contract](data-contract.md). Detailed interfaces, physical schema,
+validation and the implementation roadmap remain separate future work. OpenSpec is adopted as the lightweight specification workflow; follow its
 [guide](../openspec/README.md). No CLI installation or CI integration is assumed.
 
 When a change moves source or changes an ownership boundary, update the source

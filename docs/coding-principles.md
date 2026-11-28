@@ -4,6 +4,8 @@
 [#4](https://github.com/geneograph-team/geneograph-voix/issues/4). Not a claim
 that current code conforms; exact tools/configuration require validation.
 [AGENTS.md](../AGENTS.md) governs permissions, review and protected operations.
+Follow approved [architecture](architecture.md) and [data contract](data-contract.md)
+when designing new modules; tools and exact interfaces remain provisional.
 
 ## Python and maintainability
 
@@ -17,7 +19,9 @@ that current code conforms; exact tools/configuration require validation.
 - Prefer cohesive capability modules, clear ownership and constructor
   dependencies; no speculative abstractions, giant UI controller, mutable
   global snapshots, import-time heavy I/O or arbitrary module-size quotas.
-  Comment non-obvious constraints, units, lifecycle and decisions.
+  Explicit coordinators, direct calls and typed events; threads first,
+  processes only with evidence. Comment non-obvious constraints, units,
+  lifecycle and decisions.
 - Reproducible pinned dependencies via pyproject.toml/lock workflow (uv
   candidate). Separate runtime and development dependencies; audit
   redistribution, OS support and native libraries. No network on startup
@@ -33,7 +37,9 @@ that current code conforms; exact tools/configuration require validation.
   queued events. Verify binding GIL behavior rather than assuming it.
 - Bound buffers/caches, explicit thread/resource ownership, session/utterance
   identity, cancellation and stale result rejection. No blocking audio
-  callback, no duplicate final commits or wrong-cell writes.
+  callback, no duplicate final commits or wrong-cell writes. Recognition is
+  bound to the original intended cell, not current selection; conflict-check
+  before insertion. Manual and voice edits use the same transactional commands.
 - Keep runtime/model/device/precision separate and validate capabilities.
   Recover GPU errors explicitly, never silently downgrade quality.
 - Keyboard-first focus, accessible status, scalable layouts, shared theme
@@ -55,8 +61,9 @@ that current code conforms; exact tools/configuration require validation.
 - Stable IDs and schema contracts, transactional edit commands and bounded
   session undo; versioned future migrations, backups, explicit errors.
   Legacy test-build compatibility not required; leave old data untouched.
-- External archival images read-only references; no copying or managing
-  source files. Keep private records/audio/glossaries out of tracked data,
+- Temporary read-only image preview; local last-file/position preferences
+  only, no persistent source links or project export of viewer state.
+  Never copy or manage source files. Keep private records/audio/glossaries out of tracked data,
   diagnostic logs and AI services absent specific authorization.
 
 ## Verification and AI-assisted development

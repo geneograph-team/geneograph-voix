@@ -9,14 +9,17 @@ features, source paths, stack, visual design or browser requirements apply.
 
 Read [README](README.md), [documentation ownership](docs/documentation-architecture.md),
 [product vision](docs/product-vision.md), [current architecture](docs/current-architecture.md)
-and [source map](docs/source-map.md). Consult [release requirements](docs/release-requirements.md),
+and [source map](docs/source-map.md). For approved future boundaries read
+[target architecture](docs/architecture.md) and [data contract](docs/data-contract.md).
+Consult [release requirements](docs/release-requirements.md),
 [technical research](docs/technical-research.md) and [recommended coding principles](docs/coding-principles.md)
 for the future stack; candidates are not verified implementation. Read the relevant issue, PR, OpenSpec
 specification/change and affected source before implementation.
 Use [repository structure](docs/repository-structure.md) for ownership
 direction and [development workflow](docs/development-workflow.md) for
 AI-assisted work and attribution.
-Current code and approved decisions take precedence over stale descriptions;
+Current code establishes implemented behavior; approved target decisions establish
+future intent. Do not conflate them. Both take precedence over stale descriptions;
 report contradictions. Review requests alone do not authorize edits.
 
 - **Local Codex:** verify the intended checkout and preserve pre-existing
@@ -42,7 +45,10 @@ intended user behavior and root cause. Trace producers, consumers, state owners,
 async boundaries and storage/export paths. Consider cancellation, repetition,
 invalid input, selection changes, model reload, shutdown and recovery where
 relevant. Define outcome-based acceptance criteria and regression checks.
-Seek direction for major undecided product/architecture choices.
+Seek direction for major undecided product/architecture choices. The approved
+rewrite is a lightweight modular monolith with selective reuse, explicit
+coordinators and typed events, threads first. Approval of direction is not
+permission for an unscoped rewrite.
 
 Fix the owning implementation rather than masking symptoms. Reuse components,
 avoid duplicate logic and needless abstraction or dependencies. Inspect

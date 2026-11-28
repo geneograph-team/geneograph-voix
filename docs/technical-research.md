@@ -1,8 +1,10 @@
 # Technical research and candidate architecture
 
 **Status (2026-11-28):** preliminary desk research and founder-approved
-directions consolidated. This is not a final architecture decision, verified
-implementation, approved roadmap or permission to rewrite the application.
+directions consolidated. This register owns technology candidates and evidence;
+[architecture](architecture.md) and [data contract](data-contract.md) own approved
+target decisions. This is not verified implementation, an approved roadmap or
+permission to start an unscoped rewrite.
 See [product vision](product-vision.md) for scope and
 [release requirements](release-requirements.md) for gates. The current
 implementation is documented separately in [current architecture](current-architecture.md).
@@ -14,9 +16,9 @@ Issue tasks remain open; this document does not close research.
 | --- | --- | --- | --- |
 | Recognition | Sherpa-ONNX, Russian-first, compatible streaming and utterance modes | GigaAM v3/v4, Russian Zipformer, Whisper, Vosk/T-One where suitable; verify exact exports, hotwords, licenses and performance | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
 | Stack | Python + PySide6 Qt Widgets; Python 3.12/3.13 candidates | C# + WPF fallback; validate Windows 10/11, Qt table, threading and packaging | [#4](https://github.com/geneograph-team/geneograph-voix/issues/4) |
-| Vocabulary | Deterministic field-aware engine, shared vocabulary, independent bias and correction | Weighted phonetic ranking + RapidFuzz retrieval candidate; calibrated abstention and adaptive vocabulary experiments | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
-| Workspace | Independent tables/templates, keyboard-first manual and automatic navigation, configurable uncertainty, embedded viewer | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
-| Storage | SQLite via sqlite3; hybrid managed data and portable projects | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
+| Vocabulary | Deterministic field-aware engine, global/project vocabularies, independent bias and correction | Weighted phonetic ranking + RapidFuzz retrieval candidate; calibrated abstention and adaptive vocabulary experiments | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
+| Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
+| Storage | One managed SQLite database via sqlite3; portable projects | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
 | Distribution | Complete offline standard CPU installer + optional portable edition; optional update notifications and both local/online model packs | PyInstaller one-folder + Inno Setup; Nuitka alternative; signing, license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
 | Audio | SoundDevice/PortAudio, minimal NumPy preparation, Silero ONNX and native streaming endpointing | Qt Multimedia, WebRTC/TEN VAD as comparators; benchmark boundaries, lifecycle and resource use | [#9](https://github.com/geneograph-team/geneograph-voix/issues/9) |
 | Compute | CPU and NVIDIA CUDA first-release requirements | Sherpa CUDA, Faster Whisper/CTranslate2, Whisper.cpp; Vulkan/Metal and other providers research only | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
@@ -44,34 +46,10 @@ private. Updated issues #3, #5, #6, #7 and #9 contain the scoped acceptance
 work. Preserve the useful workflows, not legacy storage or fixed five-second
 recognition behavior.
 
-## Candidate component boundaries
+## Candidate implementation details
 
-~~~text
-Qt workspace (table, viewer, dialogs, status, themes)
-    -> application/session coordinator
-       -> table commands + session undo
-       -> storage service (SQLite candidate)
-       -> source reference / page navigation (read-only)
-       -> vocabulary / field policy
-       -> audio and recognition session
-          -> capture + bounded audio transport
-          -> boundary policy (stream endpoint or VAD)
-          -> recognition adapter (runtime, model, device, precision)
-          -> partial/final event
-       -> field processing + correction decision
-       -> validate intended destination and commit
-       -> advance if configured and commit succeeded
-Composition/bootstrap owns service construction and resource lifetime.
-Optional network service: explicit model downloads / update notifications.
-~~~
-
-Dependencies point toward explicit application/domain contracts. Qt widgets
-do not own inference or persistence. Domain values and commands should be
-testable without Qt or native inference. Native callbacks and model loading
-must not block the GUI. Keep one authoritative owner for state and speech
-boundaries. Avoid a plugin framework until actual backend needs justify it.
-Use [repository structure](repository-structure.md) for package direction and
-[coding principles](coding-principles.md) for proposed standards.
+See [target architecture](architecture.md) for approved component boundaries and
+execution model. The implementation details below remain subject to experiments.
 
 ### Recognition and hardware
 
@@ -96,44 +74,28 @@ Test the same model/precision across devices separately from model changes.
 
 ### Audio and field processing
 
-Live microphone only; temporary memory buffers, no saved audio by default.
-Minimal callback, bounded queue and explicit overflow/discontinuity handling.
-Streaming native endpointing or external VAD segmentation with exactly one
-final boundary owner. Experimental ranges in #9 are not production defaults.
-Session/utterance IDs and stable target table/row/column IDs plus relevant
-settings/vocabulary revision accompany work. Reject stale or conflicting
-results; exact capture boundary and stop/confirm/navigation conflict policy
-require specification. No duplicate commits; advance only after successful
-insertion/confirmation and field completion. A long append-mode field may
-span several bounded utterances; define explicit finish/advance, cancellation,
-ordering and undo. Manual navigation while listening stays supported; retain
-F1 or a configurable equivalent and specify Escape semantics. Raw ASR, suggested values, committed text and
-optional derived normalization remain distinct. Ambiguity and unknown words
-must not force a correction. Benchmark split/merged words, natural ё and
-stress, inflected names and long descriptions. Keep grammatical normalization
-separate from error repair and configurable per field; preserve dictated form
-by default. Many-to-many glossary mapping and quick confirmed vocabulary
-additions are workflow requirements. Keep adaptive learning opt-in/controlled and
-based on confirmed values; exact UX and release scope remain open.
+Minimal callback, bounded transport, one final boundary owner; native
+streaming endpoint or external VAD. Experimental ranges in #9 are not
+production defaults. Validate original-cell targeting, Stop/Cancel,
+multi-utterance append and transactional edit routing against the
+[approved lifecycle](architecture.md#dictation-lifecycle).
+Benchmark split/merged words, natural ё and stress, inflected names and long
+descriptions. Keep grammatical normalization separate from error repair,
+preserve dictated form by default, and test controlled quick additions to
+mapped global/project glossaries. Adaptive learning remains a candidate.
 
 ### Table, viewer and storage
 
-Stable IDs independent of labels/positions, explicit column configuration,
-independent template snapshots, keyboard-first edit commands and session-only
-undo. Configurable archival counters (including separate male/female sequences)
-and append/replace are P0; counter rules must not silently infer uncertain
-categories from names. Sort whole records by default. Preserve scaling,
-width reset and distinct clear/delete operations. The first-release viewer references local files/folders read-only;
-never copies, moves, deletes, embeds or modifies images. Split layouts,
-navigation, zoom and palette mapping require a prototype. Native format and
-PDF support are undecided. Store exact archival text, not inferred numeric
-or modern dates. Hybrid managed database + portable project references
-(no images). Transactional edits and consistent backup/restore, explicit
-schema versions and future upgrades. No backward compatibility with the
-test build: leave its files untouched; CSV/XLSX manual exchange with schema-only or full-data import is the path
-for existing table data. This supersedes earlier migration proposals in #4–#6.
-Exact database schema, project format, import conflicts and retention policy
-belong in the future data contract.
+Validate QTableView/model/delegates, split layouts, keyboard operations,
+configurable counters and read-only image preview on representative hardware.
+Viewer is independent of projects; common images and folder navigation only
+for P0, local last-file/position preference, no persistent source entities
+or page links. Ordinary table columns hold archival citations. PDF/DjVu are
+deferred. Benchmark relational cells versus row payload, SQLite transaction
+latency, exact text, independent snapshots, scoped glossary visibility,
+backups, trash and independent-copy import. See [data contract](data-contract.md)
+for approved logical constraints; do not reintroduce source references or
+project-specific templates.
 
 ### Localization and shared themes
 
@@ -178,7 +140,7 @@ No CI/build/release automation changes without specific founder approval.
    10/11, plus optional portable mode (#8, #10); obtain separate approval
    for any actual build/CI changes.
 6. Review measured results and unresolved product decisions with founder;
-   agree architecture, data contract, release thresholds and implementation
+   refine interfaces and physical schema, agree release thresholds and implementation
    milestones. Create scoped OpenSpec proposals for approved changes.
 
 These experiments can overlap where dependencies allow. Do not start a full

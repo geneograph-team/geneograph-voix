@@ -14,12 +14,12 @@ for candidates and issue traceability.
 | Offline distribution | Standard installer with validated Russian model, VAD and all required dependencies; optional portable edition. Core use with networking disabled and no prior cache. Local model-pack import and optional explicit downloads; configurable update notifications, manual installation, no telemetry. |
 | CPU performance | Usable CPU-only profile; benchmark representative low-end hardware including 4 GB RAM feasibility, not a guarantee. |
 | GPU acceleration | Working NVIDIA CUDA path and high-quality profile; measure against CPU on matched short-field workloads. Runtime-specific detection, compatible model/device/precision selection and recoverable errors; no silent quality downgrade. Other GPU vendors exploratory. |
-| Recognition and audio | Direct microphone only. Reliable segmentation of short and multi-word fields and long descriptions, continuous listening during cell navigation, pauses, silence/noise, device errors and stop/restart; bounded resources, no retained audio by default, no stale or duplicate commits. |
-| Glossary | Column-specific lists, deterministic ranking, exact-match and ambiguity safeguards, independently controlled bias/correction, preserve unknown values and reversible corrections; many-to-many mappings, word-boundary errors, explicit grammatical normalization and quick vocabulary addition workflow. |
-| Table workflow | Independent tables and reusable templates, configurable column behavior, keyboard-first editing, manual/automatic navigation, configurable uncertainty handling, append/replace with explicit long-field completion, configurable archival counters, whole-record sorting, session-only unified undo/redo and safe destination routing. |
-| Viewer and UI | Embedded local archival image viewer and split workspace, external files referenced read-only, clear recognition states and accessible keyboard operation; dark/light palette reuse, UI scaling/density and column-width reset. Exact formats and visual layout pending. |
+| Recognition and audio | Direct microphone only. Reliable segmentation of short and multi-word fields and long descriptions, continuous listening during cell navigation, pauses, silence/noise, device errors and stop/restart; bounded resources, no retained audio by default, no stale or duplicate commits. Stop finishes the current utterance; Cancel discards pending recognition. |
+| Glossary | Global/project-scoped lists mapped to columns, deterministic ranking, exact-match and ambiguity safeguards, independently controlled bias/correction, preserve unknown values and reversible corrections; many-to-many mappings, word-boundary errors, explicit grammatical normalization and quick vocabulary addition workflow. |
+| Table workflow | Project-specific tables and global record-free templates, independent schema snapshots, configurable column behavior, keyboard-first editing, manual/automatic navigation, configurable uncertainty handling, append/replace with explicit long-field completion, configurable archival counters, whole-record sorting, session-only unified undo/redo and original-cell routing, conflict detection and explicit Next/Finish for append fields. |
+| Viewer and UI | Temporary read-only local image preview and split workspace, common images/folder navigation, local last-file/position preference only; no source entities or record links, clear recognition states and accessible keyboard operation; dark/light palette reuse, UI scaling/density and column-width reset. Exact common image format list and visual layout pending; PDF/DjVu not P0. |
 | Localization and themes | Offline English, Russian and Ukrainian UI; independent recognition language; Polish P1. Light/Dark/System with System default, live theme switching and live language switching where practical. No loss of indexing state or changes to stored text; verify translation coverage, contrast, focus and bundled resources. |
-| Data integrity | Preserve exact text and stable identities, transactional saves, recoverable errors, backups/restore and portable projects without source image copies; schema-only and full-data CSV/XLSX import, export and future schema upgrades. No legacy test-build migration required; preserve old files untouched. |
+| Data integrity | Preserve exact text and stable identities, one managed SQLite DB, automatic per-edit transactional saves, atomic bulk operations, rotating automatic/manual backups and restore, recoverable trash, portable project import as independent copy by default; no viewer paths/state or source images in portable projects; schema-only and full-data CSV/XLSX import, export and future schema upgrades. No legacy test-build migration required; preserve old files untouched. |
 | Distribution trust | Verify dependencies and model redistribution rights, native CPU/CUDA compatibility, versioned artifacts, integrity, licensing/corresponding source, upgrade/uninstall preservation and troubleshooting. Signing approach pending. |
 | Validation | Deterministic regressions plus live microphone, native desktop and clean-machine offline tests on supported Windows targets; representative user testing before release. |
 
@@ -46,11 +46,11 @@ configuration. See [benchmarks](../benchmarks/README.md).
 - Exact platform/support matrix, measurable release targets and default model.
 - Runtime/model/provider compatibility, CPU/CUDA packaging, licensing, fallback.
 - Pinned language/UI versions, audio backend, VAD defaults and endpoint ownership.
-- Table/voice navigation conflicts, viewer formats, field semantics, exact counter rules, translation coverage and locale fallback.
-- Data contract, portable format, backup policy, schema, import/export safety.
+- Conflict resolution UI, rapid-input policy, exact image formats, field semantics, counter rules, translation coverage and locale fallback.
+- Physical schema, portable format/dependency conflict rules, backup/trash retention, import/export safety; see [data contract](data-contract.md).
 - First-release scope of autocomplete, adaptive vocabulary and aliases.
 - Signing, notification defaults and optional network/model-pack security.
-- Proof-of-concept sequencing, production migration strategy and milestones.
+- Proof-of-concept sequencing, cutover plan and milestones; see [target architecture](architecture.md).
 
 No release date is set. Proposed priorities and implementation sequence are
 not permission to modify CI, build or release automation.

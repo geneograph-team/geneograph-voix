@@ -47,10 +47,12 @@ release. Improve the recognition performance/accuracy trade-off, VAD,
 glossaries, table editor and manager, interface and distribution.
 
 Support keyboard-first manual and automatic cell navigation, configurable
-uncertainty handling, independent tables and reusable templates. Include an
-embedded archival image viewer with split workspace and navigation in the
-first release; reference existing local files only, never manage or copy
-source images. Reuse the GeneoGraph prototype's dark/light palette without
+uncertainty handling, project-specific tables and global, record-free reusable
+templates. Include a temporary embedded preview of common local image formats
+with split workspace and folder navigation. Remember last file/folder and view
+position locally; no persistent source entities, links or viewer state in
+portable projects. Archival references are ordinary user-defined table columns.
+Never manage, modify or copy original images. Reuse the GeneoGraph prototype's dark/light palette without
 assuming its web architecture or a finalized layout. Light, Dark and System
 modes are required, with System as default and live theme switching.
 English, Russian and Ukrainian interfaces are first-release requirements;
@@ -67,7 +69,10 @@ make quick vocabulary additions practical, and distinguish recognition repair
 from explicitly configured grammatical normalization. Never force an uncertain
 name, grammatical form or sex category. See [technical research](technical-research.md).
 
-Use hybrid managed storage and portable projects, session-only undo/redo,
+Use one managed SQLite database (physical design pending), portable projects,
+global and project glossaries, global preferences with targeted overrides,
+automatic transactional saves, session-only undo/redo, rotating automatic and
+manual backups, recoverable project/table trash,
 and standard CSV/XLSX exchange with schema-only and full-data import. Legacy test-build compatibility is not
 required; leave old files untouched and support schema migration for future
 public versions. Direct microphone input is the release scope; audio-file
@@ -79,7 +84,9 @@ control over corrections and learned vocabulary.
 
 Python + PySide6, Sherpa-ONNX, SQLite and the audio candidates in
 [technical research](technical-research.md) are preferred directions, not
-final validated implementations. Faster Whisper and other backends remain
+final validated implementations. The approved development direction is a clean
+rewrite with selective reuse in this repository, following the lightweight
+modular [target architecture](architecture.md). Faster Whisper and other backends remain
 candidates for high-quality GPU recognition. Evaluate against actual archival
 indexing workloads before adopting the final stack.
 

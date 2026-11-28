@@ -1,9 +1,9 @@
 # Repository structure and direction
 
-**Status:** current hierarchy reviewed and future organizational direction
-approved for planning on 2026-11-28. No source move or architecture
-implementation is authorized by this document. Exact layout depends on
-technical research and the chosen stack.
+**Status:** current hierarchy reviewed; approved target is a clean modular
+rewrite with selective reuse. The package map below is a proposed responsibility
+layout for [target architecture](architecture.md), not an instruction to move
+source or create empty packages. Exact layout remains subject to validation.
 
 ## Current hierarchy
 
@@ -47,43 +47,44 @@ improvements in this change).
 | Local data | .gitignore excludes all JSON and CSV files, which can hide future synthetic fixtures and checked-in configuration |
 | Verification | No established executable regression suite or benchmark harness in the reviewed code |
 
-## Future structure (illustrative)
+## Target responsibility map (illustrative)
 
-```text
+~~~text
 geneograph-voix/
-  .github/
   docs/
-    decisions/               Approved architecture decisions when needed
   openspec/
     specs/
     changes/
       archive/
-  src/
-    core/                    Application lifecycle and explicit state
-    audio/                   Capture, buffering, VAD
-    recognition/             Engine adapters, model/device lifecycle, decoding
-    glossary/                Vocabulary, correction, candidate ranking
-    language/                Name/date/field processing
-    tables/                  Table schema, editing, templates, navigation
-    documents/               External source references and page navigation
-    storage/                 Persistence, import, export, migration
-    ui/                      Desktop views, widgets, styling
-    localization/            Interface strings
-    assets/                  Application resources
-  tests/                     Reusable correctness regressions
-  benchmarks/                Reproducible quality/performance evaluation
-  scripts/                   Development utilities
-  packaging/                 Installers, model assets/manifests, release config
+  src/geneograph_voix/
+    app/                    Bootstrap, composition, lifetime
+    audio/                  Capture, buffering, segmentation
+    recognition/            Runtime adapters, model/device lifecycle
+    glossary/               Scoped vocabulary, ranking, correction
+    language/               Field processing and normalization
+    indexing/               Dictation coordinator, navigation
+    tables/                 Projects, tables, global template configurations, commands
+    storage/                SQLite, transactions, backups, import/export, trash
+    ui/                     Qt views/models/delegates and temporary image preview
+    themes/                 Semantic palette and styling
+    localization/           Translation infrastructure
+    settings/               Global preferences and targeted field/project policy
+    distribution/           Model packs and optional notifications
+    assets/                 Application resources
+  tests/
+  benchmarks/
+  scripts/
+  packaging/
   AGENTS.md
   README.md
   LICENSE.txt
-```
+~~~
 
-This is a conceptual responsibility map. The Python/PySide6 candidate
-would retain the src/geneograph_voix/ package; a small domain may be a single
-module. See [technical research](technical-research.md) and
-[recommended coding principles](coding-principles.md). Do not create empty application modules or rearrange
-source merely to match this tree.
+The package names are illustrative, not prescribed file counts. Keep the
+temporary preview under UI unless a separate module is justified; no
+persistent document/source subsystem. Maintain dependency direction and state
+ownership described in [architecture](architecture.md). Create packages
+only when a real capability needs them; no speculative plugin framework.
 
 ## Organization principles
 
@@ -111,13 +112,12 @@ source merely to match this tree.
 
 ## Adoption order
 
-Now: document actual source and future direction, maintain agent guidance,
-OpenSpec, and testing/benchmark conventions. During research: measure engine,
-runtime and packaging alternatives on representative hardware and decide
-what to retain. During architecture planning: agree dependency boundaries,
-data contract, naming, project layout, build requirements and migration.
-During implementation: introduce the approved layout incrementally or in
-an approved replacement, with regression checks and updated source map.
+Preserve the current implementation and repository history as reference
+until a scoped cutover plan is approved. Establish measured proof-of-concept
+results and development foundations before replacing production paths.
+Introduce the new architecture in small reviewed vertical slices; selectively
+reuse validated algorithms/assets rather than moving old globals into new
+directories. Update the source map as actual ownership changes.
 
 No change to existing source paths, .gitignore, build configuration or
 dependencies is part of this documentation work. Changes to build/CI
