@@ -9,7 +9,9 @@ features, source paths, stack, visual design or browser requirements apply.
 
 Read [README](README.md), [documentation ownership](docs/documentation-architecture.md),
 [product vision](docs/product-vision.md), [current architecture](docs/current-architecture.md)
-and [source map](docs/source-map.md). Read the relevant issue, PR, OpenSpec
+and [source map](docs/source-map.md). Consult [release requirements](docs/release-requirements.md),
+[technical research](docs/technical-research.md) and [recommended coding principles](docs/coding-principles.md)
+for the future stack; candidates are not verified implementation. Read the relevant issue, PR, OpenSpec
 specification/change and affected source before implementation.
 Use [repository structure](docs/repository-structure.md) for ownership
 direction and [development workflow](docs/development-workflow.md) for
@@ -49,15 +51,17 @@ token savings. Keep unrelated refactoring separate. Follow repository
 .editorconfig and .gitattributes; use existing style unless an approved
 migration defines another.
 
-Preserve user data and existing formats or provide an explicit tested
-migration. Keep audio capture, recognition, correction, UI state and storage
+Preserve user data. Backward compatibility with the pre-release test build
+is not required; never overwrite or delete its files. Define tested migrations
+between future public schema versions and preserve supported exchange formats. Keep audio capture, recognition, correction, UI state and storage
 boundaries understandable. Avoid stale shared mutable state, unbounded work,
 UI-blocking operations and implicit loss of text. Bind asynchronous dictation
 to its intended destination; test cancellation and stale results. Treat
 historical names and dates as evidence, not ordinary prose to normalize
 silently. Preserve unknown values and make ambiguity visible.
 
-Offline operation and accessible CPU-only performance guide decisions.
+Offline operation, accessible CPU-only performance and NVIDIA CUDA support
+guide decisions; GPU acceleration must be validated rather than assumed.
 Evaluate new dependencies, model weights, runtime frameworks and languages
 against measured outcomes, package size, compatibility, maintenance cost
 and redistribution terms. Current Python/Whisper/Tkinter is provisional.

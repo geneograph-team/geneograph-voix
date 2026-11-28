@@ -1,0 +1,67 @@
+# Recommended coding principles
+
+**Status:** proposed standards for the Python/PySide6 candidate recorded in
+[#4](https://github.com/geneograph-team/geneograph-voix/issues/4). Not a claim
+that current code conforms; exact tools/configuration require validation.
+[AGENTS.md](../AGENTS.md) governs permissions, review and protected operations.
+
+## Python and maintainability
+
+- Follow PEP 8, snake_case modules/functions, PascalCase classes, clear
+  domain names, UTF-8 and repository formatting. Type new public interfaces,
+  parameters and returns; use dataclasses, enums and Protocols where useful.
+- Pyright (strict in new domain modules), Ruff lint/format, pytest and
+  pytest-qt/QTest are recommended candidates. Isolate native/Qt typing
+  exceptions rather than globally disabling checks. Exact versions and
+  configurations are not installed or mandated by this document.
+- Prefer cohesive capability modules, clear ownership and constructor
+  dependencies; no speculative abstractions, giant UI controller, mutable
+  global snapshots, import-time heavy I/O or arbitrary module-size quotas.
+  Comment non-obvious constraints, units, lifecycle and decisions.
+- Reproducible pinned dependencies via pyproject.toml/lock workflow (uv
+  candidate). Separate runtime and development dependencies; audit
+  redistribution, OS support and native libraries. No network on startup
+  required for core work. No heavyweight framework without evidence.
+
+## Qt and asynchronous work
+
+- QTableView + QAbstractTableModel candidate; delegates for field editing,
+  stable IDs separate from display indices and correct change notifications.
+  No per-cell widgets or full rebuilds for routine changes.
+- Keep Qt widget/model changes on the GUI thread. Perform native inference,
+  model loading and expensive I/O away from it; communicate through safe
+  queued events. Verify binding GIL behavior rather than assuming it.
+- Bound buffers/caches, explicit thread/resource ownership, session/utterance
+  identity, cancellation and stale result rejection. No blocking audio
+  callback, no duplicate final commits or wrong-cell writes.
+- Keep runtime/model/device/precision separate and validate capabilities.
+  Recover GPU errors explicitly, never silently downgrade quality.
+- Keyboard-first focus, accessible status, scalable layouts, shared theme
+  tokens and localization independent of persistent IDs.
+
+## Data and correction
+
+- Exact historical text is authoritative. Separate raw recognition,
+  suggestions, confirmed values and derived normalization. Preserve leading
+  zeros, Unicode, partial dates and unknown names; do not silently invent
+  facts. Deterministic correction with consistent ambiguity safeguards.
+- Stable IDs and schema contracts, transactional edit commands and bounded
+  session undo; versioned future migrations, backups, explicit errors.
+  Legacy test-build compatibility not required; leave old data untouched.
+- External archival images read-only references; no copying or managing
+  source files. Keep private records/audio/glossaries out of tracked data,
+  diagnostic logs and AI services absent specific authorization.
+
+## Verification and AI-assisted development
+
+Follow [development workflow](development-workflow.md). Inspect owning
+source and relevant specs/issues before editing; work in small logical
+changes, test behavior and failures, maintain source map and record actual
+checks. Use deterministic synthetic fixtures, fake recognizer/audio boundaries,
+Qt interaction tests and actual native desktop/microphone/install QA.
+Cover stale sessions, selection edits, ambiguous terms, Unicode, bulk
+operations, crash recovery and GPU initialization failure. Performance
+targets belong in benchmarks, not hardware-dependent unit assertions.
+Independent human review remains valuable for concurrency, persistence,
+licensing and distribution. No CI/build/release automation change without
+specific approval.

@@ -18,8 +18,11 @@ need further definition and testing.
 
 - Remain free and open-source, with the existing GPL-3.0 license.
 - All core work, including speech recognition, correction, editing, storage
-  and export, must work offline. Prefer a fully offline installer with at
-  least one usable recognition model included.
+  and export, must work offline. Provide a complete offline standard installer
+  with at least one usable Russian recognition model and an optional portable
+  edition. Optional update notifications and explicitly requested model
+  downloads must never be required for core use. Local model-pack import is
+  supported in the release direction; no telemetry.
 - Tables must adapt to different archival record formats and user workflows.
 - Domain-specific glossaries should improve names and other field values
   without silently inventing historical facts or forcing unknown names into
@@ -31,8 +34,11 @@ need further definition and testing.
 - Aim for accessible CPU-only performance. Older laptops with 4 GB RAM are a
   feasibility target, not a confirmed minimum requirement. Investigate an
   additional fast model/profile if useful.
-- Windows first. macOS support is desirable but optional for the first
-  release. Linux release scope is not decided.
+- CPU and NVIDIA CUDA acceleration are first-release targets; preserve a
+  high-quality GPU path and a usable CPU path. Other acceleration providers
+  are research candidates. Never silently downgrade recognition quality.
+- Windows 10 and 11 first. Cross-platform design is preferred; macOS is
+  desirable but optional for the first release. Linux scope is undecided.
 
 ## Direction
 
@@ -40,13 +46,28 @@ Move from the current personally used, user-tested build to a reliable public
 release. Improve the recognition performance/accuracy trade-off, VAD,
 glossaries, table editor and manager, interface and distribution.
 
+Support keyboard-first manual and automatic cell navigation, configurable
+uncertainty handling, independent tables and reusable templates. Include an
+embedded archival image viewer with split workspace and navigation in the
+first release; reference existing local files only, never manage or copy
+source images. Reuse the GeneoGraph prototype's dark/light palette without
+assuming its web architecture or a finalized layout.
+
+Use hybrid managed storage and portable projects, session-only undo/redo,
+and standard CSV/XLSX exchange. Legacy test-build compatibility is not
+required; leave old files untouched and support schema migration for future
+public versions. Direct microphone input is the release scope; audio-file
+transcription is deferred.
+
 Explore autocomplete and dynamic glossaries informed by prior user input.
 These are candidates, not committed first-release features. Users should retain
 control over corrections and learned vocabulary.
 
-The existing Python, Tkinter, Faster Whisper and other components are not
-mandatory for the future architecture. Evaluate alternatives against actual
-archival indexing workloads before adopting a new stack.
+Python + PySide6, Sherpa-ONNX, SQLite and the audio candidates in
+[technical research](technical-research.md) are preferred directions, not
+final validated implementations. Faster Whisper and other backends remain
+candidates for high-quality GPU recognition. Evaluate against actual archival
+indexing workloads before adopting the final stack.
 
 VoIx is not intended to become a universal spreadsheet editor, a genealogy
 tree manager, a cloud transcription service or an automatic archival OCR
@@ -56,5 +77,5 @@ system. Reconsider scope only if explicitly approved.
 
 Compare realistic indexing sessions using records per hour, exact field
 accuracy (especially names and surnames), correction burden, false glossary
-replacements, speech-to-cell latency and CPU/RAM usage. Include a manual typing
+replacements, speech-to-cell latency and CPU/RAM/VRAM usage. Include a manual typing
 baseline. Targets and supported hardware tiers will be agreed after research.

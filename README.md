@@ -16,6 +16,8 @@ build may require model downloads; the release goal is a fully offline installer
 - [Current architecture](docs/current-architecture.md)
 - [Known issues](docs/known-issues.md)
 - [Release requirements](docs/release-requirements.md)
+- [Technical research and candidate architecture](docs/technical-research.md)
+- [Recommended coding principles](docs/coding-principles.md)
 - [Documentation architecture](docs/documentation-architecture.md)
 - [Repository structure and future direction](docs/repository-structure.md)
 - [Source map](docs/source-map.md)
@@ -28,7 +30,9 @@ build may require model downloads; the release goal is a fully offline installer
 
 VoIx is developed with AI assistance under human maintainer oversight. See the development workflow for review, verification and attribution expectations.
 
-Technical research and the implementation roadmap will follow this baseline.
+Preliminary technical research is consolidated in the candidate architecture
+and linked issues. CPU and NVIDIA CUDA are release targets; practical
+validation and the implementation roadmap remain pending.
 
 The build instructions below describe the existing test build. They are
 retained for reference; clean installations and packaged startup on each

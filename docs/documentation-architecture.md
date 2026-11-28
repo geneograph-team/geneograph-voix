@@ -16,7 +16,8 @@ implementation, and update documentation alongside the change.
 | docs/development-workflow.md | AI-assisted development lifecycle, oversight and attribution |
 | docs/known-issues.md | User-reported and source-review baseline problems; link issues as they are created |
 | docs/release-requirements.md | Release gates, open requirements and benchmark approach |
-| docs/technical-research.md (planned) | Alternatives, benchmark evidence, trade-offs and recommended choices |
+| docs/technical-research.md | Consolidated candidate stack, research findings, boundaries, evidence limits and issue traceability |
+| docs/coding-principles.md | Recommended Python/Qt coding and verification standards for the candidate architecture |
 | docs/roadmap.md (planned) | Approved release scope, stages, dependencies and milestone gates |
 | docs/git-branching-model.md / docs/git-commit-style.md | ChatGPT connected GitHub PR workflow |
 | docs/data-contract.md (planned) | Data invariants, schemas and compatibility policy after architecture planning |
@@ -41,9 +42,10 @@ and formatting. Keep detailed requirements in their owner, not duplicated
 in README or AGENTS. Avoid one-off debugging logs, private data and duplicate
 issue backlogs. Record verification limits and maintain traceability.
 
-The initial baseline is based on the founder's stated direction, feedback
-from testing and static inspection of the pushed source. Architecture and
-roadmap research are separate future work. OpenSpec is adopted as the lightweight specification workflow; follow its
+The initial baseline is based on founder direction, testing feedback and
+static inspection of the pushed source. Preliminary research is consolidated
+in [technical research](technical-research.md); final architecture decisions
+and the implementation roadmap remain separate future work. OpenSpec is adopted as the lightweight specification workflow; follow its
 [guide](../openspec/README.md). No CLI installation or CI integration is assumed.
 
 When a change moves source or changes an ownership boundary, update the source

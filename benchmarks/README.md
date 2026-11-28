@@ -14,13 +14,17 @@ appropriately licensed or explicitly authorized data. Private inputs remain
 local; record anonymized aggregate results only.
 
 Record model/version and quantization, engine/runtime, hardware and OS,
-CPU/GPU, threads, RAM, recording conditions, workload and latency boundaries.
+CPU/GPU, provider, driver/runtime versions, precision, threads, RAM/VRAM,
+recording conditions, workload and latency boundaries.
 Distinguish cold startup, warm decoding, speech-to-cell latency and full
 indexing workflow. Compare exact field accuracy before/after correction,
 harmful corrections, rejected/dropped speech, manual edits, records/hour,
 peak memory, CPU use and distribution size. Include manual typing and the
-current build as baselines where feasible. Repeat comparisons under matched
-conditions and report variation, limitations and failed runs.
+current build as baselines where feasible. Include low-end CPU, i7-12700KF
+and RTX 4070 Ti reference workloads where available. Compare same model and
+precision across devices separately from model/precision changes; measure
+sustained live microphone throughput as well as replay. Repeat comparisons
+under matched conditions and report variation, limitations and failed runs.
 
 Do not set hardware-dependent assertions in deterministic regression tests.
 Keep reusable harnesses and appropriately licensed small fixtures when

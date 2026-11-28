@@ -61,10 +61,11 @@ geneograph-voix/
   src/
     core/                    Application lifecycle and explicit state
     audio/                   Capture, buffering, VAD
-    recognition/             Engine adapters, model lifecycle, decoding
+    recognition/             Engine adapters, model/device lifecycle, decoding
     glossary/                Vocabulary, correction, candidate ranking
     language/                Name/date/field processing
     tables/                  Table schema, editing, templates, navigation
+    documents/               External source references and page navigation
     storage/                 Persistence, import, export, migration
     ui/                      Desktop views, widgets, styling
     localization/            Interface strings
@@ -78,9 +79,10 @@ geneograph-voix/
   LICENSE.txt
 ```
 
-This is a conceptual responsibility map: Python may retain a package under
-src, another language may need different directories, and a small domain
-may be a single module. Do not create empty application modules or rearrange
+This is a conceptual responsibility map. The Python/PySide6 candidate
+would retain the src/geneograph_voix/ package; a small domain may be a single
+module. See [technical research](technical-research.md) and
+[recommended coding principles](coding-principles.md). Do not create empty application modules or rearrange
 source merely to match this tree.
 
 ## Organization principles
@@ -99,8 +101,9 @@ source merely to match this tree.
 - Keep build/installer configuration separate from runtime logic where the
   chosen toolchain supports it; keep user data, caches and generated outputs
   outside tracked source. Use targeted ignore rules when implementing this.
-- Keep stable IDs, exact archival text, data compatibility and migration
-  explicit. Do not infer field identity from a display label.
+- Keep stable IDs, exact archival text, portable projects and future schema
+  migration explicit. No legacy test-build migration is required; leave old
+  files untouched. Do not infer field identity from a display label.
 - Keep benchmarks separate from deterministic regressions; use synthetic or
   authorized fixtures and document any private local-only input.
 - Prefer a small number of clear modules to excessive abstraction or
