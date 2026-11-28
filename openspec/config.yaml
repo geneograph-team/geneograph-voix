@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  GeneoGraph Voice Indexer (VoIx) is an independent, free GPL-3.0 desktop archival indexing tool. Windows first; macOS optional. Core workflow and preferred installer fully offline. Russian recognition first, Russian- and Ukrainian-speaking audience. Low-resource performance is a feasibility target; the current Python/Tkinter/Faster Whisper stack is provisional.
+  Product direction: docs/product-vision.md. Release gates: docs/release-requirements.md. Agent permissions and risk-based QA: AGENTS.md. Document ownership: docs/documentation-architecture.md. Current source owners: docs/source-map.md.
+  openspec/specs/ holds verified current behavior; openspec/changes/ holds scoped active work. Follow openspec/README.md for completion and archiving. Verify claims against code and evidence, distinguish proposals and report unperformed desktop QA. Never change CI, build or release automation without specific approval.

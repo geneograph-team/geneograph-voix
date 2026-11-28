@@ -86,6 +86,10 @@ Optimize database query performance
 - Issue references (e.g., `Closes #123`).
 - Co-authors (e.g., `Co-authored-by: Name <email>`).
 
+For material AI assistance, record an honest attribution in the commit footer
+(e.g., `Assisted-by: ChatGPT`) or the PR description. Do not fabricate tool,
+model, co-author identity or human review. See [development workflow](development-workflow.md).
+
 ## Common mistakes
 
 - Using tags or metadata:

@@ -1,0 +1,29 @@
+# Benchmark conventions
+
+Reserved for reproducible comparative recognition, correction and runtime
+evaluation. No benchmark harness, model downloads, dataset or measured
+results are introduced by this documentation setup. Technical research
+will choose engines, fixtures and tooling; see the
+[release requirements](../docs/release-requirements.md).
+
+Use matched archival field recordings/reference text, including Russian
+given names, surnames, patronymics, historical and uncommon forms, dates,
+places, comments, short pauses, silence and noise. Define Ukrainian
+evaluation scope explicitly before claiming quality for it. Use synthetic,
+appropriately licensed or explicitly authorized data. Private inputs remain
+local; record anonymized aggregate results only.
+
+Record model/version and quantization, engine/runtime, hardware and OS,
+CPU/GPU, threads, RAM, recording conditions, workload and latency boundaries.
+Distinguish cold startup, warm decoding, speech-to-cell latency and full
+indexing workflow. Compare exact field accuracy before/after correction,
+harmful corrections, rejected/dropped speech, manual edits, records/hour,
+peak memory, CPU use and distribution size. Include manual typing and the
+current build as baselines where feasible. Repeat comparisons under matched
+conditions and report variation, limitations and failed runs.
+
+Do not set hardware-dependent assertions in deterministic regression tests.
+Keep reusable harnesses and appropriately licensed small fixtures when
+introduced; keep large models, recordings, logs and ad hoc outputs local.
+Document exact commands and evidence with the research work. See
+[tests](../tests/README.md) for correctness checks.

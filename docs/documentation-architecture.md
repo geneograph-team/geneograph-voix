@@ -10,12 +10,23 @@ implementation, and update documentation alongside the change.
 | AGENTS.md | Shared coding, agent permissions, verification and protected operations |
 | docs/product-vision.md | Product purpose, approved direction, boundaries and open product decisions |
 | docs/current-features.md | Current behavior inventory, with verification limitations |
-| docs/current-architecture.md | Current technical baseline, ownership and data flow |
+| docs/current-architecture.md | Current stack, high-level data flow and persistence baseline |
+| docs/source-map.md | Current source owners, symbols, dependency edges and execution paths |
+| docs/repository-structure.md | Current hierarchy, structural findings and provisional future organization |
+| docs/development-workflow.md | AI-assisted development lifecycle, oversight and attribution |
 | docs/known-issues.md | User-reported and source-review baseline problems; link issues as they are created |
 | docs/release-requirements.md | Release gates, open requirements and benchmark approach |
 | docs/technical-research.md (planned) | Alternatives, benchmark evidence, trade-offs and recommended choices |
 | docs/roadmap.md (planned) | Approved release scope, stages, dependencies and milestone gates |
 | docs/git-branching-model.md / docs/git-commit-style.md | ChatGPT connected GitHub PR workflow |
+| docs/data-contract.md (planned) | Data invariants, schemas and compatibility policy after architecture planning |
+| docs/decisions/ (planned) | Significant approved architecture decisions and rationale |
+| tests/README.md | Test layout, execution and privacy conventions |
+| benchmarks/README.md | Comparative evaluation protocol and evidence conventions |
+| openspec/README.md and openspec/config.yaml | OpenSpec lifecycle and compact project context |
+| openspec/specs/ | Verified current behavior requirements |
+| openspec/changes/ | Active scoped proposals, designs, tasks and deltas |
+| openspec/changes/archive/ | Completed historical work; not current requirements |
 | .github/ | Issue intake and PR review templates |
 | GitHub issues / PRs | Scoped work, acceptance criteria, implementation evidence and review |
 
@@ -32,5 +43,10 @@ issue backlogs. Record verification limits and maintain traceability.
 
 The initial baseline is based on the founder's stated direction, feedback
 from testing and static inspection of the pushed source. Architecture and
-roadmap research are separate future work. No OpenSpec or additional
-documentation tooling is introduced by this baseline.
+roadmap research are separate future work. OpenSpec is adopted as the lightweight specification workflow; follow its
+[guide](../openspec/README.md). No CLI installation or CI integration is assumed.
+
+When a change moves source or changes an ownership boundary, update the source
+map and affected links in the same change. When observable behavior changes,
+maintain the associated OpenSpec requirements at closeout. Keep decisions,
+current specifications and historical research evidence distinct.

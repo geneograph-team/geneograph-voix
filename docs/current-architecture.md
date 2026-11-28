@@ -1,7 +1,9 @@
 # Current architecture
 
 **Baseline:** default commit `ac8e9de0258a0cc418530b3dfd06cf3c47351c17`. This is a descriptive map of the
-test build, not a decision to retain its technology stack.
+test build, not a decision to retain its technology stack. See the [source map](source-map.md)
+for current code owners and dependency edges and [repository structure](repository-structure.md)
+for future organizational direction.
 
 ## Stack and ownership
 

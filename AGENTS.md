@@ -9,7 +9,11 @@ features, source paths, stack, visual design or browser requirements apply.
 
 Read [README](README.md), [documentation ownership](docs/documentation-architecture.md),
 [product vision](docs/product-vision.md), [current architecture](docs/current-architecture.md)
-and the relevant issue, PR and affected source before implementation.
+and [source map](docs/source-map.md). Read the relevant issue, PR, OpenSpec
+specification/change and affected source before implementation.
+Use [repository structure](docs/repository-structure.md) for ownership
+direction and [development workflow](docs/development-workflow.md) for
+AI-assisted work and attribution.
 Current code and approved decisions take precedence over stale descriptions;
 report contradictions. Review requests alone do not authorize edits.
 
@@ -81,7 +85,22 @@ Never claim unperformed checks passed.
 Place reusable tests in a tracked tests/ domain directory when introduced;
 keep disposable scripts, logs and datasets outside tracked files. Do not
 commit private recordings, archival records, user glossaries, credentials
-or generated temporary artifacts. No test framework is mandated yet.
+or generated temporary artifacts. No test framework is mandated yet. Follow [test organization](tests/README.md)
+and [benchmark protocol](benchmarks/README.md).
+
+### OpenSpec
+
+Follow [OpenSpec workflow](openspec/README.md). For substantive changes,
+inspect existing specs and prepare a proportionate proposal, design, tasks
+and requirement deltas before implementation. Do not treat an active proposal
+as approval or current functionality. Small unambiguous fixes and isolated
+documentation updates do not require a change folder.
+
+On completing approved work, integrate verified behavior into canonical
+specs and archive the finished change in the same work item/PR. Keep
+materially unresolved acceptance criteria active; never mark unperformed
+QA as passed. Local Codex performs file edits without Git commands.
+Update the source map when ownership, dependencies or execution paths change.
 
 ## 4. Protected operations
 

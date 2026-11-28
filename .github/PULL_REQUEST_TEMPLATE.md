@@ -23,9 +23,13 @@
 
 **Pending checks, blockers and residual risks:**
 
-### Related issues / documentation
+### AI assistance
 
-<!-- Link the issue and relevant documentation when applicable. -->
+<!-- State material AI assistance and its scope, or N/A. Distinguish actual human review from pending review. -->
+
+### Related issues / OpenSpec / documentation
+
+<!-- Link the issue, relevant OpenSpec change/spec and documentation when applicable. -->
 
 ### Protected operations
 

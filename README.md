@@ -17,9 +17,16 @@ build may require model downloads; the release goal is a fully offline installer
 - [Known issues](docs/known-issues.md)
 - [Release requirements](docs/release-requirements.md)
 - [Documentation architecture](docs/documentation-architecture.md)
+- [Repository structure and future direction](docs/repository-structure.md)
+- [Source map](docs/source-map.md)
+- [AI-assisted development workflow](docs/development-workflow.md)
+- [OpenSpec workflow](openspec/README.md)
+- [Testing](tests/README.md) and [benchmarks](benchmarks/README.md)
 - [Contributor and agent guidelines](AGENTS.md)
 - [Git branching model](docs/git-branching-model.md) and
   [commit style](docs/git-commit-style.md)
+
+VoIx is developed with AI assistance under human maintainer oversight. See the development workflow for review, verification and attribution expectations.
 
 Technical research and the implementation roadmap will follow this baseline.
 
