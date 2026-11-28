@@ -1,32 +1,34 @@
-### Proposed changes
+### Outcome and scope
 
-<!--
-Please insert the list of changes below. For example:
+<!-- Describe the intended user outcome and root cause of a fix. -->
 
-- Added some functionality
-- Deleted old things
-- Fixed bug_name bug
--->
+### Commit grouping
 
-- 
+- [ ] Commits represent complete logical changes, not individual files.
+      Related code, tests, translations, and documentation are in the
+      same commit; independent changes or review follow-ups are separate.
 
-### Associated issues
+### Affected behavior and data
 
-<!--
-If this pull request is associated with any issue, then put its number here
-please. For example:
+<!-- Relevant source entry points, shared consumers, data and offline invariants. -->
 
-- #8
--->
+### Verification
 
-- 
+<!-- Report exact checks completed; distinguish pending QA. -->
 
-### Checklist
+- [ ] Static or regression checks (results below or N/A)
+- [ ] Desktop/interaction QA (results below or pending/N/A)
 
-<!--
-Please write 'x' letter in '[]' to agree. For example:
+**Checks performed and results:**
 
-- [x] Manual testing
--->
+**Pending checks, blockers and residual risks:**
 
-- [ ] Manual testing
+### Related issues / documentation
+
+<!-- Link the issue and relevant documentation when applicable. -->
+
+### Protected operations
+
+- [ ] No CI/build/release automation changes; or specific founder approval linked below.
+
+**Approval reference (if relevant):**

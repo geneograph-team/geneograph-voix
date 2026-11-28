@@ -1,5 +1,32 @@
 # GeneoGraph Voice Indexer
 
+VoIx is a free, open-source desktop application for voice-driven archival
+indexing. Dictate names, dates and other information from historical records
+directly into customizable tables, with local speech recognition and
+column-specific glossary correction.
+
+**Status:** functional test build, not a full release. Windows is the first
+release target; macOS is desirable but not a release blocker. The current
+build may require model downloads; the release goal is a fully offline installer.
+
+## Documentation
+
+- [Product vision](docs/product-vision.md)
+- [Current features](docs/current-features.md)
+- [Current architecture](docs/current-architecture.md)
+- [Known issues](docs/known-issues.md)
+- [Release requirements](docs/release-requirements.md)
+- [Documentation architecture](docs/documentation-architecture.md)
+- [Contributor and agent guidelines](AGENTS.md)
+- [Git branching model](docs/git-branching-model.md) and
+  [commit style](docs/git-commit-style.md)
+
+Technical research and the implementation roadmap will follow this baseline.
+
+The build instructions below describe the existing test build. They are
+retained for reference; clean installations and packaged startup on each
+platform have not been verified as part of this documentation review.
+
 ## Requirements
 
 - Python 3.10
@@ -66,4 +93,4 @@ deactivate
 
 ## License
 
-Contents of this repository licensed under terms of the __GNU GPL 3 license__ unless otherwise specified. See [this](./LICENSE) file for details
+Contents of this repository licensed under terms of the __GNU GPL 3 license__ unless otherwise specified. See [LICENSE.txt](./LICENSE.txt) file for details
