@@ -7,6 +7,31 @@ that current code conforms; exact tools/configuration require validation.
 Follow approved [architecture](architecture.md) and [data contract](data-contract.md)
 when designing new modules; tools and exact interfaces remain provisional.
 
+## Simplicity-first architecture
+
+**KISS, YAGNI and pragmatic reuse.** Prefer the simplest complete
+implementation that preserves approved behavior, correctness, data integrity,
+accessibility, lifecycle and performance. Complexity must solve a
+demonstrated requirement. Consider these options in order, as a heuristic:
+
+1. Eliminate unnecessary behavior or code, without silently changing approved
+   product behavior.
+2. Reuse the standard library, native Qt or an already installed dependency.
+3. Consolidate equivalent mechanisms at the real owner, after tracing consumers.
+4. Adopt a mature, focused package when it costs less overall than custom code,
+   subject to the dependency approval in [AGENTS.md](../AGENTS.md#4-architecture-and-coding-constraints).
+5. Write custom logic where domain semantics or concrete constraints need it,
+   such as Russian-specific name correction.
+
+Keep one owner and source of truth per mechanism or state. Share genuinely
+common mechanisms, not different domain policies that look alike. Remove
+superseded code only after checking its producers and consumers. Measure before
+adding caching, scheduling or indexing. File size and duplication are
+investigation leads, not defects or automatic refactoring requirements.
+
+The untouched test build is tolerated legacy: do not reformat it or spread its
+patterns. New and adopted code follows this document.
+
 ## Python and maintainability
 
 - Follow PEP 8, snake_case modules/functions, PascalCase classes, clear
@@ -35,6 +60,8 @@ when designing new modules; tools and exact interfaces remain provisional.
 - Keep Qt widget/model changes on the GUI thread. Perform native inference,
   model loading and expensive I/O away from it; communicate through safe
   queued events. Verify binding GIL behavior rather than assuming it.
+- Pair every thread, timer, stream, signal connection and model with its owning
+  teardown. Distinguish deliberate cancellation from failure.
 - Bound buffers/caches, explicit thread/resource ownership, session/utterance
   identity, cancellation and stale result rejection. No blocking audio
   callback, no duplicate final commits or wrong-cell writes. Recognition is

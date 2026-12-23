@@ -1,6 +1,6 @@
 ---
 title: git branching model
-version: v0.1.0
+version: v0.2.0
 ---
 
 <!-- markdownlint-disable MD025 -->
@@ -9,85 +9,45 @@ version: v0.1.0
 
 <!-- markdownlint-enable MD025 -->
 
-This document describes the branch management strategy for pull requests made by the ChatGPT chat version through the connected GitHub repository. It does not apply to Codex working in the local checkout; Codex must not run Git commands or commit changes.
+This document describes where changes are committed and how they reach GitHub. Agent Git permissions are defined in [AGENTS.md](../AGENTS.md#2-agent-workflows-and-permissions).
 
-## Change history style
+## Two routes to `default`
 
-The project follows linear history in order to:
+| Who | Route |
+| --- | --- |
+| Founder and local workspace agents | Commit locally on `default`. Agents never push; the founder reviews the commits and pushes them. |
+| Connected GitHub agents and outside contributors | Working branch and pull request into `default`, merged only with explicit maintainer authorization. |
 
-- Simplify code review and component separation.
-- Preserve a clear chronological sequence.
-- Reduce the number of merge conflicts.
-- Make changes easier to understand.
+`default` is the only long-lived branch and holds the stable state of the project.
 
-## Branch types
+## Change history
 
-### Long-lived branches
+- Keep one commit per logical change, as described in [Git commit style](git-commit-style.md).
+- Keep the history linear, without merge commits. Choose squash or rebase when merging a pull request.
+- Never rewrite or force-push shared history.
+- Several agents may share a local working folder, so each commits only the files of its own change.
 
-- `default`:
-  - Main branch for active development.
-  - Holds the stable state of the project.
-  - Protected branch (direct access is granted only to maintainers).
-  - Changes are made via pull requests.
-  - Direct commits are prohibited.
+## Working branches
 
-### Working branches
-
-- `feature`:
-  - Each new feature is developed in a separate branch, which helps isolate changes.
-- `fix`:
-  - Used for focused fixes, including documentation corrections.
-
-### Format
-
-Working branch names use the following naming format:
+Used only for the pull request route:
 
 ```text
 feature/<short-descriptive-name>
 fix/<short-descriptive-name>
 ```
 
-For example: `feature/user-authentication`
+- `feature` is for new functionality; `fix` is for focused fixes, including documentation corrections.
+- Use lowercase letters, separate words with hyphens, avoid special characters and keep names within 30 characters. Example: `feature/user-authentication`.
+- Branch from the latest `default`, keep branches short-lived and limit each one to one logically complete change.
 
-## Branch management rules
+## Pull request procedure
 
-### 1. Creation
+1. Complete and verify a **logical change**, then commit its code, tests, translations, specifications and documentation **together in one commit**.
+2. Review divergence from `default` and reconcile it safely, without force-pushing.
+3. Open the pull request. Review the changes, commit grouping and available checks; record any unperformed CI or desktop QA.
+4. Obtain explicit maintainer authorization to merge.
+5. The maintainer deletes merged and stale branches.
 
-- Branch from `default`; changes are merged back after the work is complete.
-- Keep branches short-lived: strive to minimize branch lifetime by merging changes into `default` often and regularly.
-- Limit the scope of a branch to one logically complete change: do not mix refactoring with new functionality or problem fixes.
+## Tags
 
-### 2. Naming
-
-- Use lowercase letters.
-- Separate words with hyphens.
-- Keep branch names within 30 characters.
-- Do not use special characters.
-
-### 3. Change synchronization
-
-- Review divergence from `default` before PR completion.
-- Resolve conflicts safely; do not force-push or rewrite shared history without explicit permission.
-
-### 4. Cleanup
-
-- Delete merged branches.
-- Archive experimental branches if any remain.
-- Delete stale branches regularly.
-
-## Change merge procedure
-
-Changes are made according to this workflow:
-
-1. Create a branch from `default`.
-2. Complete and verify a **logical change**, then commit its code, tests,
-   translations, specifications, and documentation **together in one commit**.
-   Never make a separate commit merely because a different file was edited.
-   See [Git commit style](git-commit-style.md) for independent changes and
-   follow-up corrections.
-3. Create a merge or pull request.
-4. Review changes, **commit grouping**, and available checks; record any
-   unperformed CI or desktop/interaction QA.
-5. Safely reconcile with the latest `default` when needed.
-6. Obtain explicit maintainer authorization to merge.
-7. The authorized maintainer chooses a repository-supported merge method consistent with the linear-history preference. Agents must not merge without explicit authorization.
+The founder creates release tags.

@@ -1,6 +1,6 @@
 ---
 title: git commit style
-version: v0.1.2
+version: v0.1.3
 ---
 
 <!-- markdownlint-disable MD025 -->
@@ -9,7 +9,7 @@ version: v0.1.2
 
 <!-- markdownlint-enable MD025 -->
 
-This document defines commit-message standards for pull requests made by the ChatGPT chat version through the connected GitHub repository. It does not apply to Codex working in the local checkout; Codex must not run Git commands or commit changes.
+This document defines commit standards for all contributors and agents. Local agents commit on `default` without pushing; connected GitHub agents use pull requests, as set out in [AGENTS.md](../AGENTS.md#2-agent-workflows-and-permissions).
 
 ## Purpose
 
@@ -31,8 +31,11 @@ The described commit message format is necessary for:
   intermediate fixup commits.
 - Split commits only when the work contains genuinely independent,
   reviewable logical changes or when a later review requires a follow-up.
-  Squash incidental fixups before merging when the repository workflow
+  In a pull request, squash incidental fixups before merging when the workflow
   permits it; do not force-push or rewrite shared history without approval.
+- In a local checkout, other agents may have changes in the same folder. Name
+  the files of your change when committing and leave the rest uncommitted.
+  Do not amend or squash existing commits without approval.
 - With connected GitHub tools, put **all files for one logical change**
   into one Git tree, create **one commit** from that tree, and advance
   the branch reference once. Repeated per-file Contents API writes each

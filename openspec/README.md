@@ -32,13 +32,33 @@ conditions. MODIFIED entries include the complete revised requirement and
 its scenarios. Maintain stable capability names and avoid duplicating
 requirements across specs.
 
+Keep each requirement concise and put operational details in scenarios.
+Group specs by durable capability, not by issue. A scenario describes expected
+behavior; it is not proof that a test ran.
+
+## Validation
+
+When changing specs or changes, run from the repository root if the OpenSpec
+CLI is installed, and record its version and actual results:
+
+```sh
+openspec --version
+openspec validate --strict --specs
+openspec validate --strict --changes
+```
+
+Nothing to validate is not a pass. These are local checks, not a CI gate. Do
+not reword requirements just to silence warnings.
+
 ## Completion and automatic archive
 
 For each approved substantive change, complete this closeout in the same
-work item/PR without requiring a separate user request:
+work item/PR without requiring a separate user request. A pending check does
+not interrupt independent authorized work:
 
 1. Verify acceptance criteria and record the exact checks actually run.
-   Keep materially unresolved work active. Explicitly delegated or accepted
+   Keep materially unresolved work active unless the founder explicitly
+   accepts the deferral. Explicitly delegated or accepted
    manual QA must still be recorded as not run, not silently passed.
 2. Integrate verified final deltas into canonical specs, reconciling
    superseded behavior and removing obsolete requirements. Do not publish
@@ -49,9 +69,9 @@ work item/PR without requiring a separate user request:
    or move the change intact to changes/archive/YYYY-MM-DD-<change-name>/.
    Remove the original active paths. Preserve historical evidence.
 5. Include updated specs, archived change, code, tests and affected docs
-   in the same logical PR. Do not merge or change CI/release automation
-   without separate authorization. Local Codex performs file edits without
-   Git commands; connected GitHub workflow follows AGENTS.md.
+   in the same logical commit or PR. Do not merge or change CI/release automation
+   without separate authorization. Local commits and pull requests follow
+   [AGENTS.md](../AGENTS.md#2-agent-workflows-and-permissions).
 
 ## Initial adoption
 
