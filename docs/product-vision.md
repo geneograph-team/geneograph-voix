@@ -95,6 +95,8 @@ control over corrections and learned vocabulary.
 
 GigaAM v4 is the chosen recognition engine on CPU and GPU, based on a
 [test with real dictation](technical-research.md#founder-dictation-test-2026-12-23).
+Glossaries guide the engine while it listens, and its best alternatives are
+offered for a quick fix; recognized text is not replaced afterwards.
 Python + PySide6, Sherpa-ONNX, SQLite and the audio candidates in
 [technical research](technical-research.md) are preferred directions, not
 final validated implementations. The approved development direction is a clean

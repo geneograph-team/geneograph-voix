@@ -49,7 +49,7 @@ Use constructor dependencies and small interfaces only where useful.
 | Indexing coordinator | Dictation session, original target, field completion, uncertainty and navigation coordination |
 | Audio service | Device, capture, bounded transport and speech segmentation policy |
 | Recognition service | Model/version/provider/device/precision, native runtime lifetime, partial/final hypotheses |
-| Vocabulary service | Scoped lists, mapping, revision, contextual bias, candidate ranking/correction |
+| Vocabulary service | Scoped lists, mapping and revision; supplies the column's glossary words as recognition hints |
 | Field processing | Deterministic validation, formatting and explicitly configured normalization |
 | Table service / command manager | Authoritative session table state, editing, counters, templates, bounded session undo/redo |
 | Storage service | Durable database transactions, snapshots, portable exchange, backups/trash |
@@ -90,8 +90,9 @@ quality. Exact worker APIs and process isolation policy remain open.
    utterance identity and applicable field/vocabulary/model context.
 2. Capture and segment with one authoritative endpoint policy (native
    streaming or external VAD). Partial hypotheses are previews, not edits.
-3. Final hypothesis is processed with field/vocabulary rules. Preserve raw
-   and corrected/confirmed values distinctly; apply configured uncertainty
+3. Recognition uses the target column's glossary words as hints and returns
+   the best text with its top alternatives. Apply field rules, but no automatic
+   glossary replacement. Preserve raw and confirmed values distinctly; apply configured uncertainty
    policy before committing.
 4. Resolve the original intended cell, not current selection. If target
    remains valid and unchanged, accept it despite navigation/sorting.

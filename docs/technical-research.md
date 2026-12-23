@@ -14,9 +14,9 @@ Issue tasks remain open; this document does not close research.
 
 | Area | Leading candidate or direction | Alternatives / evidence needed | Issue |
 | --- | --- | --- | --- |
-| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Open: Sherpa-ONNX or onnx-asr as runtime, plain or punctuated output, hotwords, low-end CPU performance. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
+| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Open: Sherpa-ONNX or onnx-asr as runtime, plain or punctuated output, low-end CPU performance. The runtime must support glossary hints and return alternatives. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
 | Stack | Python + PySide6 Qt Widgets; Python 3.12/3.13 candidates; PySide6 6.12.x proposed | C# + WPF fallback; validate Windows 10/11, Qt table, threading and packaging | [#4](https://github.com/geneograph-team/geneograph-voix/issues/4) |
-| Vocabulary | Deterministic field-aware engine, global/project vocabularies, independent bias and correction | Proposed: give the engine glossary words while it searches, and offer its top alternatives ([results](#glossary-test-2026-12-23)). Calibrated abstention and adaptive vocabulary experiments remain | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
+| Vocabulary | **Decided 2026-12-23: give the engine the column's glossary words while it searches, and offer its top three alternatives for a quick fix** ([results](#glossary-test-2026-12-23)). No automatic replacement afterwards | Open: hint strength on new recordings, column-specific lists, larger glossaries, when to mark a field uncertain, adaptive vocabulary | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
 | Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
 | Storage | One managed SQLite database via sqlite3; portable projects | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
 | Distribution | Complete offline standard CPU installer + optional portable edition; optional update notifications and both local/online model packs | PyInstaller one-folder + Inno Setup; Nuitka alternative; signing, license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
@@ -93,6 +93,8 @@ same.
   that was seen on the same data and needs new recordings to confirm.
 - With hints of 0.5, the right text was among the first three alternatives in 103
   of 104 fields on both models. This supports one-key correction from a short list.
+- **Decision:** glossary hints during recognition plus a top-three list replace the
+  test build's correction rules. Its text matcher will not be carried over.
 - The search took about 75 ms per phrase on the CPU and 50 ms on the GPU, in
   unoptimized Python and in addition to the encoder.
 

@@ -81,7 +81,8 @@ patterns. New and adopted code follows this document.
 - Exact historical text is authoritative. Separate raw recognition,
   suggestions, confirmed values and derived normalization. Preserve leading
   zeros, Unicode, partial dates and unknown names; do not silently invent
-  facts. Deterministic correction with consistent ambiguity safeguards;
+  facts. Glossaries guide recognition and suggestions; never replace
+  recognized text with a similar glossary entry automatically;
   distinguish error repair from explicit grammatical normalization. Preserve
   whole-record associations when sorting and stable identities during counters,
   append operations and schema-only/full-data imports.
