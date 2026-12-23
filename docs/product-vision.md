@@ -11,8 +11,19 @@ The main use case is historical church records: given names, surnames,
 patronymics, dates, family roles, places, page numbers and other record details.
 The primary audience is Russian- and Ukrainian-speaking archival researchers,
 genealogists and volunteer indexers. Russian speech recognition is the initial
-optimization focus. Ukrainian speech quality and model coverage need further
-definition and testing; UI language coverage is independent of recognition.
+optimization focus and the only recognition target. Ukrainian speech
+recognition is out of scope (decided 2026-12-23); UI language coverage is
+independent of recognition.
+
+## Primary workflow
+
+**Dictation is hands-free.** VoIx keeps listening while the user reads names
+and text aloud from a document, moves between cells and turns pages. The
+user's eyes and hands are often on the scan, possibly in another application,
+so dictation must not require holding a key. Hold-to-dictate may be explored
+as an optional mode, not as the main input method. Interaction details remain
+open in [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) and
+[#9](https://github.com/geneograph-team/geneograph-voix/issues/9).
 
 ## Product principles
 
@@ -61,7 +72,7 @@ language is independent of recognition language; live switching is preferred
 where practical. All core translations and themes work offline.
 
 Preserve useful current indexing workflows without preserving the old
-implementation: continuous listening while navigating, column-specific
+implementation: hands-free continuous listening while navigating, column-specific
 append/replace (including multi-utterance long fields), configurable separate
 archival counters such as male/female sequences, safe whole-record sorting,
 layout scaling and column-width reset. Keep many-to-many glossary mapping,

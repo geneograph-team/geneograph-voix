@@ -14,7 +14,7 @@ for candidates and issue traceability.
 | Offline distribution | Standard installer with validated Russian model, VAD and all required dependencies; optional portable edition. Core use with networking disabled and no prior cache. Local model-pack import and optional explicit downloads; configurable update notifications, manual installation, no telemetry. |
 | CPU performance | Usable CPU-only profile; benchmark representative low-end hardware including 4 GB RAM feasibility, not a guarantee. |
 | GPU acceleration | Working NVIDIA CUDA path and high-quality profile; measure against CPU on matched short-field workloads. Runtime-specific detection, compatible model/device/precision selection and recoverable errors; no silent quality downgrade. Other GPU vendors exploratory. |
-| Recognition and audio | Direct microphone only. Reliable segmentation of short and multi-word fields and long descriptions, continuous listening during cell navigation, pauses, silence/noise, device errors and stop/restart; bounded resources, no retained audio by default, no stale or duplicate commits. Stop finishes the current utterance; Cancel discards pending recognition. |
+| Recognition and audio | Direct microphone only. Reliable segmentation of short and multi-word fields and long descriptions, hands-free continuous listening during cell and document navigation without holding a key, long sessions without unwanted stops, pauses, silence/noise, device errors and stop/restart; bounded resources, no retained audio by default, no stale or duplicate commits. Stop finishes the current utterance; Cancel discards pending recognition. |
 | Glossary | Global/project-scoped lists mapped to columns, deterministic ranking, exact-match and ambiguity safeguards, independently controlled bias/correction, preserve unknown values and reversible corrections; many-to-many mappings, word-boundary errors, explicit grammatical normalization and quick vocabulary addition workflow. |
 | Table workflow | Project-specific tables and global record-free templates, independent schema snapshots, configurable column behavior, keyboard-first editing, manual/automatic navigation, configurable uncertainty handling, append/replace with explicit long-field completion, configurable archival counters, whole-record sorting, session-only unified undo/redo and original-cell routing, conflict detection and explicit Next/Finish for append fields. |
 | Viewer and UI | Temporary read-only local image preview and split workspace, common images/folder navigation, local last-file/position preference only; no source entities or record links, clear recognition states and accessible keyboard operation; dark/light palette reuse, UI scaling/density and column-width reset. Exact common image format list and visual layout pending; PDF/DjVu not P0. |
@@ -24,8 +24,8 @@ for candidates and issue traceability.
 | Validation | Deterministic regressions plus live microphone, native desktop and clean-machine offline tests on supported Windows targets; representative user testing before release. |
 
 macOS is desirable but not a first-release blocker; Linux scope is undecided.
-Russian recognition is the first quality target. Ukrainian recognition targets
-remain open independently of the approved UI languages.
+Russian is the only recognition target. Ukrainian speech recognition is out of
+scope (decided 2026-12-23); the approved UI languages are unaffected.
 
 ## Benchmark protocol
 

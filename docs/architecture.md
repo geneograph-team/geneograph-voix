@@ -84,7 +84,8 @@ quality. Exact worker APIs and process isolation policy remain open.
 
 ## Dictation lifecycle
 
-1. Start listening; bind a session identity. Before an utterance can outlive
+1. Start listening; bind a session identity. Listening then stays on, without
+   a held key, until the user stops it. Before an utterance can outlive
    selection, capture immutable target project/table/row/column IDs,
    utterance identity and applicable field/vocabulary/model context.
 2. Capture and segment with one authoritative endpoint policy (native
@@ -101,7 +102,8 @@ quality. Exact worker APIs and process isolation policy remain open.
    uses the same path and remains session-only. A failed commit cannot
    trigger auto-advance or a saved indicator.
 6. Advance only after successful insertion/confirmation and field completion,
-   without stealing focus after independent user navigation. Append-mode
+   without stealing focus after independent user navigation. Navigation in the
+   document preview never changes the dictation target. Append-mode
    utterances stay in the field until explicit Next/Finish; preserve ordering.
 7. Stop finishes the current utterance without accepting new speech. Separate
    Cancel discards pending recognition, not already committed values.

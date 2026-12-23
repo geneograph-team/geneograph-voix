@@ -9,8 +9,8 @@ will choose engines, fixtures and tooling; see the
 Use matched archival field recordings/reference text, including Russian
 given names, surnames, patronymics, historical and uncommon forms, dates,
 places, comments, inflected names, natural ё and stress, split/merged words,
-long godparent/family descriptions, short pauses, silence and noise. Define Ukrainian
-evaluation scope explicitly before claiming quality for it. Use synthetic,
+long godparent/family descriptions, short pauses, silence and noise. Only Russian
+recognition is evaluated; Ukrainian speech is out of scope. Use synthetic,
 appropriately licensed or explicitly authorized data. Private inputs remain
 local; record anonymized aggregate results only.
 
@@ -18,7 +18,8 @@ Record model/version and quantization, engine/runtime, hardware and OS,
 CPU/GPU, provider, driver/runtime versions, precision, threads, RAM/VRAM,
 recording conditions, workload and latency boundaries.
 Distinguish cold startup, warm decoding, speech-to-cell latency and full
-indexing workflow. Compare exact field accuracy before/after correction,
+indexing workflow. Include hands-free sessions: reading aloud while navigating
+cells and pages, speech not meant for the table, and long listening periods. Compare exact field accuracy before/after correction,
 harmful corrections, rejected/dropped speech, manual edits, records/hour,
 peak memory, CPU use and distribution size. Include manual typing and the
 current build as baselines where feasible. Include low-end CPU, i7-12700KF

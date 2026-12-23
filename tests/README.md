@@ -46,7 +46,7 @@ interactive behavior. After agent-side checks, provide a compact checklist:
 exact build and environment, setup or sample workload, essential steps,
 expected outcomes and any requested logs or screenshots. Relevant checks
 include keyboard and focus, Cyrillic and Latin layouts, light/dark themes, UI
-languages, navigation during dictation, Stop/Cancel and restart.
+languages, hands-free dictation while navigating cells and pages, Stop/Cancel and restart.
 
 Agents may run a minimal targeted desktop check when deterministic tests or
 founder QA cannot reasonably supply the evidence. Explain the reason and limit
