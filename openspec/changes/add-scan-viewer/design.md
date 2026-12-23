@@ -25,9 +25,11 @@ founder's PC with generated images:
 
 Raise the limit to 1 GB. Keep the current page in full and read the next one ahead only
 if it needs less than 200 MB, because recognition already uses about 1.1 GB. If a page
-is over the limit, load it at reduced size and say so.
+is over the limit, load it at reduced size and say so; formats that cannot be reduced
+while reading show an error. Half and quarter sizes are prepared in the background, so a
+zoomed-out page stays readable without slowing the window.
 
-**Pages.** An item is an image file, and it can hold several pages (TIFF, PDF). The label
+**Pages.** An item is an image file, and it can hold several pages (TIFF). The label
 shows "Image 12 of 240", plus "page 2 of 3" when needed. Pages in a file are counted when
 it is opened, so a large folder opens quickly. Next and previous move through pages, then
 to the next file. The camera's stored orientation is applied.
@@ -58,14 +60,11 @@ with the table only.
 one setting. If the file is gone, the viewer says so and offers to open another. The path
 is private: it never goes into CSV or later project exports.
 
-**PDF, if approved: pypdfium2.** Qt's own PDF module needs PySide6-Addons (40.5 MB), and
-PyMuPDF is 63 MB with an AGPL license. PDFium must not be used from several threads, so it
-runs only on the reading thread. Pages are drawn at up to 300 dpi within the same memory
-limits.
-
 ## Risks
 
-- Reading a large page could delay the sound callback and lose speech. Step 1 measures
-  this with simulated audio before the viewer is built on it.
+- Reading a large page could delay the sound callback and lose speech. Measured in step 1
+  with 40 seconds of recorded speech fed in real time while 66 pages of 48 and 108
+  megapixels were read one after another: all 18 phrases were identical, and the callback
+  was at most 32 ms late. No real microphone or recognition ran in this check.
 - Real scans may be larger or stored differently from the generated ones. The founder's
   session covers this.

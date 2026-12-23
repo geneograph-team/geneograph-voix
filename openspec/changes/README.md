@@ -7,4 +7,5 @@ do not replicate the entire backlog here. Keep unfinished material
 acceptance criteria active. Archive completed verified changes in
 [archive/](archive/README.md). Active: [build-first-working-version](build-first-working-version/proposal.md)
 (approved, in progress) and
-[add-scan-viewer](add-scan-viewer/proposal.md) (proposed).
+[add-scan-viewer](add-scan-viewer/proposal.md) (approved, in
+progress).
