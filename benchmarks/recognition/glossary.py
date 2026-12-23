@@ -68,6 +68,11 @@ class Hints:
                 matching, pending = False, 0.0
         return (node, matching, pending), change
 
+    def reward(self, text: str) -> float:
+        """Return what this text earned from hints in total."""
+        state, change = self.add(self.START, text)
+        return change + self.finish(state)
+
     def finish(self, state: tuple) -> float:
         node, matching, pending = state
         return 0.0 if matching and node in self.ends else -pending
@@ -116,6 +121,10 @@ class Decoder:
 
     def search(self, encoded: np.ndarray, hints: Hints) -> list[str]:
         """Return the best distinct texts, best first."""
+        return [text for text, _ in self.ranked(encoded, hints)]
+
+    def ranked(self, encoded: np.ndarray, hints: Hints) -> list[tuple[str, float]]:
+        """Return the best distinct texts with their scores, best first."""
         zeros = [np.zeros((1, 1, self.asr.PRED_HIDDEN), dtype=np.float32) for _ in range(2)]
         guesses = [Guess((), 0.0, Hints.START, zeros)]
         for frame in encoded:
@@ -145,8 +154,11 @@ class Decoder:
                     break
             guesses = sorted(done.values(), key=lambda g: -g.score)[:BEAM]
         ranked = sorted(guesses, key=lambda g: -(g.score + hints.finish(g.hint)))
-        texts = ["".join(self.pieces[token] for token in guess.tokens).strip() for guess in ranked]
-        return list(dict.fromkeys(key(text) for text in texts))
+        best: dict[str, float] = {}
+        for guess in ranked:
+            text = key("".join(self.pieces[token] for token in guess.tokens).strip())
+            best.setdefault(text, float(guess.score + hints.finish(guess.hint)))
+        return list(best.items())
 
 
 def current_rules(terms: list[str]):
@@ -224,12 +236,62 @@ def learning(data: Path, words: set[str], decoder: Decoder) -> dict:
     }
 
 
+def marking(data: Path, words: set[str], decoder: Decoder) -> dict:
+    """How well do simple rules point at wrong fields? Lower values mean less certain."""
+    hints = Hints(words, MAIN_STRENGTH)
+    rows = []
+    for session, _, clip, accepted in reviewed_fields(data):
+        encoded = decoder.encode(clip)
+        guesses = decoder.ranked(encoded, hints) or [("", 0.0)]
+        heard = [(text, score - hints.reward(text)) for text, score in guesses]
+        first = guesses[0][0]
+        others = [score for text, score in heard if text != first]
+        rows.append(
+            {
+                "session": session.name,
+                "right": first in accepted,
+                "lead with hints": guesses[0][1] - guesses[1][1] if len(guesses) > 1 else 99.0,
+                "lead without hints": heard[0][1] - max(others) if others else 99.0,
+                "all words in glossary": 1.0 if set(first.split()) <= words else 0.0,
+                "same without glossary": float(first == (decoder.search(encoded, Hints(set(), 0)) or [""])[0]),
+            }
+        )
+    wrong = [row for row in rows if not row["right"]]
+    right = [row for row in rows if row["right"]]
+    report = {"fields": len(rows), "wrong": len(wrong), "rules": {}, "chance_wrong_ranks_lower": {}}
+    for name in ("lead with hints", "lead without hints"):
+        pairs = [(w[name] < g[name]) + 0.5 * (w[name] == g[name]) for w in wrong for g in right]
+        report["chance_wrong_ranks_lower"][name] = round(sum(pairs) / len(pairs), 3)
+        for limit in (0.5, 1, 1.5, 2, 3, 4):
+            report["rules"][f"{name} < {limit}"] = tally(rows, lambda row, n=name, x=limit: row[n] < x)
+        # Choose the limit on the other sessions, so no session is judged by a limit fitted to it.
+        marked = []
+        for held in {row["session"] for row in rows}:
+            known = [row[name] for row in wrong if row["session"] != held]
+            limit = float(np.quantile(known, 0.9)) if known else 0.0
+            marked += [row for row in rows if row["session"] == held and row[name] <= limit]
+        report["rules"][f"{name}, limit from other sessions"] = tally(rows, lambda row, m=marked: any(row is x for x in m))
+    for name in ("all words in glossary", "same without glossary"):
+        report["rules"][f"not {name}"] = tally(rows, lambda row, n=name: not row[n])
+    for limit in (2, 3, 4):
+        report["rules"][f"unknown word and lead with hints < {limit}"] = tally(
+            rows, lambda row, x=limit: not row["all words in glossary"] and row["lead with hints"] < x
+        )
+    return report
+
+
+def tally(rows: list[dict], marks) -> dict:
+    marked = [row for row in rows if marks(row)]
+    return {"marked": len(marked), "wrong_caught": sum(not row["right"] for row in marked)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--glossary", type=Path, required=True, help="glossaries.json of the test build")
     parser.add_argument("--gpu", action="store_true")
     parser.add_argument("--learning", action="store_true", help="test a glossary that learns from finished fields")
+    parser.add_argument("--marking", action="store_true", help="test rules for marking uncertain fields")
     arguments = parser.parse_args()
 
     from engines import load_gigaam
@@ -240,6 +302,13 @@ def main() -> None:
     engine = "v4-gpu" if arguments.gpu else "v4-cpu"
     model = load_gigaam(engine, arguments.data / "models")
     decoder = Decoder(model)
+    if arguments.marking:
+        report = marking(arguments.data, words, decoder)
+        write_json(arguments.data / f"glossary-marking-{engine}.json", report)
+        print(report["fields"], "fields,", report["wrong"], "wrong;", report["chance_wrong_ranks_lower"])
+        for name, result in report["rules"].items():
+            print(f"{name:46}", result)
+        return
     if arguments.learning:
         report = learning(arguments.data, words, decoder)
         write_json(arguments.data / f"glossary-learning-{engine}.json", report)

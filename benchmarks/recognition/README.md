@@ -47,7 +47,8 @@ D:\voix-speech-test\env\Scripts\python.exe benchmarks\recognition\glossary.py --
 ```
 
 Add `--learning` to replay the fields in order
-with a glossary that learns from each finished field instead.
+with a glossary that learns from each finished field instead, or `--marking` to
+compare rules for marking uncertain fields.
 
 | Variant | Meaning |
 | --- | --- |

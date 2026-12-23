@@ -1,0 +1,47 @@
+# Tasks
+
+Each numbered step is one commit that leaves the app working. The founder can try the
+app from step 4.
+
+## 1. Foundations
+
+- [ ] 1.1 Add `pyproject.toml` and `uv.lock` for Python 3.12 with ruff, pyright strict and
+  pytest covering `src/voix` and `tests`; leave the test build out of the checks.
+- [ ] 1.2 Document setup, run and check commands.
+
+## 2. Tables and storage
+
+- [ ] 2.1 Edit commands with undo and redo, next field, append columns and counters.
+- [ ] 2.2 SQLite schema, saving each command in one transaction, start-up backup.
+- [ ] 2.3 CSV export with exact text and protection against spreadsheet formulas.
+- [ ] 2.4 Tests: exact text round trip, undo after reopening is empty, failed save,
+  killed process, full disk where it can be simulated.
+
+## 3. Window
+
+- [ ] 3.1 Toolbar, table, status line and themes from the mockup, with typed entry.
+- [ ] 3.2 Create, open and rename tables; all mockup keys, including Russian layout.
+- [ ] 3.3 Interaction tests with pytest-qt; check speed with 10,000 rows.
+
+## 4. Dictation
+
+- [ ] 4.1 Move the search into `recognition` with alternatives and scores; test it with
+  a fake model.
+- [ ] 4.2 Microphone, phrase splitting, start, pause and device loss.
+- [ ] 4.3 Bind phrases to cells; tests for moving, editing, deleting, fast reading,
+  cancelling, pausing and closing during recognition.
+- [ ] 4.4 Replay the founder's reviewed sessions through the app's recognition and compare
+  totals with the test tool (94 of 104 on the CPU).
+
+## 5. Glossaries and checking
+
+- [ ] 5.1 Load `glossaries.json` without changing it; lists per column; add words.
+- [ ] 5.2 Marking rule, three alternatives, Alt+number and F8.
+
+## 6. Acceptance
+
+- [ ] 6.1 Run for one hour with simulated audio: no stop, no growing memory.
+- [ ] 6.2 Founder session with real records: at least 100 fields, a scan viewer in front
+  part of the time, some fast reading. Founder notes wrong cells, missed marks and
+  needless marks.
+- [ ] 6.3 Update docs, integrate the specs and archive this change.

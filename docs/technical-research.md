@@ -14,7 +14,7 @@ Issue tasks remain open; this document does not close research.
 
 | Area | Leading candidate or direction | Alternatives / evidence needed | Issue |
 | --- | --- | --- | --- |
-| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Open: Sherpa-ONNX or onnx-asr as runtime, plain or punctuated output, low-end CPU performance. The runtime must support glossary hints and return alternatives. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
+| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Proposed runtime: ONNX Runtime with onnx-asr and our own search ([why](#glossary-test-2026-12-23)). Open: plain or punctuated output, low-end CPU performance. The runtime must support glossary hints and return alternatives. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
 | Stack | Python + PySide6 Qt Widgets; Python 3.12/3.13 candidates; PySide6 6.12.x proposed | C# + WPF fallback; validate Windows 10/11, Qt table, threading and packaging | [#4](https://github.com/geneograph-team/geneograph-voix/issues/4) |
 | Vocabulary | **Decided 2026-12-23: give the engine the column's glossary words while it searches, and offer its top three alternatives for a quick fix** ([results](#glossary-test-2026-12-23)). No automatic replacement afterwards | Open: hint strength on new recordings, column-specific lists, larger glossaries, when to mark a field uncertain, adaptive vocabulary | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
 | Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
@@ -114,6 +114,28 @@ those were already right. The sessions are too short to show a benefit. They
 taught 117 words, 61 of them missing from the private glossary. Next, measure how
 often names repeat in real tables and test a longer session. Learned errors that
 reinforce themselves remain a risk at larger scale.
+
+**Marking uncertain fields.** The same fields with hints of 0.5; 10 were wrong on the
+CPU and 8 on the GPU:
+
+| Mark a field when | CPU: marked, errors caught | GPU: marked, errors caught |
+| --- | --- | --- |
+| It has a word outside the glossary | 54, 10 of 10 | 54, 8 of 8 |
+| The best guess leads by less than 3 | 22, 8 of 10 | 21, 6 of 8 |
+| **Both** | **21, 8 of 10** | **20, 6 of 8** |
+| Both, with a lead below 4 | 26, 9 of 10 | 24, 7 of 8 |
+
+The lead is the score difference to the second guess, including hints. No field made
+only of glossary words was wrong, so a more complete glossary also means fewer marks.
+The limits were compared on the same data and need new recordings. With limits taken
+only from the other sessions, the lead rule marked 16 and 19 fields and caught 7 of 10
+and 4 of 8.
+
+**Runtime.** Released Sherpa-ONNX (2.0.4, checked 2026-12-23) returns one text per phrase
+and no alternatives; a [proposed change](https://github.com/k2-fsa/sherpa-onnx/pull/3953)
+is not merged. Its hints were therefore not run. The first working version uses ONNX
+Runtime with onnx-asr and our own search; see the
+[proposed plan](../openspec/changes/build-first-working-version/proposal.md).
 
 **Limits:** the limits of the dictation test apply. In addition, the CPU and GPU
 runs use the same recordings, and column-specific lists and larger glossaries are
