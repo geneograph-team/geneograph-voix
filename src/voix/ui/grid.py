@@ -1,0 +1,293 @@
+"""The table on screen."""
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from PySide6.QtCore import (
+    QAbstractItemModel,
+    QAbstractTableModel,
+    QEvent,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    QRect,
+    Qt,
+    Signal,
+)
+from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen
+from PySide6.QtWidgets import (
+    QAbstractItemDelegate,
+    QAbstractItemView,
+    QHeaderView,
+    QLineEdit,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableView,
+    QWidget,
+)
+
+from voix.dictation import Dictation
+from voix.tables import Cell, InsertRow, Key, RemoveRow, SetCell, Step, Table
+from voix.ui.palette import LIGHT, Palette
+
+type Index = QModelIndex | QPersistentModelIndex
+NONE = QModelIndex()
+Role = Qt.ItemDataRole
+
+
+class GridModel(QAbstractTableModel):
+    """Shows a table and passes edits to it. Holds no values of its own, only the order of rows on screen."""
+
+    failed = Signal(str)
+
+    def __init__(self, table: Table, parent: QObject) -> None:
+        super().__init__(parent)
+        self.table = table
+        self._rows = [row.id for row in table.rows]
+        table.changed = self._changed
+
+    def rowCount(self, parent: Index = NONE) -> int:
+        return 0 if parent.isValid() else len(self._rows)
+
+    def columnCount(self, parent: Index = NONE) -> int:
+        return 0 if parent.isValid() else len(self.table.columns)
+
+    def key(self, index: Index) -> Key:
+        return self._rows[index.row()], self.table.columns[index.column()].id
+
+    def place(self, key: Key) -> QModelIndex:
+        row = self.table.row_index(key[0])
+        column = next(i for i, column in enumerate(self.table.columns) if column.id == key[1])
+        return NONE if row is None else self.index(row, column)
+
+    def data(self, index: Index, role: int = Role.DisplayRole) -> Any:
+        if not index.isValid():
+            return None
+        if role in (Role.DisplayRole, Role.EditRole):
+            return self.table.text(self.key(index))
+        if role == Role.TextAlignmentRole and self.table.columns[index.column()].counter:
+            return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        if role == Role.AccessibleTextRole:
+            cell = self.table.cell(self.key(index))
+            return self.table.text(self.key(index)) + (self.tr(", not sure") if cell and cell.marked else "")
+        return None
+
+    def headerData(self, section: int, orientation: Qt.Orientation, role: int = Role.DisplayRole) -> Any:
+        if role != Role.DisplayRole:
+            return None
+        return self.table.columns[section].label if orientation == Qt.Orientation.Horizontal else section + 1
+
+    def flags(self, index: Index) -> Qt.ItemFlag:
+        flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+        counter = index.isValid() and self.table.columns[index.column()].counter
+        return flags if counter else flags | Qt.ItemFlag.ItemIsEditable
+
+    def setData(self, index: Index, value: Any, role: int = Role.EditRole) -> bool:
+        key = self.key(index)
+        if value == self.table.text(key):
+            return True
+        try:
+            self.table.set_cell(key, Cell(value))
+        except Exception as error:
+            self.failed.emit(str(error))
+            return False
+        return True
+
+    def _changed(self, steps: Sequence[Step]) -> None:
+        for step in steps:
+            match step:
+                case InsertRow(index, row, _):
+                    self.beginInsertRows(NONE, index, index)
+                    self._rows.insert(index, row)
+                    self.endInsertRows()
+                case RemoveRow(index, _, _):
+                    self.beginRemoveRows(NONE, index, index)
+                    del self._rows[index]
+                    self.endRemoveRows()
+                case SetCell():
+                    pass
+        # Counters of any row may have changed too. The view repaints only what is visible.
+        if self._rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self._rows) - 1, self.columnCount() - 1))
+
+
+class CellDelegate(QStyledItemDelegate):
+    """Draws marks and the current cell, and turns Enter and Tab in the editor into moves."""
+
+    leave = Signal(int)  # 1 forward, -1 back, 0 stay.
+
+    def __init__(self, grid: "Grid") -> None:
+        super().__init__(grid)
+        self._grid = grid
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Index) -> None:
+        colors, model = self._grid.colors, self._grid.grid_model
+        key = model.key(index)
+        cell = model.table.cell(key)
+        marked = cell is not None and cell.marked
+        current, receiving = index == self._grid.currentIndex(), key == self._grid.receiving
+        selected = self._grid.selectionModel().isSelected(index)
+        back = colors.selected if current or selected else colors.warning_soft if marked else colors.panel
+        front = colors.on_selected if current or selected else colors.text
+        if model.table.columns[index.column()].counter:
+            front = colors.muted
+        rect: QRect = option.rect  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
+        painter.save()
+        painter.fillRect(rect, QColor(back))
+        inside = rect.adjusted(7, 0, -7, 0)
+        if marked:
+            painter.setPen(QColor(colors.warning))
+            painter.drawText(inside, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "?")
+            inside = inside.adjusted(0, 0, -14, 0)
+        if receiving:
+            painter.setPen(QColor(colors.primary))
+            dots = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            painter.drawText(inside, dots, "●")
+            inside = inside.adjusted(0, 0, -16, 0)
+        painter.setPen(QColor(front))
+        align = index.data(Role.TextAlignmentRole) or Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        text = painter.fontMetrics().elidedText(str(index.data()), Qt.TextElideMode.ElideRight, inside.width())
+        painter.drawText(inside, align, text.replace("\n", " "))
+        if current:
+            painter.setPen(QPen(QColor(colors.selected_border), 2))
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        painter.restore()
+
+    def createEditor(self, parent: QWidget, option: QStyleOptionViewItem, index: Index) -> QWidget:
+        self._grid.editing.emit(self._grid.grid_model.key(index))
+        return QLineEdit(parent)
+
+    def destroyEditor(self, editor: QWidget, index: Index) -> None:
+        self._grid.editing.emit(None)
+        super().destroyEditor(editor, index)
+
+    def setModelData(self, editor: QWidget, model: QAbstractItemModel, index: Index) -> None:
+        if isinstance(editor, QLineEdit) and editor.isModified():
+            model.setData(index, editor.text())
+
+    def eventFilter(self, editor: QObject, event: QEvent) -> bool:
+        if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.ShortcutOverride:
+            if event.key() == Qt.Key.Key_Escape:  # Closes the editor, not what the window does with Esc.
+                event.accept()
+                return True
+            return super().eventFilter(editor, event)
+        if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress and isinstance(editor, QWidget):
+            key = event.key()
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
+                self.commitData.emit(editor)
+                self.closeEditor.emit(editor, QAbstractItemDelegate.EndEditHint.NoHint)
+                back = key == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                self.leave.emit(-1 if back else 1)
+                return True
+        return super().eventFilter(editor, event)
+
+
+class Grid(QTableView):
+    """Keeps its current cell and the dictation's current cell the same."""
+
+    editing = Signal(object)  # The key being edited, or None.
+    problem = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.colors: Palette = LIGHT
+        self.receiving: Key | None = None
+        self.grid_model: GridModel
+        self.dictation: Dictation
+        self._moving = False
+        self._delegate = CellDelegate(self)
+        self._delegate.leave.connect(self._leave)
+        self.setItemDelegate(self._delegate)
+        self.setTabKeyNavigation(False)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+            | QAbstractItemView.EditTrigger.AnyKeyPressed
+        )
+        self.verticalHeader().setDefaultSectionSize(33)
+        self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self.horizontalHeader().setHighlightSections(True)
+        self.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.setAccessibleName(self.tr("Table"))
+
+    def show_table(self, dictation: Dictation) -> None:
+        old = self.model()
+        self.dictation = dictation
+        self.grid_model = GridModel(dictation.table, self)
+        self.grid_model.failed.connect(self.problem)
+        self.setModel(self.grid_model)
+        if old:  # pyright: ignore[reportUnnecessaryComparison]
+            old.deleteLater()
+        header = self.horizontalHeader()
+        header.blockSignals(True)
+        for index, column in enumerate(dictation.table.columns):
+            self.setColumnWidth(index, column.width)
+        header.blockSignals(False)
+        self.selectionModel().currentChanged.connect(self._current_changed)
+        self.follow()
+
+    def follow(self) -> None:
+        """Show where the dictation is now."""
+        self.receiving = self.dictation.receiving
+        index = self.grid_model.place(self.dictation.current)
+        if index.isValid() and index != self.currentIndex() and self.dictation.editing is None:
+            self._moving = True
+            self.setCurrentIndex(index)
+            self._moving = False
+        self.viewport().update()
+
+    def _current_changed(self, current: QModelIndex, previous: QModelIndex) -> None:
+        if current.isValid() and not self._moving:
+            self.dictation.select(self.grid_model.key(current))
+        self.viewport().update()
+
+    def _leave(self, direction: int) -> None:
+        self.setFocus()
+        if self.dictation.checking:
+            self.dictation.after_fix()
+        elif direction:
+            self.attempt(lambda: self.dictation.step(backwards=direction < 0))
+
+    def attempt(self, action: Callable[[], object]) -> None:
+        try:
+            action()
+        except Exception as error:
+            self.problem.emit(str(error))
+
+    def selected_keys(self) -> list[Key]:
+        indexes = [
+            index for index in self.selectedIndexes() if not self.dictation.table.columns[index.column()].counter
+        ]
+        return [self.grid_model.key(index) for index in indexes]
+
+    def selected_rows(self) -> list[str]:
+        return list(dict.fromkeys(self.grid_model.key(index)[0] for index in self.selectedIndexes()))
+
+    def focusNextPrevChild(self, next: bool) -> bool:
+        return False  # Tab moves between cells; F6 leaves the table.
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        dictation, table = self.dictation, self.dictation.table
+        match event.key():
+            case Qt.Key.Key_Tab:
+                self.attempt(dictation.step)
+            case Qt.Key.Key_Backtab:
+                self.attempt(lambda: dictation.step(backwards=True))
+            case Qt.Key.Key_Return | Qt.Key.Key_Enter:
+                cell = table.cell(dictation.current)
+                if cell and cell.marked:
+
+                    def confirm() -> None:
+                        table.confirm(dictation.current)
+                        dictation.after_fix()
+
+                    self.attempt(confirm)
+                else:
+                    back = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                    self.attempt(lambda: dictation.step(backwards=back))
+            case Qt.Key.Key_Delete:
+                self.attempt(lambda: table.set_cells(dict.fromkeys(self.selected_keys())))
+            case _:
+                super().keyPressEvent(event)

@@ -9,6 +9,9 @@ Verify the relevant source before editing. See [current architecture](current-ar
 for stack and data formats and [repository structure](repository-structure.md)
 for proposed future boundaries.
 
+The new app in `src/voix/` is mapped in
+[its design](../openspec/changes/build-first-working-version/design.md#modules).
+
 ## Source owners and entry points
 
 | Concern | Existing source and starting symbols |

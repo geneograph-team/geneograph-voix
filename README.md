@@ -46,6 +46,28 @@ uv sync --locked
 uv run voix
 ```
 
+On the first F1 the app asks for the folder with the speech models. It must contain
+`gigaam-v4` and `silero-vad`, as downloaded by the
+[recognition test tool](benchmarks/recognition/README.md) into its `models` folder.
+The app itself never downloads anything.
+
+| Key | Action |
+| --- | --- |
+| F1 | Start or pause listening |
+| Alt+1, 2, 3 | Choose one of the guesses for the last value |
+| F8 | Go through the values marked "?" |
+| Enter | Accept a marked value, or go to the next field |
+| Tab, Shift+Tab | Next or previous field |
+| F2 or typing | Edit the cell |
+| Delete | Empty the selected cells |
+| Esc | Forget phrases not entered yet, or stop checking |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| F6 | Move between the table and the toolbar |
+
+Right-click a row to insert or delete rows. Records are saved after every change in
+`voix.db` in the app's local data folder, with the last ten start-up copies beside it. Set
+`VOIX_DATA` to another folder to try the app apart from real records.
+
 Checks:
 
 ```powershell

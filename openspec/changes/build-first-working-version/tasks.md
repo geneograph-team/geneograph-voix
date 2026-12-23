@@ -19,9 +19,9 @@ app from step 4.
 
 ## 3. Window
 
-- [ ] 3.1 Toolbar, table, status line and themes from the mockup, with typed entry.
-- [ ] 3.2 Create, open and rename tables; all mockup keys, including Russian layout.
-- [ ] 3.3 Interaction tests with pytest-qt; check speed with 10,000 rows.
+- [x] 3.1 Toolbar, table, status line and themes from the mockup, with typed entry.
+- [x] 3.2 Create, open and rename tables; all mockup keys, including Russian layout.
+- [x] 3.3 Interaction tests with pytest-qt; check speed with 10,000 rows.
 
 ## 4. Dictation
 
@@ -35,8 +35,8 @@ app from step 4.
 
 ## 5. Glossaries and checking
 
-- [ ] 5.1 Load `glossaries.json` without changing it; lists per column; add words.
-- [ ] 5.2 Marking rule, three alternatives, Alt+number and F8.
+- [x] 5.1 Load `glossaries.json` without changing it; lists per column; add words.
+- [x] 5.2 Marking rule, three alternatives, Alt+number and F8.
 
 ## 6. Acceptance
 

@@ -127,6 +127,11 @@ class Dictation:
         columns = [column for column in self.table.columns if column.dictate] or list(self.table.columns)
         return self.table.rows[0].id, columns[0].id
 
+    def use_microphone(self, microphone: Microphone) -> None:
+        if self.listening:
+            self.pause()
+        self._microphone = microphone
+
     # The user
 
     @property

@@ -1,9 +1,9 @@
 # Testing conventions
 
-This directory is reserved for reusable correctness/regression tests.
-The initial test build has no established executable test suite, and
-this documentation setup introduces no test framework or CI job.
-Choose the framework with the technical stack.
+This directory holds pytest tests of the new app in `src/voix`. Run them with
+`uv run pytest`. They use an invented model, sound and records, need no microphone or
+speech models, and open no window. The test build has no automated tests, and no CI job
+runs these yet.
 
 Organize tests by affected capability (e.g. audio, recognition, glossary,
 language, tables, storage, packaging) when actual tests are added. Prefer

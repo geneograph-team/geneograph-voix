@@ -1,0 +1,205 @@
+from collections import deque
+from collections.abc import Callable, Generator
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLineEdit
+from pytestqt.qtbot import QtBot
+
+from voix.dictation import Answer
+from voix.recognition import Result, Samples, Vocabulary
+from voix.storage import Storage
+from voix.tables import Cell, Key
+from voix.ui.window import Window
+
+Keys = Qt.Key
+
+
+class FakeMicrophone:
+    def start(self, session: int, microphone: str | None) -> None: ...
+    def stop(self) -> None: ...
+    def change_session(self, session: int) -> None: ...
+
+
+class FakeRecognizer:
+    def __init__(self) -> None:
+        self.jobs: deque[tuple[Vocabulary, Answer]] = deque()
+
+    def recognize(self, samples: Samples, vocabulary: Vocabulary, answer: Answer) -> None:
+        self.jobs.append((vocabulary, answer))
+
+
+class App:
+    def __init__(self, folder: Path) -> None:
+        self.storage = Storage(folder / "voix.db")
+        self.recognizer = FakeRecognizer()
+        self.window = Window(self.storage, self.recognizer)
+        self.window.set_microphone(FakeMicrophone())
+        self.window.show()
+
+    @property
+    def table(self) -> Any:
+        return self.window.dictation.table
+
+    def cell(self, row: int, label: str) -> Key:
+        return self.table.rows[row].id, next(c.id for c in self.table.columns if c.label == label)
+
+    def go(self, row: int, label: str) -> None:
+        self.window.grid.setCurrentIndex(self.window.grid.grid_model.place(self.cell(row, label)))
+
+    def press(self, key: Keys, modifier: Qt.KeyboardModifier = Qt.KeyboardModifier.NoModifier, text: str = "") -> None:
+        target = QApplication.focusWidget() or self.window.grid
+        if text:
+            QApplication.sendEvent(target, QKeyEvent(QEvent.Type.KeyPress, key, modifier, text))
+        else:
+            QTest.keyClick(target, key, modifier)
+
+    def say(self, *guesses: str, lead: float = 9.0) -> None:
+        dictation = self.window.dictation
+        session = dictation._session  # pyright: ignore[reportPrivateUsage]
+        dictation.speech_started(session, False)
+        dictation.speech_ended(session, np.zeros(1, np.float32))
+        self.recognizer.jobs.popleft()[1](Result(guesses, lead))
+
+    def choices(self) -> list[str]:
+        return [button.text() for button in self.window.guesses if not button.isHidden()]
+
+    def close(self) -> None:
+        self.window.close()
+        self.storage.close()
+
+
+@pytest.fixture
+def app(qtbot: QtBot, tmp_path: Path) -> Generator[App]:
+    app = App(tmp_path)
+    app.window.activateWindow()
+    app.window.grid.setFocus()
+    yield app
+    app.close()
+
+
+def editor(app: App) -> QLineEdit | None:
+    widget = QApplication.focusWidget()
+    return widget if isinstance(widget, QLineEdit) else None
+
+
+def test_typing_replaces_enter_moves_on_and_everything_is_kept(app: App, tmp_path: Path) -> None:
+    app.go(0, "Имя")
+    app.press(Keys.Key_A, text="А")
+    line = editor(app)
+    assert line and line.text() == "А"
+    line.insert("нна")
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(0, "Имя")) == "Анна" and app.window.dictation.current == app.cell(0, "Фамилия")
+    app.press(Keys.Key_F2)
+    app.press(Keys.Key_X, text="х")
+    app.press(Keys.Key_Escape)
+    assert editor(app) is None and app.table.cell(app.cell(0, "Фамилия")) is None
+    app.press(Keys.Key_Backtab)
+    app.press(Keys.Key_Delete)
+    assert app.table.text(app.cell(0, "Имя")) == ""
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert app.table.text(app.cell(0, "Имя")) == "Анна"
+    app.press(Keys.Key_Y, Qt.KeyboardModifier.ControlModifier)
+    assert app.table.text(app.cell(0, "Имя")) == ""
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    app.close()
+
+    storage = Storage(tmp_path / "voix.db")
+    assert storage.open_table(app.table.id).text(app.cell(0, "Имя")) == "Анна"
+    storage.close()
+
+
+def test_dictation_marks_and_is_fixed_by_keys(app: App) -> None:
+    app.press(Keys.Key_F1)
+    assert app.window.dictation.listening
+    app.go(0, "Фамилия")
+    app.say("бережников", "вережников", "вережников а", lead=0.5)
+    app.say("авксентий")
+    surname = app.cell(0, "Фамилия")
+    assert app.table.cell(surname).marked and app.window.check.isEnabled()
+    app.press(Keys.Key_F8)
+    assert app.window.dictation.current == surname and not app.window.dictation.listening
+    assert app.choices() == ["1  Бережников", "2  Вережников", "3  Вережников А"]
+    app.press(Keys.Key_2, Qt.KeyboardModifier.AltModifier)
+    assert app.table.text(surname) == "Вережников" and not app.table.cell(surname).marked
+    assert app.window.dictation.listening and app.window.dictation.current == app.cell(0, "Имя матери")
+    assert not app.window.check.isEnabled()
+
+
+def test_enter_accepts_a_marked_value(app: App) -> None:
+    app.window.dictation.start()
+    app.go(0, "Имя")
+    app.say("анна", "аня", lead=0.5)
+    app.go(0, "Имя")
+    app.press(Keys.Key_Return)
+    assert not app.table.cell(app.cell(0, "Имя")).marked
+
+
+def test_speech_never_writes_into_an_open_editor(app: App) -> None:
+    app.window.dictation.start()
+    app.go(0, "Имя")
+    app.press(Keys.Key_A, text="Л")
+    app.say("анна")
+    line = editor(app)
+    assert line and line.text() == "Л" and app.choices() == ["Анна"]
+    line.insert("ука")
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(0, "Имя")) == "Лука"
+
+
+def test_rows_can_be_removed_and_restored_under_the_current_cell(app: App) -> None:
+    app.go(29, "Имя")
+    rows = [row.id for row in app.table.rows]
+    app.table.remove_rows(rows[10:])
+    assert app.window.grid.grid_model.rowCount() == 10 and app.window.dictation.current[0] == rows[9]
+    app.table.remove_rows(rows[:10])
+    assert app.window.grid.grid_model.rowCount() == 1
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert [row.id for row in app.table.rows] == rows and app.window.grid.grid_model.rowCount() == 30
+
+
+def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, tmp_path: Path) -> None:
+    panel = app.window.glossary
+    app.go(0, "Фамилия")
+    app.window.glossary_button.click()
+    file = tmp_path / "glossaries.json"
+    file.write_text('{"lists": {"a": {"name": "Фамилии", "terms": ["Зимин"]}}}', "utf-8")
+    panel.load(file)
+    surname = app.cell(0, "Фамилия")[1]
+    assert not app.window.vocabulary(surname).knows("зимин")
+    panel.lists.item(0).setCheckState(Qt.CheckState.Checked)
+    assert app.window.vocabulary(surname).knows("зимин")
+    panel.word.setText("Вережников")
+    panel.word.returnPressed.emit()
+    assert app.window.vocabulary(surname).knows("вережников")
+
+    first = app.table.id
+    app.window.open_table(app.window._create("Second"))  # pyright: ignore[reportPrivateUsage]
+    assert app.table.id != first and app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
+
+
+def test_a_problem_is_shown_until_the_next_change(app: App) -> None:
+    def fail(table: str, steps: object) -> None:
+        raise OSError("disk full")
+
+    save: Callable[..., None] = app.table._save
+    app.table._save = fail
+    app.go(0, "Имя")
+    app.press(Keys.Key_A, text="А")
+    app.press(Keys.Key_Return)
+    assert "disk full" in app.window.status.text() and app.table.cell(app.cell(0, "Имя")) is None
+    app.table._save = save
+    app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
+    assert "disk full" not in app.window.status.text()
+
+
+def test_missing_models_are_reported(app: App, tmp_path: Path) -> None:
+    app.window.load_models(tmp_path)
+    assert "is missing" in app.window.status.text()
