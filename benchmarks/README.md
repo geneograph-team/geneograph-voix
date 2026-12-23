@@ -1,9 +1,9 @@
 # Benchmark conventions
 
-Reserved for reproducible comparative recognition, correction and runtime
-evaluation. No benchmark harness, model downloads, dataset or measured
-results are introduced by this documentation setup. Technical research
-will choose engines, fixtures and tooling; see the
+Reproducible comparative recognition, correction and runtime evaluation. The
+[speech engine test](recognition/README.md) compares recognition engines on the
+founder's own dictation; no results are recorded yet. Correction and full
+workflow benchmarks do not exist. See the
 [release requirements](../docs/release-requirements.md).
 
 Use matched archival field recordings/reference text, including Russian
@@ -19,7 +19,8 @@ CPU/GPU, provider, driver/runtime versions, precision, threads, RAM/VRAM,
 recording conditions, workload and latency boundaries.
 Distinguish cold startup, warm decoding, speech-to-cell latency and full
 indexing workflow. Include hands-free sessions: reading aloud while navigating
-cells and pages, speech not meant for the table, and long listening periods. Compare exact field accuracy before/after correction,
+cells and pages, speech not meant for the table, and long listening periods.
+Compare exact field accuracy before/after correction,
 harmful corrections, rejected/dropped speech, manual edits, records/hour,
 peak memory, CPU use and distribution size. Include manual typing and the
 current build as baselines where feasible. Include low-end CPU, i7-12700KF
