@@ -3,6 +3,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,7 @@ def test_backups_are_made_at_start_and_limited(tmp_path: Path) -> None:
     table.set_cell((table.rows[0].id, by_label(table, "Имя")), Cell("Анна"))
     storage.close()
     for _ in range(12):
+        time.sleep(0.03)  # Copies are named by time, and the Windows clock moves in steps.
         Storage(tmp_path / "voix.db").close()
     copies = list((tmp_path / "backups").iterdir())
     assert len(copies) == 10
