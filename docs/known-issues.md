@@ -19,7 +19,10 @@ Testing confirmed interest, not measured production readiness. Autocomplete
 and dynamic glossaries based on prior input are proposed exploration topics,
 not current defects or promised features.
 
-## Static code review findings (runtime verification pending)
+## Static code review findings
+
+Full runtime verification is pending. S1-S3 were partly confirmed on
+2026-12-23; see [module-level confirmation](#module-level-confirmation-2026-12-23).
 
 | ID | Finding and implementation anchors |
 | --- | --- |
@@ -33,11 +36,31 @@ not current defects or promised features.
 | S8 | Models may download during startup; torch.hub trusts an external repo and loads before UI opens. Packaging excludes some dependencies and XLSX export relies on an unlisted optional writer. Verify runtime bundles and offline model assets. |
 | S9 | Main UI class is highly coupled, with shared mutable module state and broad exception handling. No tracked regression test suite found. |
 | S10 | main.py loads models before GUI feedback; PyInstaller spec enables console. Build instructions and OS-specific dependencies need clean-machine validation. |
+| S11 | Listening appears to auto-stop about 60 seconds after every start, even during speech. The silence guard in SpeechSheetApp.py (`_start_silence_guard`) reads its own LAST_ACTIVITY_TS, set only by `start_listening`; `audio_callback` updates a separate variable in Audio.py. |
+| S12 | geneograph_voix.spec and Styles.py expect `app_256.png`, but the tracked asset is named `app_256..png`. The PNG is skipped without an error; it is the window icon on non-Windows systems. Windows uses app.ico. |
 
-These are plausible defects/risks supported by static inspection, not a record
-of reproductions or verified fixes. See [current architecture](current-architecture.md)
+Except where confirmed below, these are plausible defects/risks supported by
+static inspection, not a record of reproductions. None is fixed. See [current architecture](current-architecture.md)
 for source paths. Data corruption, wrong-cell writes and silent historical
 normalization are high-risk regardless of patch size.
+
+## Module-level confirmation (2026-12-23)
+
+The application modules at commit `0e6b60c` were run on Python 3.13 with torch,
+NumPy, pandas, SoundDevice, tksheet and Faster Whisper replaced by stubs. This
+confirms the shared-state behavior below, not behavior in the desktop app or
+a packaged build. No microphone, model or GUI was used.
+
+| ID | Observed result | Consequence |
+| --- | --- | --- |
+| S1 | After `load_glossary_lists`, GlossaryLists.py held the test list but `_lists_terms_for_column_uid` returned no terms for its mapped column. | Glossary correction has no terms to apply. By code reading only: the glossary dialog holds the same stale reference, so it opens empty and new lists are lost. |
+| S2 | After applying non-default settings, the decoder language stayed `ru` and the MODEL_KEY used for reloading was still None. Saving wrote the default language, model, strictness and punctuation values to settings.json. | Changes to these settings neither take effect nor persist, and a model change requests a model named None. |
+| S3 | HAS_SILERO stayed False in SileroVad.py and Transcription.py after a successful (stubbed) load. | Silero trimming never runs. |
+
+The founder reports using a working test build, so that build may differ from
+this source; the cause is not established. Until this is resolved, do not
+assume this source represents the current-build baseline in
+[benchmarks](../benchmarks/README.md).
 
 ## Research questions
 
