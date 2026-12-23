@@ -27,16 +27,16 @@ mark less" if needed. Never show the score as a confidence percentage.
 
 **Hint strength 0.5**, as tested. 1.0 looked better but needs new recordings.
 
-**Threads.** The microphone callback only copies samples into a bounded queue. One worker
-splits speech with Silero (0.6 s pause) and recognizes phrases in order. Qt signals carry
-typed results to the main thread. SQLite is written from the main thread in short
+**Threads.** The microphone callback only copies samples into a bounded queue. One thread
+splits speech with Silero (0.6 s pause); a second recognizes phrases in order, so a slow
+computer never delays noticing where a phrase began. Qt signals carry results to the main
+thread. SQLite is written from the main thread in short
 transactions; move it only if measurements show delays.
 
-**Target cell.** When speech starts, the main thread binds the phrase to the current
-table, row and column IDs and the cell's revision. Speech that starts while an earlier
-phrase is still being recognized would otherwise bind to the same cell. In that case it
-is bound to the field after the earlier phrase's target, unless the user has moved. An
-append column keeps the same target.
+**Target cell.** When speech starts, the phrase joins the current run of fields. Each move
+by the user starts a new run. Phrases are recognized one at a time, and each takes the run's
+next field when the one before it is settled. So fast reading fills consecutive fields, noise
+skips none, and moving away never redirects a phrase. An append column keeps the same field.
 
 **Conflicts.** If the cell was edited or its row deleted after the phrase started, the
 app writes nothing, keeps the text in "Last heard" and says why.
@@ -49,6 +49,9 @@ last ten.
 
 **Counters.** №, № М and № Ж are calculated from row order and the Пол column. They are
 never guessed from names, and an empty or unknown value counts in neither.
+
+**Letter case.** The engine writes lower case. Glossary words take the glossary's spelling
+(case and ё only), and other words in name columns start with a capital.
 
 **Models.** The app asks for the folder with the GigaAM v4 and Silero files and remembers
 it. It never downloads anything.

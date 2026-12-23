@@ -25,12 +25,12 @@ app from step 4.
 
 ## 4. Dictation
 
-- [ ] 4.1 Move the search into `recognition` with alternatives and scores; test it with
+- [x] 4.1 Move the search into `recognition` with alternatives and scores; test it with
   a fake model.
-- [ ] 4.2 Microphone, phrase splitting, start, pause and device loss.
-- [ ] 4.3 Bind phrases to cells; tests for moving, editing, deleting, fast reading,
+- [x] 4.2 Microphone, phrase splitting, start, pause and device loss.
+- [x] 4.3 Bind phrases to cells; tests for moving, editing, deleting, fast reading,
   cancelling, pausing and closing during recognition.
-- [ ] 4.4 Replay the founder's reviewed sessions through the app's recognition and compare
+- [x] 4.4 Replay the founder's reviewed sessions through the app's recognition and compare
   totals with the test tool (94 of 104 on the CPU).
 
 ## 5. Glossaries and checking
