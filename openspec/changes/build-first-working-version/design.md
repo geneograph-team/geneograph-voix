@@ -19,7 +19,8 @@ changing the engine.
 
 **Marking rule.** Mark a value when both are true:
 - it has a word that is not in the column's glossary lists;
-- the best guess leads the second by less than 3 (score difference with hints).
+- the best guess leads the second by less than 2 (score difference with hints). It was 3 until the founder's
+  first session showed too many needless marks.
 
 A column without lists uses only the second condition. Fields made only of known words
 were never wrong in the test. The limit is one constant, exposed later as "mark more /

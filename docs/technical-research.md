@@ -131,6 +131,17 @@ The limits were compared on the same data and need new recordings. With limits t
 only from the other sessions, the lead rule marked 16 and 19 fields and caught 7 of 10
 and 4 of 8.
 
+**Marking limit lowered to 2.** The founder's first session with the app showed needless
+marks, so the same 104 fields were replayed through the app on the CPU:
+
+| Limit | All lists: needless marks, mistakes caught | No lists: needless marks, mistakes caught |
+| --- | --- | --- |
+| 3 | 13, 8 of 10 | 34, 9 of 13 |
+| 2.5 | 10, 8 of 10 | 21, 9 of 13 |
+| 2 (chosen) | 6, 7 of 10 | 16, 9 of 13 |
+
+These are the recordings the first limit came from, so new sessions must confirm it.
+
 **Runtime.** Released Sherpa-ONNX (2.0.4, checked 2026-12-23) returns one text per phrase
 and no alternatives; a [proposed change](https://github.com/k2-fsa/sherpa-onnx/pull/3953)
 is not merged. Its hints were therefore not run. The first working version uses ONNX

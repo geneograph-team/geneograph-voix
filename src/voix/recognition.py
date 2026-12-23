@@ -20,7 +20,7 @@ REQUIRED_FILES = [*MODEL_FILES, "gigaam-v4/v4_rnnt_vocab.txt", "gigaam-v4/config
 
 # Measured in docs/technical-research.md. Confirm on new recordings before changing.
 HINT_STRENGTH = 0.5
-CLOSE_LEAD = 3.0
+CLOSE_LEAD = 2.0
 BEAM = 8
 PER_FRAME = 3
 
