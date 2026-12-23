@@ -105,6 +105,12 @@ QMainWindow, QDialog, QMessageBox {{ background: {p.background}; }}
 #footer {{ background: {p.topbar}; border-top: 1px solid {p.border}; }}
 #footer QLabel {{ color: {p.text_secondary}; font-size: 13px; }}
 #glossary {{ background: {p.raised}; border-left: 1px solid {p.border}; }}
+#viewer {{ background: {p.sidebar}; }}
+#viewer QLabel {{ color: {p.text_secondary}; font-size: 13px; }}
+#scan {{ background: {p.background}; border: 0; border-top: 1px solid {p.border}; }}
+#scan:focus {{ border: 2px solid {p.selected_border}; }}
+QSplitter::handle {{ background: {p.border}; }}
+QSplitter::handle:hover {{ background: {p.control}; }}
 #small {{ color: {p.muted}; font-size: 12px; }}
 #small[warning="true"] {{ color: {p.warning}; }}
 #title {{ font-weight: 600; }}
@@ -114,6 +120,8 @@ QPushButton:focus {{ border: 2px solid {p.selected_border}; padding: 4px 10px; }
 QPushButton:disabled {{ color: {p.muted}; border-color: {p.border}; }}
 QPushButton:checked {{ background: {p.selected}; color: {p.on_selected}; border-color: {p.selected_border}; }}
 QPushButton::menu-indicator {{ image: none; }}
+#tool {{ padding: 4px 9px; }}
+#tool:focus {{ padding: 3px 8px; }}
 #listen {{ text-align: left; font-weight: 600; padding: 4px 12px; }}
 #listen[start="true"] {{ background: {p.primary}; color: {p.on_primary}; border-color: {p.primary}; }}
 #guess {{ font-size: 16px; padding: 2px 9px; }}

@@ -10,7 +10,9 @@ for stack and data formats and [repository structure](repository-structure.md)
 for proposed future boundaries.
 
 The new app in `src/voix/` is mapped in
-[its design](../openspec/changes/build-first-working-version/design.md#modules).
+[its design](../openspec/changes/build-first-working-version/design.md#modules); the scan
+viewer (`scans.py`, `ui/viewer.py`) in
+[its own](../openspec/changes/add-scan-viewer/design.md).
 
 ## Source owners and entry points
 

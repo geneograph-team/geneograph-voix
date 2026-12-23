@@ -30,7 +30,7 @@ while reading show an error. Half and quarter sizes are prepared in the backgrou
 zoomed-out page stays readable without slowing the window.
 
 **Pages.** An item is an image file, and it can hold several pages (TIFF). The label
-shows "Image 12 of 240", plus "page 2 of 3" when needed. Pages in a file are counted when
+shows "12 of 240", plus "page 2 of 3" when needed. Pages in a file are counted when
 it is opened, so a large folder opens quickly. Next and previous move through pages, then
 to the next file. The camera's stored orientation is applied.
 
@@ -52,12 +52,14 @@ buttons. F6 moves between table, toolbar and scan.
 
 **Layout.** A `QSplitter` holds the viewer and the table; the glossary stays docked beside
 the table. The three layout buttons from the mockup return to the toolbar. The table
-always keeps a usable width: on a narrow window the scan gives way first. Layout and
+and the scan both keep a usable width and share the rest 3 to 2. Layout and
 divider position are remembered. Until a scan is opened, the app starts as today,
-with the table only.
+with the table only. A hidden scan is not loaded, and its keys do nothing. Below 1250 pixels
+the toolbar drops "Current cell", which the table highlights anyway.
 
 **Remembered position.** File path, page, zoom or fit, rotation and place on the page, as
-one setting. If the file is gone, the viewer says so and offers to open another. The path
+one setting. If the file is gone, the viewer says so, and the position is kept until another
+scan is shown, so a disconnected drive loses nothing. The path
 is private: it never goes into CSV or later project exports.
 
 ## Risks

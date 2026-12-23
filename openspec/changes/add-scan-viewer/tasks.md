@@ -13,15 +13,15 @@ viewer from step 2.
 
 ## 2. Viewer in the window
 
-- [ ] 2.1 Page turning, zoom, fit, dragging and rotation, in light and dark themes.
-- [ ] 2.2 Three layouts with a remembered divider; check at 1366 and 1100 pixels wide with the
+- [x] 2.1 Page turning, zoom, fit, dragging and rotation, in light and dark themes.
+- [x] 2.2 Three layouts with a remembered divider; check at 1366 and 1100 pixels wide with the
   glossary open.
-- [ ] 2.3 Keys and focus; tests that no viewer action changes the current cell, an open
+- [x] 2.3 Keys and focus; tests that no viewer action changes the current cell, an open
   edit or a phrase being recognized.
 
 ## 3. Continue where you stopped
 
-- [ ] 3.1 Remember and restore the position; handle a missing file or folder.
+- [x] 3.1 Remember and restore the position; handle a missing file or folder.
 
 ## 4. Acceptance
 

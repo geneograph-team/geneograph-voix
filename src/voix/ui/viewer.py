@@ -1,0 +1,271 @@
+"""Shows scans beside the table. Knows nothing about tables or dictation."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QPainter, QResizeEvent, QTransform, QWheelEvent
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QGraphicsItem,
+    QGraphicsScene,
+    QGraphicsView,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QSizePolicy,
+    QStackedLayout,
+    QStyleOptionGraphicsItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from voix.scans import EXTENSIONS, Scan, ScanReader
+
+SMALLEST, LARGEST, STEP = 0.02, 8.0, 1.25
+
+
+class PageItem(QGraphicsItem):
+    """Draws the smallest prepared size that is sharp enough for the current zoom."""
+
+    def __init__(self, scan: Scan) -> None:
+        super().__init__()
+        self._sizes = scan.sizes
+        self._area = QRectF(scan.sizes[0].rect())
+
+    def boundingRect(self) -> QRectF:
+        return self._area
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
+        turn = painter.deviceTransform()
+        needed = self._area.width() * (turn.m11() ** 2 + turn.m12() ** 2) ** 0.5
+        image = next((image for image in reversed(self._sizes) if image.width() >= needed), self._sizes[0])
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawImage(self._area, image)
+
+
+class PageView(QGraphicsView):
+    """Zoom, fit and rotation stay when the page changes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("scan")
+        self.setScene(QGraphicsScene(self))
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)  # Or fitting to width could flicker.
+        self.setAccessibleName(self.tr("Scan"))
+        self.fit = "width"  # "width", "page" or "" for a fixed zoom.
+        self.zoom = 1.0
+        self.rotation = 0
+
+    def show_page(self, scan: Scan) -> None:
+        self.scene().clear()
+        if scan.sizes:
+            item = PageItem(scan)
+            self.scene().addItem(item)
+            self.setSceneRect(item.boundingRect())
+        self._apply()
+        self.horizontalScrollBar().setValue(self.horizontalScrollBar().minimum())
+        self.verticalScrollBar().setValue(self.verticalScrollBar().minimum())
+
+    def corner(self) -> QPointF:
+        return self.mapToScene(QPoint(0, 0))
+
+    def hold(self, spot: QPointF, at: QPoint) -> None:
+        """Scroll until a spot of the page is at a point of the view."""
+        moved = self.mapFromScene(spot) - at
+        self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() + moved.x())
+        self.verticalScrollBar().setValue(self.verticalScrollBar().value() + moved.y())
+
+    def zoom_by(self, factor: float, at: QPoint | None = None) -> None:
+        self.fit = ""
+        self.zoom = min(LARGEST, max(SMALLEST, self.zoom * factor))
+        self._keep(at or self.viewport().rect().center())
+
+    def next_fit(self) -> None:
+        self.fit = "page" if self.fit == "width" else "width"
+        self._keep(QPoint(0, 0))
+
+    def rotate_by(self, degrees: int) -> None:
+        self.rotation = (self.rotation + degrees) % 360
+        self._keep(self.viewport().rect().center())
+
+    def _keep(self, at: QPoint) -> None:
+        spot = self.mapToScene(at)
+        self._apply()
+        self.hold(spot, at)
+
+    def _apply(self) -> None:
+        page, view = self.sceneRect().size(), self.viewport().size()
+        if self.rotation % 180:
+            page.transpose()
+        if self.fit and self.scene().items() and page.width() and view.width() and view.height():
+            # Two pixels less, or rounding would bring up a scroll bar.
+            wide, high = (view.width() - 2) / page.width(), (view.height() - 2) / page.height()
+            self.zoom = wide if self.fit == "width" else min(wide, high)
+        self.setTransform(QTransform().rotate(self.rotation).scale(self.zoom, self.zoom))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        corner = self.corner()
+        super().resizeEvent(event)
+        self._apply()
+        self.hold(corner, QPoint(0, 0))
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if turned := event.angleDelta().y():
+                self.zoom_by(STEP ** (turned / 120), event.position().toPoint())
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
+
+class Viewer(QWidget):
+    turned = Signal()  # Another page is shown, so the position is worth saving.
+
+    def __init__(self, post: Callable[[Callable[[], None]], None]) -> None:
+        super().__init__()
+        self.setObjectName("viewer")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.reader = ScanReader(post)
+        self.scan: Scan | None = None
+        self.started = False  # Whether a scan was opened since the app started.
+        self._moves = 0  # Pages asked for since the one on screen.
+        self._corner: QPointF | None = None  # Where to continue on a page that is being reopened.
+        self.view = PageView()
+        self.note = QLabel(self.tr("Open an image or a folder with scans."))
+        self.note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.note.setWordWrap(True)
+        self.note.setMargin(20)
+
+        menu = QMenu(self)
+        menu.addAction(self.tr("Image…"), self._choose_image)
+        menu.addAction(self.tr("Folder…"), self._choose_folder)
+        self.open_button = self._button(self.tr("Open"), self.tr("Open an image or a folder"), None)
+        self.open_button.setMenu(menu)
+        self.back = self._button("‹", self.tr("Previous page (Ctrl+Page Up)"), lambda: self.turn(-1))
+        self.forward = self._button("›", self.tr("Next page (Ctrl+Page Down)"), lambda: self.turn(1))
+        self.label = QLabel()
+        self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._view_buttons = [
+            self._button("−", self.tr("Zoom out (Ctrl+Minus)"), lambda: self.view.zoom_by(1 / STEP)),
+            self._button("+", self.tr("Zoom in (Ctrl+Plus)"), lambda: self.view.zoom_by(STEP)),
+            self._button(
+                self.tr("Fit"), self.tr("Fit to width, again for the whole page (Ctrl+0)"), self.view.next_fit
+            ),
+            self._button("⟳", self.tr("Rotate right (Ctrl+R), left (Ctrl+Shift+R)"), lambda: self.view.rotate_by(90)),
+        ]
+        tools = QHBoxLayout()
+        tools.setContentsMargins(8, 6, 8, 6)
+        tools.setSpacing(5)
+        for part in (self.open_button, self.back, self.forward):
+            tools.addWidget(part)
+        tools.addWidget(self.label, 1)
+        for part in self._view_buttons:
+            tools.addWidget(part)
+        self._pages = QStackedLayout()
+        self._pages.addWidget(self.note)
+        self._pages.addWidget(self.view)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addLayout(tools)
+        layout.addLayout(self._pages, 1)
+        self._refresh()
+
+    def _button(self, text: str, tip: str, action: Callable[[], None] | None) -> QPushButton:
+        button = QPushButton(text)
+        button.setObjectName("tool")
+        button.setToolTip(tip)
+        button.setAccessibleName(tip)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        if action:
+            button.clicked.connect(lambda: action())
+        return button
+
+    # Opening and turning pages
+
+    def _choose_image(self) -> None:
+        kinds = " ".join(f"*{extension}" for extension in EXTENSIONS)
+        name, _ = QFileDialog.getOpenFileName(self, self.tr("Open an image"), self._folder(), f"Images ({kinds})")
+        if name:
+            self.open(Path(name))
+
+    def _choose_folder(self) -> None:
+        if name := QFileDialog.getExistingDirectory(self, self.tr("Open a folder with scans"), self._folder()):
+            self.open(Path(name))
+
+    def _folder(self) -> str:
+        return str(self.scan.place.path.parent) if self.scan else ""
+
+    def open(self, path: Path, page: int = 0) -> None:
+        self._moves, self._corner, self.started = 0, None, True
+        self.label.setText(self.tr("Opening…"))
+        self.reader.open(path, page, self._show)
+
+    def turn(self, by: int) -> None:
+        scan = self.scan
+        if scan and scan.files and not (scan.last if self._moves + by > 0 else scan.first and self._moves + by < 0):
+            self._moves += by
+            self.label.setText(self.tr("Opening…"))
+            self.reader.move(scan, self._moves, self._show)
+
+    def _show(self, scan: Scan) -> None:
+        self.scan, self._moves = scan, 0
+        self._pages.setCurrentWidget(self.view if scan.sizes else self.note)
+        self.view.show_page(scan)
+        if self._corner is not None:
+            self.view.hold(self._corner, QPoint(0, 0))
+            self._corner = None
+        self.note.setText(f"{scan.place.path.name}\n\n{scan.problem}")
+        self._refresh()
+        self.turned.emit()
+
+    def _refresh(self) -> None:
+        scan = self.scan
+        self.back.setEnabled(bool(scan and scan.files and not scan.first))
+        self.forward.setEnabled(bool(scan and scan.files and not scan.last))
+        for button in self._view_buttons:
+            button.setEnabled(bool(scan and scan.sizes))
+        text = ""
+        if scan and scan.files:
+            text = self.tr("%d of %d") % (scan.number + 1, len(scan.files))
+            if scan.pages > 1:
+                text += self.tr(" · page %d of %d") % (scan.place.page + 1, scan.pages)
+            if scan.reduced:
+                text += self.tr(" · reduced")
+        self.label.setText(text)
+        self.label.setToolTip(f"{text}\n{scan.place.path}" if scan else "")
+
+    # Remembering the position
+
+    def position(self) -> str:
+        """The last page and view as text for the settings, or nothing if no scan is shown."""
+        if not self.scan or not self.scan.sizes:
+            return ""
+        view, corner = self.view, self.view.corner()
+        if self._corner is not None:
+            corner = self._corner
+        return json.dumps(
+            {
+                "path": str(self.scan.place.path),
+                "page": self.scan.place.page,
+                "fit": view.fit,
+                "zoom": view.zoom,
+                "rotation": view.rotation,
+                "corner": [corner.x(), corner.y()],
+            },
+            ensure_ascii=False,
+        )
+
+    def restore(self, position: str) -> None:
+        saved: dict[str, Any] = json.loads(position)
+        self.view.fit, self.view.zoom, self.view.rotation = saved["fit"], saved["zoom"], saved["rotation"]
+        self.open(Path(saved["path"]), saved["page"])
+        self._corner = QPointF(*saved["corner"])

@@ -1,12 +1,25 @@
-"""The main window: one toolbar, the table and the glossary panel."""
+"""The main window: one toolbar, the scan, the table and the glossary panel."""
 
+import json
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QCoreApplication, QObject, QPoint, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QGuiApplication, QKeySequence
+from PySide6.QtCore import QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QCloseEvent,
+    QColor,
+    QGuiApplication,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QPixmap,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -18,6 +31,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -31,8 +46,24 @@ from voix.tables import Key, default_columns
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
+from voix.ui.viewer import STEP, Viewer
 
 CLOSING_SECONDS = 5
+TABLE, BESIDE, ABOVE = "table", "beside", "above"  # Where the scan is: nowhere, beside or above the table.
+
+
+def layout_icon(layout: str, color: str) -> QIcon:
+    """A window outline with the part for the scan filled in."""
+    picture = QPixmap(36, 36)
+    picture.setDevicePixelRatio(2)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    painter.setPen(QPen(QColor(color), 1.5))
+    painter.drawRect(QRect(2, 3, 14, 12))
+    if layout != TABLE:
+        painter.fillRect(QRect(2, 3, 6, 12) if layout == BESIDE else QRect(2, 3, 14, 6), QColor(color))
+    painter.end()
+    return QIcon(picture)
 
 
 class Post(QObject):
@@ -101,6 +132,7 @@ class Window(QMainWindow):
         last = storage.setting("table")
         self.open_table(last if last in tables else tables[0] if tables else self._create(self.tr("Table 1")))
         self.resize(1366, 768)
+        self._attempt(self._restore_scan)
         if (folder := storage.setting("models")) and self._engine:
             self.load_models(Path(folder))
 
@@ -125,7 +157,9 @@ class Window(QMainWindow):
         self.where_title.setObjectName("small")
         self.where.setObjectName("title")
         self.where.setMinimumWidth(140)
-        where = QVBoxLayout()
+        self._place_box = QWidget()
+        where = QVBoxLayout(self._place_box)
+        where.setContentsMargins(0, 0, 0, 0)
         where.setSpacing(2)
         where.addWidget(self.where_title)
         where.addWidget(self.where)
@@ -142,7 +176,11 @@ class Window(QMainWindow):
             self.guesses.append(button)
             row.addWidget(button)
         row.addStretch()
-        heard = QVBoxLayout()
+        self._heard_box = QWidget()
+        self._heard_box.setMinimumWidth(300)
+        self._heard_box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        heard = QVBoxLayout(self._heard_box)
+        heard.setContentsMargins(0, 0, 0, 0)
         heard.setSpacing(2)
         heard.addWidget(self.heard)
         heard.addLayout(row)
@@ -154,6 +192,23 @@ class Window(QMainWindow):
         self.undo.setToolTip(self.tr("Undo (Ctrl+Z)"))
         self.undo.setAccessibleName(self.tr("Undo"))
         self.undo.clicked.connect(self._undo)
+        self.layouts: dict[str, QPushButton] = {}
+        layouts = QHBoxLayout()
+        layouts.setSpacing(3)
+        for name, tip in (
+            (BESIDE, self.tr("Scan beside the table")),
+            (ABOVE, self.tr("Scan above the table")),
+            (TABLE, self.tr("Table only")),
+        ):
+            button = QPushButton()
+            button.setObjectName("tool")
+            button.setCheckable(True)
+            button.setIconSize(QSize(18, 18))
+            button.setToolTip(tip)
+            button.setAccessibleName(tip)
+            button.clicked.connect(lambda _=False, n=name: self._choose_layout(n))
+            self.layouts[name] = button
+            layouts.addWidget(button)
         self.glossary_button = QPushButton(self.tr("Glossary"))
         self.glossary_button.clicked.connect(self._toggle_glossary)
         more = QPushButton("•••")
@@ -166,12 +221,23 @@ class Window(QMainWindow):
         bar = QHBoxLayout(toolbar)
         bar.setContentsMargins(12, 7, 12, 7)
         bar.setSpacing(12)
-        for part in (listening, where):
-            bar.addLayout(part)
-        bar.addLayout(heard, 1)
-        for button in (self.check, self.undo, self.glossary_button, more):
-            bar.addWidget(button)
-        for button in (self.listen, self.check, self.undo, self.glossary_button, more, *self.guesses):
+        bar.addLayout(listening)
+        bar.addWidget(self._place_box)
+        bar.addWidget(self._heard_box, 1)
+        bar.addWidget(self.check)
+        bar.addWidget(self.undo)
+        bar.addLayout(layouts)
+        bar.addWidget(self.glossary_button)
+        bar.addWidget(more)
+        for button in (
+            self.listen,
+            self.check,
+            self.undo,
+            self.glossary_button,
+            more,
+            *self.guesses,
+            *self.layouts.values(),
+        ):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
 
         self.grid = Grid()
@@ -185,9 +251,20 @@ class Window(QMainWindow):
         self.glossary.problem.connect(self.show_problem)
         self.glossary.changed.connect(self._vocabularies.clear)
         self.glossary.hide()
+        self.viewer = Viewer(self._post)
+        self.viewer.setMinimumSize(260, 160)
+        self.grid.setMinimumSize(460, 170)
+        self.viewer.turned.connect(self._save_scan)
+        self.splitter = QSplitter()
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(5)
+        self.splitter.addWidget(self.viewer)
+        self.splitter.addWidget(self.grid)
+        self.splitter.setStretchFactor(0, 2)
+        self.splitter.setStretchFactor(1, 3)
         middle = QHBoxLayout()
         middle.setSpacing(0)
-        middle.addWidget(self.grid, 1)
+        middle.addWidget(self.splitter, 1)
         middle.addWidget(self.glossary)
 
         footer = QWidget()
@@ -227,6 +304,18 @@ class Window(QMainWindow):
             ("Alt+3", lambda: self._choose(2)),
         ):
             self._shortcut(keys, action)
+        view = self.viewer.view
+        for keys, action in (
+            ("Ctrl+PgDown", lambda: self.viewer.turn(1)),
+            ("Ctrl+PgUp", lambda: self.viewer.turn(-1)),
+            ("Ctrl++", lambda: view.zoom_by(STEP)),
+            ("Ctrl+=", lambda: view.zoom_by(STEP)),
+            ("Ctrl+-", lambda: view.zoom_by(1 / STEP)),
+            ("Ctrl+0", view.next_fit),
+            ("Ctrl+R", lambda: view.rotate_by(90)),
+            ("Ctrl+Shift+R", lambda: view.rotate_by(-90)),
+        ):
+            self._shortcut(keys, lambda a=action: a() if self.viewer.isVisible() else None)
         self._shortcut(QKeySequence(QKeySequence.StandardKey.Undo), self._undo)
         self._shortcut("Ctrl+Y", self._redo)
         self._shortcut("Ctrl+Shift+Z", self._redo)
@@ -304,12 +393,16 @@ class Window(QMainWindow):
                 note += self.tr(" · not sure, pick with Alt+number")
         self.heard.setText(note)
         self._mark(self.heard, "warning", warning)
+        measure = self.guesses[0].fontMetrics().horizontalAdvance
+        widths = [min(300, measure(f"{number + 1}  {text}")) for number, text in enumerate(choices)]
+        space = self._heard_box.width() - 30 * len(choices)
+        room = 300 if sum(widths) <= space else max(60, space // len(choices))
         for number, button in enumerate(self.guesses):
             button.setVisible(number < len(choices))
             if number < len(choices):
                 text = choices[number]
                 numbered = f"{number + 1}  {text}" if len(choices) > 1 else text
-                button.setText(button.fontMetrics().elidedText(numbered, Qt.TextElideMode.ElideMiddle, 300))
+                button.setText(button.fontMetrics().elidedText(numbered, Qt.TextElideMode.ElideMiddle, room))
                 button.setToolTip(f"{text} (Alt+{number + 1})")
                 button.setEnabled(not (last and last.problem))
                 button.setChecked(bool(cell and not cell.marked and text == cell.text and len(choices) > 1))
@@ -354,6 +447,8 @@ class Window(QMainWindow):
         self.grid.colors = DARK if dark else LIGHT
         QApplication.setPalette(qt_palette(self.grid.colors))
         self.setStyleSheet(style(self.grid.colors))
+        for name, button in self.layouts.items():
+            button.setIcon(layout_icon(name, self.grid.colors.text))
 
     def _choose_theme(self, value: str) -> None:
         self._attempt(lambda: self._storage.set_setting("theme", value))
@@ -512,11 +607,51 @@ class Window(QMainWindow):
             self.dictation.cancel()
 
     def _switch_focus(self) -> None:
-        (self.listen if self.grid.hasFocus() else self.grid).setFocus()
+        places: list[QWidget] = [self.grid, self.listen]
+        if not self.viewer.isHidden():
+            places.append(self.viewer.view if self.viewer.view.isVisible() else self.viewer.open_button)
+        now = next((index for index, place in enumerate(places) if place.hasFocus()), -1)
+        places[(now + 1) % len(places)].setFocus()
 
     def _toggle_glossary(self) -> None:
         self.glossary.setVisible(self.glossary.isHidden())
         self.glossary.show_column(self.dictation.current[1])
+
+    # The scan
+
+    def _restore_scan(self) -> None:
+        self._layout, self._sizes = TABLE, dict[str, list[int]]()
+        self._show_layout(TABLE)
+        saved: dict[str, Any] = json.loads(self._storage.setting("layout") or "{}")
+        self._sizes = saved.get("sizes", {})
+        self._show_layout(saved.get("layout", TABLE))
+
+    def _show_layout(self, layout: str) -> None:
+        if self._layout != TABLE:
+            self._sizes[self._layout] = self.splitter.sizes()
+        self._layout = layout
+        self.viewer.setVisible(layout != TABLE)
+        if layout != TABLE:
+            self.splitter.setOrientation(Qt.Orientation.Horizontal if layout == BESIDE else Qt.Orientation.Vertical)
+            self.splitter.setSizes(self._sizes.get(layout) or [420, 580])
+            if not self.viewer.started and (position := self._storage.setting("scan")):
+                self.viewer.restore(position)
+        for name, button in self.layouts.items():
+            button.setChecked(name == layout)
+
+    def _choose_layout(self, layout: str) -> None:
+        self._show_layout(layout)
+        self._save_layout()
+
+    def _save_layout(self) -> None:
+        if self._layout != TABLE:
+            self._sizes[self._layout] = self.splitter.sizes()
+        saved = json.dumps({"layout": self._layout, "sizes": self._sizes})
+        self._attempt(lambda: self._storage.set_setting("layout", saved))
+
+    def _save_scan(self) -> None:
+        if position := self.viewer.position():
+            self._attempt(lambda: self._storage.set_setting("scan", position))
 
     # Listening
 
@@ -599,9 +734,17 @@ class Window(QMainWindow):
             time.sleep(0.01)
         self.dictation.cancel()
 
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._place_box.setVisible(self.width() >= 1250)  # The table highlights the current cell anyway.
+        QTimer.singleShot(0, self, self.refresh)  # The guesses are cut to the new width.
+
     def closeEvent(self, event: QCloseEvent) -> None:
         self.grid.setFocus()  # An open editor saves its text when it loses the focus.
         self._finish_dictation()
+        self._save_scan()
+        self._save_layout()
+        self.viewer.reader.close()
         if self._engine:
             self._engine.close()
         event.accept()

@@ -67,7 +67,8 @@ class App:
         self.recognizer.jobs.popleft()[1](Result(guesses, lead))
 
     def choices(self) -> list[str]:
-        return [button.text() for button in self.window.guesses if not button.isHidden()]
+        """Full names, because the test font is wide and the buttons may cut them."""
+        return [button.toolTip().split(" (Alt")[0] for button in self.window.guesses if not button.isHidden()]
 
     def close(self) -> None:
         self.window.close()
@@ -125,7 +126,7 @@ def test_dictation_marks_and_is_fixed_by_keys(app: App) -> None:
     assert app.table.cell(surname).marked and app.window.check.isEnabled()
     app.press(Keys.Key_F8)
     assert app.window.dictation.current == surname and not app.window.dictation.listening
-    assert app.choices() == ["1  Бережников", "2  Вережников", "3  Вережников А"]
+    assert app.choices() == ["Бережников", "Вережников", "Вережников А"]
     app.press(Keys.Key_2, Qt.KeyboardModifier.AltModifier)
     assert app.table.text(surname) == "Вережников" and not app.table.cell(surname).marked
     assert app.window.dictation.listening and app.window.dictation.current == app.cell(0, "Имя матери")

@@ -62,7 +62,15 @@ The app itself never downloads anything.
 | Delete | Empty the selected cells |
 | Esc | Forget phrases not entered yet, or stop checking |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
-| F6 | Move between the table and the toolbar |
+| F6 | Move between the table, the toolbar and the scan |
+| Ctrl+Page Down, Ctrl+Page Up | Next or previous page of the scan |
+| Ctrl+Plus, Ctrl+Minus | Zoom the scan; Ctrl+mouse wheel zooms at the pointer |
+| Ctrl+0 | Fit the scan to the width, again for the whole page |
+| Ctrl+R, Ctrl+Shift+R | Turn the scan right or left |
+
+To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
+**Open** an image or a folder (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
+remembers the last page on this computer. Scans in PDF are not supported yet.
 
 Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,
 pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
