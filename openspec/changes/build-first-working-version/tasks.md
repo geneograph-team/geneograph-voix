@@ -11,10 +11,10 @@ app from step 4.
 
 ## 2. Tables and storage
 
-- [ ] 2.1 Edit commands with undo and redo, next field, append columns and counters.
-- [ ] 2.2 SQLite schema, saving each command in one transaction, start-up backup.
-- [ ] 2.3 CSV export with exact text and protection against spreadsheet formulas.
-- [ ] 2.4 Tests: exact text round trip, undo after reopening is empty, failed save,
+- [x] 2.1 Edit commands with undo and redo, next field, append columns and counters.
+- [x] 2.2 SQLite schema, saving each command in one transaction, start-up backup.
+- [x] 2.3 CSV export with exact text and protection against spreadsheet formulas.
+- [x] 2.4 Tests: exact text round trip, undo after reopening is empty, failed save,
   killed process, full disk where it can be simulated.
 
 ## 3. Window
