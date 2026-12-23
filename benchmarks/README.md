@@ -2,7 +2,8 @@
 
 Reproducible comparative recognition, correction and runtime evaluation. The
 [speech engine test](recognition/README.md) compares recognition engines on the
-founder's own dictation; no results are recorded yet. Correction and full
+founder's own dictation; see the
+[first results](../docs/technical-research.md#founder-dictation-test-2026-12-23). Correction and full
 workflow benchmarks do not exist. See the
 [release requirements](../docs/release-requirements.md).
 

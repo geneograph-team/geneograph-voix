@@ -14,26 +14,61 @@ Issue tasks remain open; this document does not close research.
 
 | Area | Leading candidate or direction | Alternatives / evidence needed | Issue |
 | --- | --- | --- | --- |
-| Recognition | Russian only. Proposed: GigaAM v4 RNN-T on complete phrases, through Sherpa-ONNX or onnx-asr | GigaAM v3, larger GigaAM Multilingual v2 on GPU, current Whisper as baseline; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs; verify exports, raw output, hotwords, licenses and performance | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
+| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Open: Sherpa-ONNX or onnx-asr as runtime, plain or punctuated output, hotwords, low-end CPU performance. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
 | Stack | Python + PySide6 Qt Widgets; Python 3.12/3.13 candidates; PySide6 6.12.x proposed | C# + WPF fallback; validate Windows 10/11, Qt table, threading and packaging | [#4](https://github.com/geneograph-team/geneograph-voix/issues/4) |
 | Vocabulary | Deterministic field-aware engine, global/project vocabularies, independent bias and correction | Weighted phonetic ranking + RapidFuzz retrieval candidate; calibrated abstention and adaptive vocabulary experiments | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
 | Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
 | Storage | One managed SQLite database via sqlite3; portable projects | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
 | Distribution | Complete offline standard CPU installer + optional portable edition; optional update notifications and both local/online model packs | PyInstaller one-folder + Inno Setup; Nuitka alternative; signing, license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
 | Audio | SoundDevice/PortAudio, minimal NumPy preparation, Silero ONNX splitting continuous speech into phrases; proposed without native streaming | Qt Multimedia, WebRTC/TEN VAD as comparators; benchmark boundaries, lifecycle and resource use | [#9](https://github.com/geneograph-team/geneograph-voix/issues/9) |
-| Compute | CPU and NVIDIA CUDA first-release requirements | Proposed: the same GigaAM models on CPU and CUDA through one runtime. Faster Whisper/CTranslate2 as baseline; Vulkan/Metal and other providers research only | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
+| Compute | CPU and NVIDIA CUDA first-release requirements | GigaAM v4 on both CPU and CUDA; one shared runtime proposed. No separate Whisper engine. Vulkan/Metal and other providers research only | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
 | Localization and themes | English/Russian/Ukrainian P0; Polish P1; Light/Dark/System, live themes, independent UI language | Qt Linguist .ts/.qm, QTranslator, prototype semantic palette mapping and runtime retranslation; validate offline resources and accessibility | [#12](https://github.com/geneograph-team/geneograph-voix/issues/12) |
 
 The founder reports successful Whisper Large recognition on RTX 4070 Ti and
-slower inference on i7-12700KF. This is qualitative user experience, not
-a controlled comparison. Published ASR benchmarks discussed in #3 use
+slower inference on i7-12700KF. That report is qualitative; the
+[dictation test](#founder-dictation-test-2026-12-23) below is the controlled comparison. Published ASR benchmarks discussed in #3 use
 different corpora and hardware, not our short archival field workflow.
-No candidate models, comparative GUI prototypes, database workloads, VAD
-recordings, GPU builds or clean installers have been tested in this research.
+No comparative GUI prototypes, database workloads, GPU builds or clean
+installers have been tested in this research.
 Do not treat ratings, proposed parameter sweeps or third-party WER as release
 thresholds. Individual model and runtime redistribution rights remain open.
 
-## Recognition evidence (2026-12-23)
+## Founder dictation test (2026-12-23)
+
+Measured with the [speech engine test](../benchmarks/recognition/README.md) on
+the founder's own hands-free dictation. The founder marked right texts without
+seeing engine names. Three sessions, about four minutes, 106 phrases; 104 scored
+fields, of which 103 were names.
+
+| Engine | Fully right | 95% range | Typical time per phrase |
+| --- | --- | --- | --- |
+| GigaAM v4, GPU fp16 | 91 (88%) | 80–93% | 14–20 ms |
+| GigaAM Multilingual v2, GPU fp16 | 90 (87%) | 79–92% | 24–27 ms |
+| GigaAM v4 punctuated, GPU fp16 | 89 (86%) | 78–91% | 16–20 ms |
+| GigaAM v4, CPU int8 | 88 (85%) | 76–90% | 42–62 ms |
+| GigaAM v4 punctuated, CPU int8 | 88 (85%) | 76–90% | 49–64 ms |
+| Whisper Large v3, GPU float16 | 77 (74%) | 65–82% | 261–277 ms |
+
+Times are medians of the two longer sessions on i7-12700KF and RTX 4070 Ti
+(driver 560.94, ONNX Runtime 1.26, onnx-asr 0.13, faster-whisper 1.2.1). They
+exclude the 0.6 s pause that ends a phrase. Peak process memory was about 0.4 GB
+for v4 on CPU, 1.1 GB for v4 on GPU and 3.2 GB for Whisper. Letter errors in the
+longest session were 2.0–3.3% for GigaAM and 6.1% for Whisper.
+
+**Decision:** GigaAM v4 is the recognition engine, on CPU and GPU. Whisper is
+dropped as less accurate and slower; Multilingual v2 because it was no better
+than v4 at about three times the size. Differences between the GigaAM variants
+are too small to rank them.
+
+Two of 106 phrases were cut or joined wrongly by Silero with a 0.6 s pause. No
+phrase was marked as stray speech or noise, and no quieter sounds were flagged.
+
+**Limits:** one speaker and microphone, almost only names, short sessions. Dates,
+long descriptions, stray speech, long sessions, low-end CPUs and live
+segmentation remain untested. No glossary or correction was applied, and Whisper
+ran without the test build's extra filters.
+
+## Published recognition evidence (2026-12-23)
 
 Published results, not VoIx measurements. None covers archival names or short
 dictated fields.
@@ -63,8 +98,7 @@ onnx-asr rows, Ryzen 7 9800X3D and RTX 5070 Ti.
   with [standard support listed to 2031-09-30](https://doc.qt.io/qt-6.12/qt-releases.html).
 
 Continuous listening does not require a streaming model: voice detection can
-split live speech into phrases. Model and runtime choices remain proposals
-until compared on matched recordings.
+split live speech into phrases. The runtime choice remains open.
 
 ## Functional continuity evidence
 
@@ -94,13 +128,11 @@ independently of CUDA. Prefer automatic recommendation with manual override,
 real initialization/warmup verification, visible active configuration and
 recoverable errors. Do not silently change quality or precision. Load one
 heavy model by default; release it before switching when appropriate.
-Faster Whisper/CTranslate2 remains the baseline and a fallback candidate for
-CUDA; Whisper.cpp for Vulkan/Metal or other cross-platform acceleration.
+GigaAM v4 runs on both CPU and CUDA; no separate Whisper runtime is planned.
 Do not require PyTorch solely for GPU detection.
 
-Proposed profiles: quantized GigaAM v4 on CPU by default, and v4 or the larger
-GigaAM Multilingual v2 on CUDA, with Whisper as the comparison baseline. Actual winning combinations
-depend on field accuracy, latency, RAM/VRAM, hotword support and license.
+Profiles: quantized GigaAM v4 on CPU by default and v4 fp16 on CUDA. The runtime
+and output variant depend on hotword support, field accuracy, packaging and license.
 GPU acceleration is not presumed faster for every small streaming model.
 Test the same model/precision across devices separately from model changes.
 

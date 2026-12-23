@@ -93,12 +93,13 @@ Explore autocomplete and dynamic glossaries informed by prior user input.
 These are candidates, not committed first-release features. Users should retain
 control over corrections and learned vocabulary.
 
+GigaAM v4 is the chosen recognition engine on CPU and GPU, based on a
+[test with real dictation](technical-research.md#founder-dictation-test-2026-12-23).
 Python + PySide6, Sherpa-ONNX, SQLite and the audio candidates in
 [technical research](technical-research.md) are preferred directions, not
 final validated implementations. The approved development direction is a clean
 rewrite with selective reuse in this repository, following the lightweight
-modular [target architecture](architecture.md). Faster Whisper and other backends remain
-candidates for high-quality GPU recognition. Evaluate against actual archival
+modular [target architecture](architecture.md). Evaluate against actual archival
 indexing workloads before adopting the final stack.
 
 VoIx is not intended to become a universal spreadsheet editor, a genealogy
