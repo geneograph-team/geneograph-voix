@@ -94,10 +94,10 @@ glossary under exploration learns from the values entered in a column, alone or
 together with the user's own lists; values marked as uncertain count only after
 they are checked. If it is built, learning is optional.
 
-The [workspace mockup](mockups/workspace.html) shows the proposed main screen. The
-founder likes how its table works, including picking from the top alternatives.
+The [workspace mockup](mockups/workspace.html) is the founder-accepted working
+base for the main screen: one toolbar, the table with quick picking from the top
+alternatives, and the GeneoGraph v3.3.0 palette. Details may still change.
 The table stays visible while dictating, so there is no compact bar-only view.
-The rest of the layout is not approved yet.
 These are candidates, not committed first-release features. Users should retain
 control over corrections and learned vocabulary.
 
