@@ -6,4 +6,4 @@ the [OpenSpec workflow](../README.md). Use GitHub issues for tracking;
 do not replicate the entire backlog here. Keep unfinished material
 acceptance criteria active. Archive completed verified changes in
 [archive/](archive/README.md). Active: [build-first-working-version](build-first-working-version/proposal.md)
-(proposed, not approved).
+(approved, in progress).

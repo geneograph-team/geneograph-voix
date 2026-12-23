@@ -36,6 +36,30 @@ Preliminary technical research is consolidated in the research register
 and linked issues. CPU and NVIDIA CUDA are release targets; practical
 validation and the implementation roadmap remain pending.
 
+## New app (in development)
+
+The rewrite lives in `src/voix`. It needs [uv](https://docs.astral.sh/uv/) and 64-bit
+Windows:
+
+```powershell
+uv sync --locked
+uv run voix
+```
+
+Checks:
+
+```powershell
+uv run ruff format --check
+uv run ruff check
+uv run pyright
+uv run pytest
+```
+
+They cover the new code only; the test build in `src/geneograph_voix` is kept as
+reference and is not checked.
+
+## Test build
+
 The build instructions below describe the existing test build. They are
 retained for reference; clean installations and packaged startup on each
 platform have not been verified as part of this documentation review.

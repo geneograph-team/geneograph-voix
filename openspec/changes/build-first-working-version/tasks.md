@@ -5,9 +5,9 @@ app from step 4.
 
 ## 1. Foundations
 
-- [ ] 1.1 Add `pyproject.toml` and `uv.lock` for Python 3.12 with ruff, pyright strict and
+- [x] 1.1 Add `pyproject.toml` and `uv.lock` for Python 3.12 with ruff, pyright strict and
   pytest covering `src/voix` and `tests`; leave the test build out of the checks.
-- [ ] 1.2 Document setup, run and check commands.
+- [x] 1.2 Document setup, run and check commands.
 
 ## 2. Tables and storage
 

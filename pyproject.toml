@@ -1,0 +1,49 @@
+[project]
+name = "geneograph-voix"
+version = "0.1.0"
+description = "Offline voice-driven indexing of archival records"
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy>=2.3",
+    "onnx-asr==0.13.0", # The search uses its private parts, so the version is exact.
+    "onnxruntime==1.26.*", # Matches the later GPU build, which needs CUDA 12 drivers.
+    "pyside6-essentials==6.12.*",
+    "sounddevice>=0.5.6",
+]
+
+[project.gui-scripts]
+voix = "voix.__main__:main"
+
+[dependency-groups]
+dev = ["pyright>=1.1.400", "pytest>=9", "pytest-qt>=4.5", "ruff>=0.14"]
+
+[build-system]
+requires = ["uv_build>=0.9"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.uv.build-backend]
+module-name = "voix"
+
+[tool.ruff]
+line-length = 120
+include = ["src/voix/**/*.py", "tests/**/*.py"] # The old test build is reference material and is not checked.
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # Russian letters are intended.
+
+[tool.pyright]
+include = ["src/voix", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"

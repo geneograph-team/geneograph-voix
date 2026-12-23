@@ -1,6 +1,6 @@
 # Build the first working version
 
-**Status:** proposed 2026-12-23. Awaiting founder approval; nothing is built.
+**Status:** approved by the founder on 2026-12-23. In progress; see [tasks](tasks.md).
 
 ## Why
 
