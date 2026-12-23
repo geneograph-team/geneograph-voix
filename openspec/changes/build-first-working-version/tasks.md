@@ -40,7 +40,9 @@ app from step 4.
 
 ## 6. Acceptance
 
-- [ ] 6.1 Run for one hour with simulated audio: no stop, no growing memory.
+- [x] 6.1 Run for one hour with simulated audio: no stop, no growing memory. Done on the
+  CPU with looped recorded speech, fed faster than real time: listening never stopped and
+  memory stayed at 1.07 GB from minute 10 on. No real microphone was used.
 - [ ] 6.2 Founder session with real records: at least 100 fields, a scan viewer in front
   part of the time, some fast reading. Founder notes wrong cells, missed marks and
   needless marks.
