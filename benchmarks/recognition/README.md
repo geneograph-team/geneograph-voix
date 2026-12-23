@@ -46,6 +46,9 @@ with GigaAM v4. It reads the test build's `glossaries.json` without changing it:
 D:\voix-speech-test\env\Scripts\python.exe benchmarks\recognition\glossary.py --data D:\voix-speech-test --glossary <path to glossaries.json>
 ```
 
+Add `--learning` to replay the fields in order
+with a glossary that learns from each finished field instead.
+
 | Variant | Meaning |
 | --- | --- |
 | plain | GigaAM v4 as it is |

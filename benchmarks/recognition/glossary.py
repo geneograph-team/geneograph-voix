@@ -182,11 +182,54 @@ def count(rows: list[dict], variant: str) -> dict:
     return totals
 
 
+def reviewed_fields(data: Path):
+    """Yield (session, phrase id, audio clip, accepted texts) for each scored field, oldest first."""
+    for session in sorted((data / "sessions").iterdir()):
+        reviews = read_json(session / "review.json", {})
+        if not reviews:
+            continue
+        audio = load_audio(session / "audio.wav")
+        for phrase in read_json(session / "phrases.json")["phrases"]:
+            review = reviews.get(str(phrase["id"]))
+            if review and phrase["found"] and review["status"] == "field" and scoring.accepted_texts(review):
+                clip = audio[int(phrase["start"] * RATE) : int(phrase["end"] * RATE)]
+                yield session, phrase["id"], clip, [key(text) for text in sorted(scoring.accepted_texts(review))]
+
+
+def learning(data: Path, words: set[str], decoder: Decoder) -> dict:
+    """Replay the fields in order. Each finished field teaches its words to the fields after it."""
+    learned: set[str] = set()  # From confirmed cell values.
+    unchecked: set[str] = set()  # From whatever the engine wrote, right or wrong.
+    rows = []
+    for _, _, clip, accepted in reviewed_fields(data):
+        encoded = decoder.encode(clip)
+        glossaries = {
+            "plain": set(),
+            "custom": words,
+            "learned": learned,
+            "custom + learned": words | learned,
+            "learned unchecked": unchecked,
+        }
+        outputs = {
+            name: decoder.search(encoded, Hints(known, MAIN_STRENGTH)) or [""] for name, known in glossaries.items()
+        }
+        seen = any(set(text.split()) <= learned for text in accepted)
+        rows.append({"accepted": set(accepted), "shown": set(), "covered": seen, "outputs": outputs})
+        learned = learned | set(accepted[0].split())
+        unchecked = unchecked | set(outputs["learned unchecked"][0].split())
+    return {
+        "learned_words": len(learned),
+        "learned_words_missing_from_custom": len(learned - words),
+        "variants": {name: count(rows, name) for name in rows[0]["outputs"]},
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--glossary", type=Path, required=True, help="glossaries.json of the test build")
     parser.add_argument("--gpu", action="store_true")
+    parser.add_argument("--learning", action="store_true", help="test a glossary that learns from finished fields")
     arguments = parser.parse_args()
 
     from engines import load_gigaam
@@ -197,42 +240,39 @@ def main() -> None:
     engine = "v4-gpu" if arguments.gpu else "v4-cpu"
     model = load_gigaam(engine, arguments.data / "models")
     decoder = Decoder(model)
+    if arguments.learning:
+        report = learning(arguments.data, words, decoder)
+        write_json(arguments.data / f"glossary-learning-{engine}.json", report)
+        print(report["learned_words"], "words learned,", report["learned_words_missing_from_custom"], "of them new")
+        for name, groups in report["variants"].items():
+            print(f"{name:18}", f"seen before: {groups['covered']}", f"first time: {groups['not_covered']}", sep="  ")
+        return
     rows, times = [], {"plain": [], **{f"hints {s}": [] for s in (0, *STRENGTHS)}}
-    for session in sorted((arguments.data / "sessions").iterdir()):
-        reviews = read_json(session / "review.json", {})
-        if not reviews:
-            continue
-        audio = load_audio(session / "audio.wav")
-        results = [read_json(path) for path in (session / "results").glob("*.json")]
-        local = {}
-        for phrase in read_json(session / "phrases.json")["phrases"]:
-            review = reviews.get(str(phrase["id"]))
-            accepted = {key(text) for text in scoring.accepted_texts(review)} if review else set()
-            if not phrase["found"] or not accepted or review["status"] != "field":
-                continue
-            clip = audio[int(phrase["start"] * RATE) : int(phrase["end"] * RATE)]
+    local: dict[Path, dict] = {}
+    for session, phrase_id, clip, texts in reviewed_fields(arguments.data):
+        started = time.perf_counter()
+        plain = model.recognize(clip, sample_rate=RATE)
+        times["plain"].append(time.perf_counter() - started)
+        outputs = {"plain": [plain], **{f"rules {level}": [correct(plain, level)] for level in range(1, 6)}}
+        encoded = decoder.encode(clip)
+        for strength in (0, *STRENGTHS):
+            name = f"hints {strength}"
             started = time.perf_counter()
-            plain = model.recognize(clip, sample_rate=RATE)
-            times["plain"].append(time.perf_counter() - started)
-            outputs = {"plain": [plain], **{f"rules {level}": [correct(plain, level)] for level in range(1, 6)}}
-            encoded = decoder.encode(clip)
-            for strength in (0, *STRENGTHS):
-                name = f"hints {strength}"
-                started = time.perf_counter()
-                outputs[name] = decoder.search(encoded, Hints(words, strength))
-                times[name].append(time.perf_counter() - started)
-            # Accept a rule's change only if the engine itself considered that text.
-            heard = {key(text) for text in outputs["hints 0"]}
-            for level in range(1, 6):
-                changed = outputs[f"rules {level}"][0]
-                outputs[f"checked rules {level}"] = [changed if key(changed) in heard else plain]
-            outputs = {name: [key(text) for text in texts] or [""] for name, texts in outputs.items()}
-            shown = {key(r["text"]) for result in results for r in result.get("rows", []) if r["id"] == phrase["id"]}
-            covered = any(set(text.split()) <= words for text in accepted)
-            rows.append({"accepted": accepted, "shown": shown, "covered": covered, "outputs": outputs})
-            local[phrase["id"]] = outputs
-        write_json(session / f"glossary-{engine}.json", local)
-        print(f"{len(rows)} fields done", file=sys.stderr, flush=True)
+            outputs[name] = decoder.search(encoded, Hints(words, strength))
+            times[name].append(time.perf_counter() - started)
+        # Accept a rule's change only if the engine itself considered that text.
+        heard = {key(text) for text in outputs["hints 0"]}
+        for level in range(1, 6):
+            changed = outputs[f"rules {level}"][0]
+            outputs[f"checked rules {level}"] = [changed if key(changed) in heard else plain]
+        outputs = {name: [key(text) for text in texts] or [""] for name, texts in outputs.items()}
+        results = [read_json(path) for path in (session / "results").glob("*.json")]
+        shown = {key(r["text"]) for result in results for r in result.get("rows", []) if r["id"] == phrase_id}
+        covered = any(set(text.split()) <= words for text in texts)
+        rows.append({"accepted": set(texts), "shown": shown, "covered": covered, "outputs": outputs})
+        local.setdefault(session, {})[phrase_id] = outputs
+    for session, outputs in local.items():
+        write_json(session / f"glossary-{engine}.json", outputs)
     if not rows:
         sys.exit("No reviewed fields found")
     report = {

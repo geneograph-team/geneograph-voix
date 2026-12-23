@@ -89,7 +89,11 @@ required; leave old files untouched and support schema migration for future
 public versions. Direct microphone input is the release scope; audio-file
 transcription is deferred.
 
-Explore autocomplete and dynamic glossaries informed by prior user input.
+Explore autocomplete and dynamic glossaries informed by prior user input. The
+glossary under exploration learns from the values entered in a column, alone or
+together with the user's own lists; values marked as uncertain count only after
+they are checked. The [workspace mockup](mockups/workspace.html) shows this and a
+proposed main screen; neither is approved yet.
 These are candidates, not committed first-release features. Users should retain
 control over corrections and learned vocabulary.
 

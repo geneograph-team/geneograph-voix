@@ -98,6 +98,23 @@ same.
 - The search took about 75 ms per phrase on the CPU and 50 ms on the GPU, in
   unoptimized Python and in addition to the encoder.
 
+**Learning glossary (exploratory).** The same fields were replayed in order, and
+each finished field taught its words to the fields after it (hints 0.5):
+
+| Hints from | Right, CPU | Right, GPU |
+| --- | --- | --- |
+| Nothing (wider search only) | 91 | 95 |
+| Private glossary | 94 | 96 |
+| Learned words only | 91 | 95 |
+| Both | 94 | 96 |
+
+Learning broke nothing, even when wrong engine output was learned unchecked, but
+it also fixed nothing: only 4 of 104 fields repeated words entered earlier, and
+those were already right. The sessions are too short to show a benefit. They
+taught 117 words, 61 of them missing from the private glossary. Next, measure how
+often names repeat in real tables and test a longer session. Learned errors that
+reinforce themselves remain a risk at larger scale.
+
 **Limits:** the limits of the dictation test apply. In addition, the CPU and GPU
 runs use the same recordings, and column-specific lists and larger glossaries are
 untested. onnx-asr has no such search, so the test uses its own; Sherpa-ONNX's
