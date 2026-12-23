@@ -39,6 +39,7 @@ class GridModel(QAbstractTableModel):
     """Shows a table and passes edits to it. Holds no values of its own, only the order of rows on screen."""
 
     failed = Signal(str)
+    approved = Signal(object)  # The key of a cell the user typed.
 
     def __init__(self, table: Table, parent: QObject) -> None:
         super().__init__(parent)
@@ -91,6 +92,7 @@ class GridModel(QAbstractTableModel):
         except Exception as error:
             self.failed.emit(str(error))
             return False
+        self.approved.emit(key)
         return True
 
     def _changed(self, steps: Sequence[Step]) -> None:
@@ -187,6 +189,7 @@ class Grid(QTableView):
 
     editing = Signal(object)  # The key being edited, or None.
     problem = Signal(str)
+    approved = Signal(object)  # The key of a cell the user typed or accepted.
 
     def __init__(self) -> None:
         super().__init__()
@@ -217,6 +220,7 @@ class Grid(QTableView):
         self.dictation = dictation
         self.grid_model = GridModel(dictation.table, self)
         self.grid_model.failed.connect(self.problem)
+        self.grid_model.approved.connect(self.approved)
         self.setModel(self.grid_model)
         if old:  # pyright: ignore[reportUnnecessaryComparison]
             old.deleteLater()
@@ -281,6 +285,7 @@ class Grid(QTableView):
 
                     def confirm() -> None:
                         table.confirm(dictation.current)
+                        self.approved.emit(dictation.current)
                         dictation.after_fix()
 
                     self.attempt(confirm)

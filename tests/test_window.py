@@ -185,6 +185,53 @@ def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, tmp
     assert app.table.id != first and app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
 
 
+def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) -> None:
+    def words(label: str) -> tuple[str, ...]:
+        return next((g.terms for g in app.storage.glossaries() if g.name == f"Approved: {label}"), ())
+
+    def type_text(row: int, label: str, text: str) -> None:
+        app.go(row, label)
+        app.press(Keys.Key_F2)
+        line = editor(app)
+        assert line
+        line.selectAll()
+        line.insert(text)
+        app.press(Keys.Key_Return)
+
+    type_text(0, "Имя", "Анна")
+    assert not app.storage.glossaries()  # Off until the user turns it on.
+    app.window.glossary.learn.setChecked(True)
+    app.window.dictation.start()
+    app.go(0, "Имя отца")
+    app.say("нестор васильев", "нестер васильев", lead=0.5)
+    app.say("марфа ильина")
+    assert not app.storage.glossaries()  # Neither marked nor unseen values teach anything.
+
+    app.go(0, "Имя отца")
+    app.press(Keys.Key_Return)
+    father = app.cell(0, "Имя отца")[1]
+    assert words("Имя отца") == ("Васильев", "Нестор") and app.window.vocabulary(father).knows("нестор васильев")
+    app.go(1, "Имя отца")
+    app.say("нестор васильев", "нестер васильев", lead=0.5)
+    assert not app.table.cell(app.cell(1, "Имя отца")).marked
+
+    app.go(0, "Имя матери")
+    app.say("ксения парфеньева", "ксения парфентьева", lead=0.5)
+    app.press(Keys.Key_2, Qt.KeyboardModifier.AltModifier)
+    assert words("Имя матери") == ("Ксения", "Парфентьева")
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert words("Имя матери") == ()
+
+    type_text(0, "Фамилия", "Чолк")
+    type_text(1, "Фамилия", "Anna 12")
+    type_text(0, "Фамилия", "Чолак")
+    assert words("Фамилия") == ("Чолак",)
+    app.table.remove_rows([app.table.rows[0].id])
+    assert words("Фамилия") == ("Чолак",)
+    type_text(1, "Комментарий", "Неразборчиво")
+    assert words("Комментарий") == ()
+
+
 def test_a_problem_is_shown_until_the_next_change(app: App) -> None:
     def fail(table: str, steps: object) -> None:
         raise OSError("disk full")

@@ -37,6 +37,7 @@ app from step 4.
 
 - [x] 5.1 Load `glossaries.json` without changing it; lists per column; add words.
 - [x] 5.2 Marking rule, three alternatives, Alt+number and F8.
+- [x] 5.3 Optional learning of approved names, added after the founder's first session.
 
 ## 6. Acceptance
 

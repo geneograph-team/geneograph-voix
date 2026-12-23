@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -41,6 +42,12 @@ class GlossaryPanel(QWidget):
         )
         about.setObjectName("small")
         about.setWordWrap(True)
+        self.learn = QCheckBox(self.tr("Learn names I approve"))
+        self.learn.setToolTip(
+            self.tr("Names you type, pick from the guesses or accept with Enter are added to a list for their column.")
+        )
+        self.learn.setChecked(storage.setting("learn") == "yes")
+        self.learn.toggled.connect(self._switch_learning)
         self.column = QComboBox()
         self.column.setAccessibleName(self.tr("Column"))
         self.column.currentIndexChanged.connect(self._show_lists)
@@ -68,6 +75,7 @@ class GlossaryPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.addLayout(self._row(title, close))
         layout.addWidget(about)
+        layout.addWidget(self.learn)
         layout.addWidget(self.column)
         layout.addWidget(self.lists, 2)
         layout.addLayout(self._row(self.new_list, create))
@@ -89,6 +97,12 @@ class GlossaryPanel(QWidget):
             if not column.counter:
                 self.column.addItem(self.tr("Column: %s") % column.label, column.id)
         self.column.blockSignals(False)
+        self._show_lists()
+
+    def _switch_learning(self, on: bool) -> None:
+        self._attempt(lambda: self._storage.set_setting("learn", "yes" if on else "no"))
+
+    def refresh(self) -> None:
         self._show_lists()
 
     def show_column(self, id: str) -> None:

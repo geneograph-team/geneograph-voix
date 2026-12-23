@@ -30,6 +30,12 @@ mark less" if needed. Never show the score as a confidence percentage.
 which also caused needless marks. Its Latin pieces are removed before guesses are
 compared. Latin text can still be typed.
 
+**Learning.** Off by default. Only names the user typed, picked or accepted with Enter are
+learned, so an unnoticed mistake cannot reinforce itself. The words go into an ordinary
+list per name column, "Approved: ...", that the user can edit; the stored format does not
+change. A word is dropped again if its only cell is undone or corrected in the same
+session.
+
 **Hint strength 0.5**, as tested. 1.0 looked better but needs new recordings.
 
 **Threads.** The microphone callback only copies samples into a bounded queue. One thread
@@ -74,6 +80,7 @@ translation from the first screen; English comes first, Russian once the wording
 | `tables` | Values, edit commands, undo and redo, counters, next field |
 | `storage` | SQLite, backups, CSV export, reading `glossaries.json` |
 | `dictation` | Session, target binding, accepting or refusing results |
+| `learning` | Which approved words enter the lists |
 | `ui` | Window, table model, toolbar, glossary panel, palette |
 
 `recognition`, `audio`, `tables`, `storage` and `dictation` do not import Qt widgets.

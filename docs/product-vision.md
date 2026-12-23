@@ -90,9 +90,9 @@ public versions. Direct microphone input is the release scope; audio-file
 transcription is deferred.
 
 Explore autocomplete and dynamic glossaries informed by prior user input. The
-glossary under exploration learns from the values entered in a column, alone or
-together with the user's own lists; values marked as uncertain count only after
-they are checked. If it is built, learning is optional.
+glossary can learn names, together with the user's own lists or without them. It
+learns only names the user approved by typing, picking or accepting them, never
+every dictated value. Learning is optional and off by default.
 
 The [workspace mockup](mockups/workspace.html) is the founder-accepted working
 base for the main screen: one toolbar, the table with quick picking from the top

@@ -28,7 +28,7 @@ would otherwise be locked inside an early version.
 ## Not in this version
 
 Scan viewer, template editor, adding or changing columns, XLSX and import,
-learning glossary, GPU, installer, trash, portable projects, voice commands, spoken
+GPU, installer, trash, portable projects, voice commands, spoken
 date and number conversion, global hotkeys, complete translations. They keep their
 current release status.
 

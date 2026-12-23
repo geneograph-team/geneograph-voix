@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
+from voix.learning import Learning
 from voix.recognition import Samples, Vocabulary, missing_files
 from voix.storage import Storage, export_csv, formula_like_cells
 from voix.tables import Key, default_columns
@@ -176,6 +177,7 @@ class Window(QMainWindow):
         self.grid = Grid()
         self.grid.problem.connect(self.show_problem)
         self.grid.editing.connect(self._editing)
+        self.grid.approved.connect(self._approved)
         self.grid.horizontalHeader().sectionResized.connect(self._resized)
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._row_menu)
@@ -376,6 +378,7 @@ class Window(QMainWindow):
         self.dictation = Dictation(table, self.vocabulary, self.microphone, self._recognizer)
         self.dictation.microphone_name = microphone or None
         self.dictation.updated = self.refresh
+        self._learning = Learning(self._storage, table, self.vocabulary)
         self.grid.show_table(self.dictation)
         self.grid.grid_model.dataChanged.connect(self._table_changed)
         self.glossary.show_table(table)
@@ -386,7 +389,17 @@ class Window(QMainWindow):
 
     def _table_changed(self) -> None:
         self._message = ""
+        self._attempt(lambda: self._learned(self._learning.forget_corrected()))
         self.refresh()
+
+    def _approved(self, key: Key) -> None:
+        if self.glossary.learn.isChecked():
+            self._attempt(lambda: self._learned(self._learning.approve(key)))
+
+    def _learned(self, changed: bool) -> None:
+        if changed:
+            self._vocabularies.clear()
+            self.glossary.refresh()
 
     def vocabulary(self, column: str) -> Vocabulary:
         if column not in self._vocabularies:
@@ -482,7 +495,11 @@ class Window(QMainWindow):
         self._attempt(action)
 
     def _choose(self, number: int) -> None:
-        self._attempt(lambda: self.dictation.choose(number))
+        key = self.dictation.fixing
+        cell = self.dictation.table.cell(key) if key else None
+        chosen = cell is not None and number < len(cell.alternatives)
+        if self._attempt(lambda: self.dictation.choose(number)) and key and chosen:
+            self._approved(key)
         self.refresh()
 
     def _check(self) -> None:

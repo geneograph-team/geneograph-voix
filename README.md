@@ -64,6 +64,10 @@ The app itself never downloads anything.
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | F6 | Move between the table and the toolbar |
 
+Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,
+pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
+them.
+
 Right-click a row to insert or delete rows. Records are saved after every change in
 `voix.db` in the app's local data folder, with the last ten start-up copies beside it. Set
 `VOIX_DATA` to another folder to try the app apart from real records.

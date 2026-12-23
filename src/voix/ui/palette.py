@@ -134,7 +134,7 @@ QLineEdit, QListWidget {{
 }}
 QLineEdit:focus, QListWidget:focus {{ border-color: {p.selected_border}; }}
 QListWidget {{ selection-background-color: {p.selected}; selection-color: {p.on_selected}; }}
-QListWidget::indicator:unchecked {{
+QListWidget::indicator:unchecked, QCheckBox::indicator:unchecked {{
     width: 11px; height: 11px; background: {p.raised}; border: 1px solid {p.control}; border-radius: 2px;
 }}
 QScrollBar {{ background: {p.sidebar}; border: 0; }}
