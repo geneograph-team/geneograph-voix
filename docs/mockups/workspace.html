@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>VoIx workspace mockup</title>
+<title>Births 1847 – GeneoGraph VoIx (mockup)</title>
 <!-- Design mockup, not the app: speech is simulated and every record is invented.
      Colors: GeneoGraph v3.3.0 palette, as used by the public GeneoGraph prototype. -->
 <style>
@@ -26,8 +26,6 @@ kbd { font: 12px Consolas, monospace; color: var(--muted); }
 
 #demo { background: var(--demo-box); color: var(--on-demo); padding: 6px 14px; min-height: 44px; }
 #demo button { border-color: var(--demo); } #said { font-weight: 600; }
-header { background: var(--topbar); border-bottom: 1px solid var(--border); padding: 8px 14px; flex-wrap: wrap; }
-header h1 { font-size: 15px; margin: 0; }
 
 #work { flex: 1; min-height: 0; display: flex; gap: 1px; background: var(--border); }
 main { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1px; }
@@ -54,18 +52,21 @@ td.hearing::before { content: "● listening"; color: var(--primary); font-size:
 td input { width: 100%; min-width: 90px; border: 0; padding: 0; background: transparent; outline: 0; }
 @keyframes pulse { 50% { opacity: .35; } } @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
-#toolbar { padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-#mic { min-width: 168px; padding: 8px 14px; font-weight: 600; } #mic.start { background: var(--primary); color: var(--on-primary); border-color: var(--primary); } #mic.start kbd { color: inherit; }
-#template small { color: var(--muted); }
-#strip { background: var(--raised); border-bottom: 1px solid var(--border); padding: 9px 14px; min-height: 82px; }
-#strip > * + * { border-left: 1px solid var(--border); padding-left: 16px; margin-left: 8px; }
-#status { width: 128px; flex: none; } #status b { display: block; } #level { display: flex; gap: 3px; align-items: center; height: 18px; margin-top: 4px; }
+#toolbar { background: var(--raised); border-bottom: 1px solid var(--border); padding: 7px 12px; min-height: 64px; }
+#toolbar > button, #toolbar .group button { height: 36px; flex: none; } #toolbar svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+#toolbar #mic { width: 142px; height: 48px; padding: 4px 12px; text-align: left; } #mic b, #mic span { display: flex; align-items: center; gap: 8px; } #mic b { justify-content: space-between; }
+#mic span { font-size: 12px; } #mic.start { background: var(--primary); color: var(--on-primary); border-color: var(--primary); } #mic.start kbd { color: inherit; } #mic.start #level { visibility: hidden; }
+#more-menu { position: fixed; inset: auto 12px auto auto; top: 104px; margin: 0; width: 230px; padding: 6px; background: var(--raised); color: var(--text); border: 1px solid var(--control); border-radius: 8px; box-shadow: 0 8px 24px #0004; }
+#more-menu button { display: block; width: 100%; text-align: left; border: 0; } #more-menu label { display: flex; align-items: center; justify-content: space-between; padding: 6px 11px; border-top: 1px solid var(--border); margin-top: 4px; }
+th button { border: 0; background: none; padding: 0 6px; color: var(--text2); } th.pad { position: static; background: none; width: 100%; }
+#level { display: flex; gap: 2px; align-items: center; height: 14px; }
 #level i { width: 3px; height: 4px; border-radius: 2px; background: var(--control); } .on #level i { background: var(--primary); }
-.hearing #level i { animation: level .5s infinite alternate; } #level i:nth-child(3n) { animation-delay: .15s !important; } #level i:nth-child(3n+1) { animation-delay: .3s !important; } @keyframes level { to { height: 17px; } }
+.hearing #level i { animation: level .5s infinite alternate; } #level i:nth-child(3n) { animation-delay: .15s !important; } #level i:nth-child(3n+1) { animation-delay: .3s !important; } @keyframes level { to { height: 14px; } }
 #foot { background: var(--topbar); border-top: 1px solid var(--border); padding: 5px 14px; color: var(--text2); gap: 20px; font-size: 13px; }
 .slot { min-width: 0; } .slot small { display: block; color: var(--muted); margin-bottom: 2px; }
-#next { font-size: 16px; font-weight: 600; } .slot.next { width: 160px; flex: none; }
-#options { display: flex; gap: 8px; flex-wrap: wrap; } #options button { font-size: 18px; padding: 5px 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; } #options button:not(:first-child) { font-size: 16px; }
+#next { font-weight: 600; white-space: nowrap; } #next span { font-weight: 400; color: var(--muted); font-size: 12px; } .slot { padding-left: 10px; border-left: 1px solid var(--border); } .slot.next { width: 138px; flex: none; }
+#options { display: flex; gap: 6px; height: 29px; } #options button { padding: 2px 9px; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .slot small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1250px) { #check kbd, .slot.next { display: none; } #options button { font-size: 14px !important; padding: 2px 7px; } }
 #options.marked button:first-child { background: var(--warn-soft); border-color: var(--warn); }
 #why { color: var(--warn); }
 #check:not(:disabled) { background: var(--warn-box); color: var(--on-warn); border-color: var(--warn); font-weight: 600; }
@@ -80,24 +81,17 @@ td input { width: 100%; min-width: 90px; border: 0; padding: 0; background: tran
   <strong>Demo</strong><button id="play">Play reading</button><button id="one">Read one field</button><button id="restart">Restart</button>
   <span id="said" class="grow" aria-live="off">Press Play. Then fix a marked name, turn the page or click another cell while the voice keeps reading.</span>
 </div>
-<header class="row">
-  <h1>GeneoGraph VoIx</h1><span class="muted">Church registers / Births 1847</span><span class="grow"></span>
-  <div class="group" role="group" aria-label="Layout"><button data-layout="side">Side by side</button><button data-layout="stack">Stacked</button><button data-layout="table">Table only</button></div>
-  <select id="theme" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>
-</header>
-<div id="toolbar" class="row">
-  <button id="mic"></button>
-  <button id="template" data-later><small>Template</small> Births ▾</button>
-  <button id="add">+ Row</button><button data-later>+ Column</button>
-  <button id="undo">Undo <kbd>Ctrl+Z</kbd></button>
-  <span class="grow"></span>
-  <button id="open">Glossary</button><button data-later>Settings</button><button data-later>Export</button>
-</div>
-<div id="strip" class="row">
-  <div id="status"><b></b><div id="level" aria-hidden="true"></div></div>
+<div id="toolbar" class="row" role="toolbar" aria-label="Main toolbar">
+  <button id="mic"><b><span></span><i id="level" aria-hidden="true"></i></b><span></span></button>
   <div class="slot next"><small id="next-label"></small><div id="next"></div></div>
   <div class="slot grow"><small><span id="last-label"></span> <span id="why"></span></small><div id="options"></div></div>
-  <button id="check" style="padding:8px 14px;border-left:1px solid"></button>
+  <button id="check"></button>
+  <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 3 2.5 6.5 6 10M3 6.5h7.5a4 4 0 0 1 0 8H7"/></svg></button>
+  <div class="group" role="group" aria-label="Layout"><button data-layout="side" title="Scan beside the table" aria-label="Scan beside the table"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="1.5"/><path d="M7.5 2.5v13"/></svg></button><button data-layout="stack" title="Scan above the table" aria-label="Scan above the table"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="1.5"/><path d="M1.5 8h15"/></svg></button><button data-layout="table" title="Table only" aria-label="Table only"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="1.5"/><path d="M1.5 7h15M1.5 11h15M7 2.5v13"/></svg></button></div>
+  <button id="open" title="Glossary" aria-label="Glossary"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 4.5C7.5 3 5 2.7 1.8 3v11c3.200-.3 5.700 0 7.200 1.500 1.500-1.500 4-1.800 7.200-1.500V3C13 2.700 10.500 3 9 4.500zM9 4.500v11"/></svg></button>
+  <button id="more" popovertarget="more-menu" title="More" aria-label="More">•••</button>
+  <div id="more-menu" popover><button data-later>Template: Births</button><button data-later>Export</button><button data-later>Settings</button>
+    <label>Theme <select id="theme"><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
 </div>
 <div id="work">
 <main data-layout="side">
@@ -121,7 +115,7 @@ td input { width: 100%; min-width: 90px; border: 0; padding: 0; background: tran
     </div>
   </aside>
 </div>
-<footer id="foot" class="row"><span id="filled"></span><span id="open-count"></span><span class="grow"></span><span>Saved on this computer</span></footer>
+<footer id="foot" class="row"><span>Church registers / Births 1847</span><span id="filled"></span><span id="open-count"></span><span class="grow"></span><span>Saved on this computer</span></footer>
 <div id="live" role="status" style="position:absolute;left:-9999px"></div>
 
 <script>
@@ -247,7 +241,6 @@ function draw() {
   document.querySelector("main").dataset.layout = layout;
   for (const b of document.querySelectorAll("[data-layout]:not(main)")) b.ariaPressed = b.dataset.layout === layout;
   const { rows, at, listening, checking } = state; let men = 0, women = 0;
-  document.querySelector("#mic").className = listening ? "" : "start";
   const body = rows.map((row, r) => {
     const used = editable.some(k => row[k]), sex = row.sex?.text, counts = { n: used ? r + 1 : "", nm: sex === "М" ? ++men : "", nf: sex === "Ж" ? ++women : "" };
     return el("tr", {}, el("th", { className: r === at[0] ? "side current" : "side", textContent: r + 1 }), ...columns.map(([k]) => {
@@ -256,24 +249,24 @@ function draw() {
       td.dataset.k = k; td.dataset.r = r;
       if (editing && same(editing.at, [r, k])) td.append(el("input", { value: editing.value, ariaLabel: title[k] })); else if (auto.includes(k)) td.append(counts[k]); else if (value) td.append(el("span", { textContent: value.text }));
       return td;
-    }));
+    }), el("th", { className: "pad" }));
   });
-  document.querySelector("table").replaceChildren(el("tr", {}, el("th", { className: "side" }), ...columns.map(([k, l]) => el("th", { textContent: l, className: k === at[1] ? "current" : "" }))), ...body);
+  document.querySelector("table").replaceChildren(el("tr", {}, el("th", { className: "side" }), ...columns.map(([k, l]) => el("th", { textContent: l, className: k === at[1] ? "current" : "" })), el("th", {}, el("button", { textContent: "+", title: "Add column", ariaLabel: "Add column", onclick: () => later("Add column") }))), ...body, el("tr", {}, el("th", { className: "side" }, el("button", { textContent: "+", title: "Add row", ariaLabel: "Add row", onclick: () => change(() => state.rows.push({})) }))));
   document.querySelector("td input")?.focus(); document.querySelector("td.current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
-  $("mic").replaceChildren(listening ? "❚❚ Pause " : checking ? "Continue listening " : "● Start listening ", el("kbd", { textContent: "F1" }));
-  $("strip").classList.toggle("on", listening); $("strip").classList.toggle("hearing", !!phrase);
-  $("status").firstChild.textContent = phrase ? "Hearing you" : listening ? "Listening" : checking ? "Paused to check" : "Paused";
+  $("mic").className = !listening ? "start" : phrase ? "on hearing" : "on";
+  $("mic").querySelector("b span").textContent = phrase ? "Hearing" : listening ? "Listening" : checking ? "Checking" : "Paused";
+  $("mic").lastChild.replaceChildren(el("kbd", { textContent: "F1" }), listening ? "pauses" : checking ? "continues" : "starts");
   $("filled").textContent = `Records: ${rows.filter(row => editable.some(k => row[k])).length} of ${rows.length} rows`; $("open-count").textContent = `To check: ${marked().length}`;
   $("next-label").textContent = checking ? "Checking" : "Current cell"; $("next").textContent = `${title[at[1]]}, row ${at[0] + 1}`;
   const shown = focus(), value = shown && cell(shown);
   $("last-label").textContent = value ? `Last heard: ${title[shown[1]]}, row ${shown[0] + 1}` : "Last heard";
-  $("why").textContent = value?.unsure ? "· not sure, please check" : value?.source ? `· chosen with a word from ${value.source === "learned" ? "what you entered before" : value.source}` : "";
+  $("why").textContent = value?.unsure ? "· not sure, pick with Alt+number" : value?.source ? `· chosen with a word from ${value.source === "learned" ? "what you entered before" : value.source}` : "";
   $("why").style.color = value?.unsure ? "" : "var(--muted)"; $("options").className = value?.unsure ? "marked" : "";
   const choices = value ? (value.alternatives?.length ? value.alternatives.slice(0, 3) : [value.text]) : [];
-  $("options").replaceChildren(...choices.map((text, i) => el("button", { title: text, onclick: () => pick(i), ariaPressed: !value.unsure && text === value.text, disabled: choices.length < 2 && !value.unsure }, ...(choices.length > 1 ? [el("kbd", { textContent: `Alt+${i + 1} ` })] : []), text)));
+  $("options").replaceChildren(...choices.map((text, i) => el("button", { title: `${text} (Alt+${i + 1})`, onclick: () => pick(i), ariaPressed: !value.unsure && text === value.text, disabled: choices.length < 2 && !value.unsure }, ...(choices.length > 1 ? [el("kbd", { textContent: `${i + 1} ` })] : []), text)));
   if (!value) $("options").textContent = "Nothing yet";
-  if (at[1] === "god" && cell(at) && !checking) $("next").append(el("div", { className: "muted", style: "font-size:13px;font-weight:400", textContent: "Keeps adding. Tab moves on." }));
+  if (at[1] === "god" && cell(at) && !checking) $("next").append(el("span", { textContent: " Tab ends" }));
   const open = marked().length; $("check").disabled = !open; $("check").replaceChildren(checking ? `Skip (${open} left) ` : open ? `Check ${open} ` : "All checked ", el("kbd", { textContent: "F8" }));
   $("undo").disabled = !state.history.length; $("play").textContent = playing ? "Stop reading" : "Play reading"; $("one").disabled = playing || !!phrase || !listening; $("play").disabled = !listening && !playing;
   drawPage(); drawGlossary();
@@ -298,9 +291,10 @@ function drawGlossary() {
 // Input
 $("play").onclick = () => { playing = !playing; clearTimeout(timer); if (playing) read(); else phrase = null; draw(); };
 $("one").onclick = read; $("restart").onclick = reset; $("mic").onclick = () => state.checking ? stopChecking() : listen(!state.listening); $("undo").onclick = undo; $("check").onclick = check;
-for (const b of document.querySelectorAll("header [data-layout]")) b.onclick = () => { layout = b.dataset.layout; draw(); };
-for (const b of document.querySelectorAll("[data-later]")) b.onclick = () => said(`“${b.textContent.replace("▾", "").trim()}” is not part of this mockup yet.`);
-$("add").onclick = () => change(() => state.rows.push({})); $("level").append(...Array.from({ length: 16 }, () => el("i")));
+for (const b of document.querySelectorAll("#toolbar [data-layout]")) b.onclick = () => { layout = b.dataset.layout; draw(); };
+const later = name => said(`“${name}” is not part of this mockup yet.`);
+for (const b of document.querySelectorAll("[data-later]")) b.onclick = () => { $("more-menu").hidePopover(); later(b.textContent); };
+$("level").append(...Array.from({ length: 7 }, () => el("i")));
 $("back").onclick = () => { page = 0; draw(); }; $("forward").onclick = () => { page = 1; draw(); }; $("in").onclick = () => { zoom = Math.min(2, zoom + .2); draw(); }; $("out").onclick = () => { zoom = Math.max(.6, zoom - .2); draw(); };
 $("open").onclick = () => { if (hinted.includes(state.at[1])) column = state.at[1]; $("glossary").hidden = !$("glossary").hidden; draw(); }; $("close").onclick = () => { $("glossary").hidden = true; $("open").focus(); };
 $("column").append(...hinted.map(k => el("option", { value: k, textContent: `Column: ${title[k]}` }))); $("column").onchange = e => { column = e.target.value; draw(); };
@@ -315,7 +309,7 @@ document.addEventListener("keydown", e => {
   if (e.altKey && digit) return run(() => pick(digit[1] - 1));
   if (e.code === "F1") return run(() => $("mic").click()); if (e.code === "F8") return run(check);
   if (e.ctrlKey && e.code === "KeyZ" && !input) return run(undo);
-  if (e.code === "Escape") return run(() => { if (editing) { editing = null; draw(); $("grid").focus(); } else if (!$("glossary").hidden) $("close").click(); else if (state.checking) stopChecking(); else cancel(); });
+  if (e.code === "Escape") return run(() => { if ($("more-menu").matches(":popover-open")) $("more-menu").hidePopover(); else if (editing) { editing = null; draw(); $("grid").focus(); } else if (!$("glossary").hidden) $("close").click(); else if (state.checking) stopChecking(); else cancel(); });
   if (!grid || e.ctrlKey || e.altKey) return;
   const by = e.shiftKey ? -1 : 1;
   if (input) { if (e.code === "Enter" || e.code === "Tab") run(() => commit(by)); return; }
