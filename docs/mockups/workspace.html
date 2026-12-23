@@ -29,10 +29,11 @@ kbd { font: 12px Consolas, monospace; color: var(--muted); }
 header { background: var(--topbar); border-bottom: 1px solid var(--border); padding: 8px 14px; flex-wrap: wrap; }
 header h1 { font-size: 15px; margin: 0; }
 
-main { flex: 1; min-height: 0; display: grid; gap: 1px; background: var(--border); position: relative; }
-main[data-layout=side] { grid-template-columns: minmax(280px, 38%) 1fr; }
+#work { flex: 1; min-height: 0; display: flex; gap: 1px; background: var(--border); }
+main { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1px; }
+main[data-layout=side] { grid-template-columns: minmax(280px, 36%) 1fr; }
 main[data-layout=stack] { grid-template-rows: 42% 1fr; }
-main[data-layout=table] #viewer, main[data-layout=mini] #sheet { display: none; }
+main[data-layout=table] #viewer { display: none; }
 #viewer, #sheet { background: var(--panel); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .tools { padding: 7px 10px; background: var(--sidebar); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 #scan { flex: 1; overflow: auto; padding: 16px; }
@@ -42,6 +43,8 @@ main[data-layout=table] #viewer, main[data-layout=mini] #sheet { display: none; 
 #grid { flex: 1; overflow: auto; }
 table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
 th { position: sticky; top: 0; z-index: 1; background: var(--sidebar); color: var(--text2); font-weight: 600; text-align: left; }
+th.current { background: var(--selected); color: var(--on-selected); box-shadow: inset 0 -2px 0 var(--selected-border); }
+th.side { position: sticky; left: 0; top: auto; text-align: right; font-weight: 400; min-width: 38px; } tr:first-child th.side { top: 0; z-index: 2; }
 th, td { padding: 6px 9px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); white-space: nowrap; height: 33px; }
 td.auto { color: var(--muted); text-align: right; } td[data-k=god] { white-space: normal; min-width: 210px; max-width: 330px; } td[data-k=note] { min-width: 90px; }
 td:not(.auto) { cursor: cell; }
@@ -51,18 +54,23 @@ td.hearing::before { content: "● listening"; color: var(--primary); font-size:
 td input { width: 100%; min-width: 90px; border: 0; padding: 0; background: transparent; outline: 0; }
 @keyframes pulse { 50% { opacity: .35; } } @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
-#bar { background: var(--raised); border-top: 1px solid var(--border); padding: 10px 14px; gap: 18px; min-height: 92px; }
-main[data-layout=mini] + #bar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(980px, calc(100% - 32px)); border: 1px solid var(--control); border-radius: 12px; box-shadow: 0 10px 30px #0006; }
-#mic { width: 132px; padding: 10px; border-radius: 10px; text-align: left; line-height: 1.25; } #mic b { display: block; font-size: 15px; }
-#mic.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); } #mic.on kbd { color: inherit; }
+#toolbar { padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+#mic { min-width: 168px; padding: 8px 14px; font-weight: 600; } #mic.start { background: var(--primary); color: var(--on-primary); border-color: var(--primary); } #mic.start kbd { color: inherit; }
+#template small { color: var(--muted); }
+#strip { background: var(--raised); border-bottom: 1px solid var(--border); padding: 9px 14px; min-height: 82px; }
+#strip > * + * { border-left: 1px solid var(--border); padding-left: 16px; margin-left: 8px; }
+#status { width: 128px; flex: none; } #status b { display: block; } #level { display: flex; gap: 3px; align-items: center; height: 18px; margin-top: 4px; }
+#level i { width: 3px; height: 4px; border-radius: 2px; background: var(--control); } .on #level i { background: var(--primary); }
+.hearing #level i { animation: level .5s infinite alternate; } #level i:nth-child(3n) { animation-delay: .15s !important; } #level i:nth-child(3n+1) { animation-delay: .3s !important; } @keyframes level { to { height: 17px; } }
+#foot { background: var(--topbar); border-top: 1px solid var(--border); padding: 5px 14px; color: var(--text2); gap: 20px; font-size: 13px; }
 .slot { min-width: 0; } .slot small { display: block; color: var(--muted); margin-bottom: 2px; }
-#next { font-size: 17px; font-weight: 600; } .slot.next { width: 150px; flex: none; }
-#options { display: flex; gap: 8px; flex-wrap: wrap; } #options button { font-size: 19px; padding: 5px 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; } #options button:not(:first-child) { font-size: 16px; }
+#next { font-size: 16px; font-weight: 600; } .slot.next { width: 160px; flex: none; }
+#options { display: flex; gap: 8px; flex-wrap: wrap; } #options button { font-size: 18px; padding: 5px 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; } #options button:not(:first-child) { font-size: 16px; }
 #options.marked button:first-child { background: var(--warn-soft); border-color: var(--warn); }
 #why { color: var(--warn); }
 #check:not(:disabled) { background: var(--warn-box); color: var(--on-warn); border-color: var(--warn); font-weight: 600; }
 
-#glossary { position: absolute; right: 0; top: 0; bottom: 0; width: 350px; max-width: 100%; background: var(--raised); border-left: 1px solid var(--control); padding: 14px; overflow: auto; z-index: 3; box-shadow: -8px 0 24px #0003; }
+#glossary { width: 320px; flex: none; background: var(--raised); padding: 14px; overflow: auto; }
 #glossary h2 { font-size: 16px; margin: 0; } #glossary h3 { font-size: 14px; margin: 18px 0 6px; } #glossary p { margin: 8px 0; }
 #glossary label { display: flex; gap: 9px; align-items: flex-start; padding: 8px 0; } #glossary label b { display: block; } #glossary input { margin-top: 4px; accent-color: var(--primary); }
 #words li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--border); } #words { list-style: none; margin: 0; padding: 0; } #words button { padding: 2px 8px; font-size: 13px; }
@@ -73,11 +81,25 @@ main[data-layout=mini] + #bar { position: fixed; left: 50%; bottom: 22px; transf
   <span id="said" class="grow" aria-live="off">Press Play. Then fix a marked name, turn the page or click another cell while the voice keeps reading.</span>
 </div>
 <header class="row">
-  <h1>Births 1847</h1><span class="muted">Church registers · saved</span><span class="grow"></span>
-  <div class="group" role="group" aria-label="Layout"><button data-layout="side">Side by side</button><button data-layout="stack">Stacked</button><button data-layout="table">Table only</button><button data-layout="mini">Mini bar</button></div>
-  <button id="open">Glossary</button>
+  <h1>GeneoGraph VoIx</h1><span class="muted">Church registers / Births 1847</span><span class="grow"></span>
+  <div class="group" role="group" aria-label="Layout"><button data-layout="side">Side by side</button><button data-layout="stack">Stacked</button><button data-layout="table">Table only</button></div>
   <select id="theme" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>
 </header>
+<div id="toolbar" class="row">
+  <button id="mic"></button>
+  <button id="template" data-later><small>Template</small> Births ▾</button>
+  <button id="add">+ Row</button><button data-later>+ Column</button>
+  <button id="undo">Undo <kbd>Ctrl+Z</kbd></button>
+  <span class="grow"></span>
+  <button id="open">Glossary</button><button data-later>Settings</button><button data-later>Export</button>
+</div>
+<div id="strip" class="row">
+  <div id="status"><b></b><div id="level" aria-hidden="true"></div></div>
+  <div class="slot next"><small id="next-label"></small><div id="next"></div></div>
+  <div class="slot grow"><small><span id="last-label"></span> <span id="why"></span></small><div id="options"></div></div>
+  <button id="check" style="padding:8px 14px;border-left:1px solid"></button>
+</div>
+<div id="work">
 <main data-layout="side">
   <section id="viewer" aria-label="Scan">
     <div class="tools row"><button id="back" aria-label="Previous page">‹</button><span id="page"></span><button id="forward" aria-label="Next page">›</button><span class="grow"></span>
@@ -85,23 +107,21 @@ main[data-layout=mini] + #bar { position: fixed; left: 50%; bottom: 22px; transf
     <div id="scan" tabindex="0" aria-label="Scanned page"></div>
   </section>
   <section id="sheet" aria-label="Table"><div id="grid" tabindex="0" role="application" aria-label="Table. Arrow keys move, F2 edits."><table></table></div></section>
+</main>
   <aside id="glossary" hidden aria-label="Glossary">
     <div class="row"><h2 class="grow">Glossary</h2><button id="close">Close</button></div>
     <p>These words help the engine choose between similar names. Text is never swapped for a listed word afterwards.</p>
     <select id="column" aria-label="Column"></select>
     <label><input type="checkbox" id="use-own"><span><b>My lists</b><span id="own" class="muted"></span></span></label>
-    <label><input type="checkbox" id="use-learned"><span><b>Learn from what I enter</b><span class="muted">Values in this column help with the next ones. Marked values count only after you check them.</span></span></label>
+    <label><input type="checkbox" id="use-learned"><span><b>Learn from what I enter (optional)</b><span class="muted">Values in this column help with the next ones. Marked values count only after you check them.</span></span></label>
+    <div id="learning">
     <select id="scope" aria-label="Learn from"><option value="table">Learn from this table</option><option value="project">Learn from all tables in the project</option></select>
     <h3 id="count"></h3><ul id="words"></ul>
     <div id="never"></div>
+    </div>
   </aside>
-</main>
-<footer id="bar" class="row">
-  <button id="mic"><b></b><kbd>F1</kbd></button>
-  <div class="slot next"><small id="next-label">Next goes to</small><div id="next"></div></div>
-  <div class="slot grow"><small><span id="last-label"></span> <span id="why"></span></small><div id="options"></div></div>
-  <div class="row"><button id="undo">Undo <kbd>Ctrl+Z</kbd></button><button id="check"></button></div>
-</footer>
+</div>
+<footer id="foot" class="row"><span id="filled"></span><span id="open-count"></span><span class="grow"></span><span>Saved on this computer</span></footer>
 <div id="live" role="status" style="position:absolute;left:-9999px"></div>
 
 <script>
@@ -130,7 +150,7 @@ let state, use, layout = "side", page = 0, zoom = 1, playing = false, timer, phr
 function reset() {
   clearTimeout(timer); playing = false; phrase = editing = null;
   state = { rows: Array.from({ length: ROWS }, () => ({})), at: [0, "sex"], last: null, listening: true, checking: null, history: [] };
-  use = { own: true, learned: true, scope: "table", never: [] };
+  use = { own: true, learned: false, scope: "table", never: [] };
   said("Press Play. Then fix a marked name, turn the page or click another cell while the voice keeps reading."); draw();
 }
 const said = text => { $("said").textContent = text; }, cell = ([r, k]) => state.rows[r][k], same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
@@ -165,7 +185,7 @@ function undo() {
 const tell = text => { $("live").textContent = text; };
 function step([r, k], by, list = spoken) {
   let i = r * list.length + (list.includes(k) ? list.indexOf(k) : list.length - 1) + by;
-  i = Math.max(0, Math.min(ROWS * list.length - 1, i)); return [Math.floor(i / list.length), list[i % list.length]];
+  i = Math.max(0, Math.min(state.rows.length * list.length - 1, i)); return [Math.floor(i / list.length), list[i % list.length]];
 }
 
 // Simulated dictation. A phrase keeps the cell that was current when it started.
@@ -227,9 +247,10 @@ function draw() {
   document.querySelector("main").dataset.layout = layout;
   for (const b of document.querySelectorAll("[data-layout]:not(main)")) b.ariaPressed = b.dataset.layout === layout;
   const { rows, at, listening, checking } = state; let men = 0, women = 0;
+  document.querySelector("#mic").className = listening ? "" : "start";
   const body = rows.map((row, r) => {
     const used = editable.some(k => row[k]), sex = row.sex?.text, counts = { n: used ? r + 1 : "", nm: sex === "М" ? ++men : "", nf: sex === "Ж" ? ++women : "" };
-    return el("tr", {}, ...columns.map(([k]) => {
+    return el("tr", {}, el("th", { className: r === at[0] ? "side current" : "side", textContent: r + 1 }), ...columns.map(([k]) => {
       const value = row[k], here = same(at, [r, k]), hearing = phrase && same(phrase.at, [r, k]);
       const td = el("td", { className: [auto.includes(k) && "auto", here && "current", value?.unsure && "marked", hearing && "hearing", hearing && value && "filled"].filter(Boolean).join(" ") });
       td.dataset.k = k; td.dataset.r = r;
@@ -237,13 +258,16 @@ function draw() {
       return td;
     }));
   });
-  document.querySelector("table").replaceChildren(el("tr", {}, ...columns.map(([, l]) => el("th", { textContent: l }))), ...body);
+  document.querySelector("table").replaceChildren(el("tr", {}, el("th", { className: "side" }), ...columns.map(([k, l]) => el("th", { textContent: l, className: k === at[1] ? "current" : "" }))), ...body);
   document.querySelector("td input")?.focus(); document.querySelector("td.current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
-  $("mic").className = listening ? "on" : ""; $("mic").firstChild.textContent = phrase ? "Hearing you" : listening ? "Listening" : checking ? "Paused to check" : "Paused";
-  $("next-label").textContent = checking ? "Checking" : "Next goes to"; $("next").textContent = `${title[at[1]]}, row ${at[0] + 1}`;
+  $("mic").replaceChildren(listening ? "❚❚ Pause " : checking ? "Continue listening " : "● Start listening ", el("kbd", { textContent: "F1" }));
+  $("strip").classList.toggle("on", listening); $("strip").classList.toggle("hearing", !!phrase);
+  $("status").firstChild.textContent = phrase ? "Hearing you" : listening ? "Listening" : checking ? "Paused to check" : "Paused";
+  $("filled").textContent = `Records: ${rows.filter(row => editable.some(k => row[k])).length} of ${rows.length} rows`; $("open-count").textContent = `To check: ${marked().length}`;
+  $("next-label").textContent = checking ? "Checking" : "Current cell"; $("next").textContent = `${title[at[1]]}, row ${at[0] + 1}`;
   const shown = focus(), value = shown && cell(shown);
-  $("last-label").textContent = value ? `${title[shown[1]]}, row ${shown[0] + 1}` : "Last heard";
+  $("last-label").textContent = value ? `Last heard: ${title[shown[1]]}, row ${shown[0] + 1}` : "Last heard";
   $("why").textContent = value?.unsure ? "· not sure, please check" : value?.source ? `· chosen with a word from ${value.source === "learned" ? "what you entered before" : value.source}` : "";
   $("why").style.color = value?.unsure ? "" : "var(--muted)"; $("options").className = value?.unsure ? "marked" : "";
   const choices = value ? (value.alternatives?.length ? value.alternatives.slice(0, 3) : [value.text]) : [];
@@ -264,8 +288,8 @@ function drawPage() {
 }
 function drawGlossary() {
   if ($("glossary").hidden) return;
-  $("column").value = column; $("own").textContent = `${own[column].length} words for this column`; $("use-own").checked = use.own; $("use-learned").checked = use.learned; $("scope").value = use.scope; $("scope").disabled = !use.learned;
-  const words = [...learned(column)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru")); $("count").textContent = `Learned words: ${words.length}` + (use.learned ? "" : " (not in use)");
+  $("column").value = column; $("own").textContent = `${own[column].length} words for this column`; $("use-own").checked = use.own; $("use-learned").checked = use.learned; $("scope").value = use.scope; $("learning").hidden = !use.learned;
+  const words = [...learned(column)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru")); $("count").textContent = `Learned words: ${words.length}`;
   $("words").replaceChildren(...words.map(([w, n]) => el("li", {}, el("span", { className: "grow", textContent: w }), el("span", { className: "muted", textContent: `${n}×` }),
     own[column].includes(w) ? el("span", { className: "muted", textContent: "in my list" }) : el("button", { textContent: "Add to my list", onclick: () => { own[column].push(w); draw(); } }), el("button", { textContent: "Don't use", ariaLabel: `Don't use ${w}`, onclick: () => { use.never.push(w); draw(); } }))));
   $("never").replaceChildren(...(use.never.length ? [el("h3", { textContent: "Not used" }), ...use.never.map(w => el("button", { textContent: `Use ${w} again`, onclick: () => { use.never = use.never.filter(x => x !== w); draw(); } }))] : []));
@@ -275,6 +299,8 @@ function drawGlossary() {
 $("play").onclick = () => { playing = !playing; clearTimeout(timer); if (playing) read(); else phrase = null; draw(); };
 $("one").onclick = read; $("restart").onclick = reset; $("mic").onclick = () => state.checking ? stopChecking() : listen(!state.listening); $("undo").onclick = undo; $("check").onclick = check;
 for (const b of document.querySelectorAll("header [data-layout]")) b.onclick = () => { layout = b.dataset.layout; draw(); };
+for (const b of document.querySelectorAll("[data-later]")) b.onclick = () => said(`“${b.textContent.replace("▾", "").trim()}” is not part of this mockup yet.`);
+$("add").onclick = () => change(() => state.rows.push({})); $("level").append(...Array.from({ length: 16 }, () => el("i")));
 $("back").onclick = () => { page = 0; draw(); }; $("forward").onclick = () => { page = 1; draw(); }; $("in").onclick = () => { zoom = Math.min(2, zoom + .2); draw(); }; $("out").onclick = () => { zoom = Math.max(.6, zoom - .2); draw(); };
 $("open").onclick = () => { if (hinted.includes(state.at[1])) column = state.at[1]; $("glossary").hidden = !$("glossary").hidden; draw(); }; $("close").onclick = () => { $("glossary").hidden = true; $("open").focus(); };
 $("column").append(...hinted.map(k => el("option", { value: k, textContent: `Column: ${title[k]}` }))); $("column").onchange = e => { column = e.target.value; draw(); };
@@ -294,7 +320,7 @@ document.addEventListener("keydown", e => {
   const by = e.shiftKey ? -1 : 1;
   if (input) { if (e.code === "Enter" || e.code === "Tab") run(() => commit(by)); return; }
   const [r, k] = state.at, side = d => () => { state.at = [r, editable[Math.max(0, Math.min(editable.length - 1, editable.indexOf(k) + d))]]; draw(); };
-  const moves = { ArrowLeft: side(-1), ArrowRight: side(1), ArrowUp: () => { state.at = [Math.max(0, r - 1), k]; draw(); }, ArrowDown: () => { state.at = [Math.min(ROWS - 1, r + 1), k]; draw(); }, F2: () => edit(),
+  const moves = { ArrowLeft: side(-1), ArrowRight: side(1), ArrowUp: () => { state.at = [Math.max(0, r - 1), k]; draw(); }, ArrowDown: () => { state.at = [Math.min(state.rows.length - 1, r + 1), k]; draw(); }, F2: () => edit(),
     Enter: () => cell(state.at)?.unsure ? pick(0) : (state.at = step(state.at, by), draw()), Delete: () => cell(state.at) && change(() => delete state.rows[r][k]) };
   if (e.code === "Tab" && e.target === $("grid")) return run(() => { state.at = step(state.at, by); draw(); });
   if (moves[e.code]) return run(moves[e.code]);
