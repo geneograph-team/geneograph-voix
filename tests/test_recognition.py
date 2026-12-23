@@ -4,8 +4,8 @@ import numpy as np
 
 from voix.recognition import Engine, Result, Vocabulary, key
 
-PIECES = [" вере", " бере", "жников", " анна", "<blank>"]
-BLANK = 4
+PIECES = [" вере", " бере", "жников", " анна", " anna", "<blank>"]
+BLANK = 5
 
 
 class Session:
@@ -45,11 +45,11 @@ def recognize(scores: list[list[float]], terms: list[str]) -> Result:
     engine = Engine.__new__(Engine)
     parts = cast(Any, engine)
     parts._asr, parts._blank = Model(scores), BLANK
-    parts._pieces = [*PIECES[:BLANK]]
+    parts._use_pieces(PIECES[:BLANK])
     return engine.recognize(np.zeros(1, np.float32), Vocabulary(terms))
 
 
-CLOSE = [[0.38, 0.42, 1e-6, 1e-6, 0.2], [1e-6, 1e-6, 0.6, 1e-6, 0.4], [1e-6, 1e-6, 1e-6, 1e-6, 1.0]]
+CLOSE = [[0.38, 0.42, 1e-6, 1e-6, 1e-9, 0.2], [1e-6, 1e-6, 0.6, 1e-6, 1e-9, 0.4], [1e-6, 1e-6, 1e-6, 1e-6, 1e-9, 1.0]]
 
 
 def test_a_hint_decides_between_close_names_and_keeps_the_other_as_alternative() -> None:
@@ -59,12 +59,22 @@ def test_a_hint_decides_between_close_names_and_keeps_the_other_as_alternative()
 
 
 def test_a_clear_name_outside_the_glossary_is_kept() -> None:
-    clear = [[1e-6, 0.97, 1e-6, 1e-6, 0.03], [1e-6, 1e-6, 0.99, 1e-6, 0.01], [1e-9, 1e-9, 1e-9, 1e-9, 1.0]]
+    clear = [
+        [1e-6, 0.97, 1e-6, 1e-6, 1e-9, 0.03],
+        [1e-6, 1e-6, 0.99, 1e-6, 1e-9, 0.01],
+        [1e-9, 1e-9, 1e-9, 1e-9, 1e-9, 1.0],
+    ]
     assert recognize(clear, ["Вережников"]).guesses[0] == "бережников"
 
 
+def test_latin_letters_are_never_offered_and_cause_no_doubt() -> None:
+    result = recognize([[1e-9, 1e-9, 1e-9, 0.45, 0.54, 0.01], [1e-9] * 5 + [1.0]], [])
+    assert result.guesses[0] == "анна" and not any("anna" in guess for guess in result.guesses)
+    assert not result.uncertain(Vocabulary())
+
+
 def test_silence_gives_no_guess() -> None:
-    assert recognize([[1e-6, 1e-6, 1e-6, 1e-6, 1.0]] * 3, []).guesses == ()
+    assert recognize([[1e-6, 1e-6, 1e-6, 1e-6, 1e-9, 1.0]] * 3, []).guesses == ()
 
 
 def test_marking_needs_close_guesses_and_an_unknown_word() -> None:

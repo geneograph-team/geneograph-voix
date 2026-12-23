@@ -132,7 +132,12 @@ class Engine:
         model = load("gigaam-v4-rnnt", folder / "gigaam-v4", quantization="int8", providers=["CPUExecutionProvider"])
         self._asr: Any = model.asr
         self._blank: int = self._asr._blank_idx
-        self._pieces: list[str] = [self._asr._vocab[i].replace("▁", " ") for i in range(self._blank)]
+        self._use_pieces([self._asr._vocab[i].replace("▁", " ") for i in range(self._blank)])
+
+    def _use_pieces(self, pieces: list[str]) -> None:
+        self._pieces = pieces
+        # The model also knows English and would offer "Anna" beside "Анна".
+        self._latin = [i for i, piece in enumerate(pieces) if re.search("[A-Za-z]", piece)]
 
     def recognize(self, samples: Samples, vocabulary: Vocabulary) -> Result:
         features = self._asr._preprocessor(samples[None], np.array([len(samples)], dtype=np.int64))
@@ -151,7 +156,9 @@ class Engine:
         decoded = np.concatenate([guess.memory[2] for guess in guesses]).transpose(0, 2, 1)
         encoded = np.repeat(frame[None, :, None], len(guesses), axis=0)
         (joint,) = self._asr._joiner.run(["joint"], {"enc": encoded, "dec": decoded})
-        return _log_softmax(joint.reshape(len(guesses), -1).astype(np.float64))
+        scores = joint.reshape(len(guesses), -1).astype(np.float64)
+        scores[:, self._latin] = -np.inf
+        return _log_softmax(scores)
 
     def _search(self, encoded: npt.NDArray[np.float32], hints: Hints) -> Result:
         zeros = [np.zeros((1, 1, self._asr.PRED_HIDDEN), dtype=np.float32) for _ in range(2)]

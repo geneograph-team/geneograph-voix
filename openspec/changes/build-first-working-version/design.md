@@ -26,6 +26,10 @@ A column without lists uses only the second condition. Fields made only of known
 were never wrong in the test. The limit is one constant, exposed later as "mark more /
 mark less" if needed. Never show the score as a confidence percentage.
 
+**Russian letters only.** The model also knows English and offered "Anna" beside "Анна",
+which also caused needless marks. Its Latin pieces are removed before guesses are
+compared. Latin text can still be typed.
+
 **Hint strength 0.5**, as tested. 1.0 looked better but needs new recordings.
 
 **Threads.** The microphone callback only copies samples into a bounded queue. One thread
