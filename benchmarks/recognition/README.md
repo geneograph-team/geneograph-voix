@@ -37,6 +37,30 @@ to stop the tool.
 4. **Results.** Right answers by kind of field, letter errors, speed, memory
    and hands-free problems.
 
+## Glossary test
+
+`glossary.py` replays reviewed sessions and compares ways of using a glossary
+with GigaAM v4. It reads the test build's `glossaries.json` without changing it:
+
+```powershell
+D:\voix-speech-test\env\Scripts\python.exe benchmarks\recognition\glossary.py --data D:\voix-speech-test --glossary <path to glossaries.json>
+```
+
+| Variant | Meaning |
+| --- | --- |
+| plain | GigaAM v4 as it is |
+| rules 1–5 | The test build's text correction at each strictness setting; 5 changes the most |
+| hints 0 | A wider search (eight alternatives) without the glossary |
+| hints 0.25–1.5 | The same search, rewarding glossary words by this much per letter |
+| checked rules 1–5 | A rule's change is kept only if the wider search also produced that text |
+
+"Covered" fields consist only of glossary words; the others show whether a
+glossary damages names it does not contain. `ё` and `е` count as the same here,
+because the glossary mostly writes `е`. All lists are used for every field,
+since a recording does not say which column was meant. Add `--gpu` for the GPU
+model. Printed totals and `glossary-totals-*.json` contain no texts;
+`glossary-*.json` in each session does and stays private.
+
 ## Privacy
 
 Recordings, texts and models stay in the data folder; the tool refuses a folder
@@ -58,7 +82,7 @@ file to share or cite. To remove a session, delete its folder under `sessions`.
   glossary, and nothing is corrected afterwards.
 - Phrases are split after recording with Silero, not live.
 
-`python -m unittest` in this folder checks the scoring. For a synthetic trial,
+`python -m unittest` in this folder checks the scoring and glossary logic. For a synthetic trial,
 `app.py --data <folder> --import-wav <file>` adds a 16 kHz mono 16-bit WAV.
 
 ONNX Runtime is held at 1.26 because later standard releases need CUDA 13.

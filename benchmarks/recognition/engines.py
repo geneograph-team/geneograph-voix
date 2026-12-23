@@ -99,13 +99,34 @@ def _gpu_memory_mb() -> float | None:
         return None
 
 
-def _load(name: str, models: Path):
-    """Return a function from samples to text. Never fall back to another device."""
+def _use_nvidia_libraries() -> None:
+    libraries = [str(p) for p in Path(sys.prefix, "Lib/site-packages/nvidia").glob("*/bin")]
+    os.environ["PATH"] = os.pathsep.join([*libraries, os.environ["PATH"]])
+
+
+def load_gigaam(name: str, models: Path):
+    """Load a GigaAM setup. Never fall back to another device."""
+    import onnx_asr
+    import onnxruntime
+
     _, folder, model_name, precision, gpu = ENGINES[name]
+    onnxruntime.set_default_logger_severity(3)  # Errors only.
     if gpu:
-        libraries = [str(p) for p in Path(sys.prefix, "Lib/site-packages/nvidia").glob("*/bin")]
-        os.environ["PATH"] = os.pathsep.join([*libraries, os.environ["PATH"]])
+        _use_nvidia_libraries()
+        onnxruntime.preload_dlls(directory="")
+    provider = "CUDAExecutionProvider" if gpu else "CPUExecutionProvider"
+    model = onnx_asr.load_model(model_name, models / folder, quantization=precision, providers=[provider])
+    active = model.asr._encoder.get_providers()[0]
+    if active != provider:
+        raise RuntimeError(f"Expected {provider}, but the engine started with {active}")
+    return model
+
+
+def _load(name: str, models: Path):
+    """Return a function from samples to text."""
+    _, folder, model_name, precision, _ = ENGINES[name]
     if model_name is None:
+        _use_nvidia_libraries()
         from faster_whisper import WhisperModel
 
         whisper = WhisperModel(str(models / folder), device="cuda", compute_type=precision, local_files_only=True)
@@ -124,17 +145,7 @@ def _load(name: str, models: Path):
 
         return transcribe
 
-    import onnx_asr
-    import onnxruntime
-
-    onnxruntime.set_default_logger_severity(3)  # Errors only.
-    if gpu:
-        onnxruntime.preload_dlls(directory="")
-    provider = "CUDAExecutionProvider" if gpu else "CPUExecutionProvider"
-    model = onnx_asr.load_model(model_name, models / folder, quantization=precision, providers=[provider])
-    active = model.asr._encoder.get_providers()[0]
-    if active != provider:
-        raise RuntimeError(f"Expected {provider}, but the engine started with {active}")
+    model = load_gigaam(name, models)
     language = {"language": "ru"} if model_name.startswith("gigaam-multilingual") else {}
     return lambda samples: model.recognize(samples, sample_rate=RATE, **language)
 
