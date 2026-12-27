@@ -20,6 +20,8 @@ SetupIconFile={#Root}\src\voix\assets\app.ico
 UninstallDisplayIcon={app}\VoIx.exe
 UninstallDisplayName=GeneoGraph VoIx
 WizardStyle=modern
+; Makes Windows show the icon of this version on existing shortcuts.
+ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=no
 Compression=lzma2/normal

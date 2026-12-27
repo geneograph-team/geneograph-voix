@@ -30,15 +30,14 @@ def run(*command: str | Path, seconds: int | None = None) -> None:
 
 
 def make_icon(target: Path) -> None:
-    """The tools of macOS turn the largest picture of the Windows icon into all sizes."""
+    """The tools of macOS turn one large picture into all sizes."""
     folder = BUILD / "app.iconset"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    source = ROOT / "src" / "voix" / "assets" / "app.ico"
-    for size in (16, 32, 128, 256):
+    source = ROOT / "packaging" / "logo.png"
+    for size in (16, 32, 128, 256, 512):
         for name, pixels in ((f"icon_{size}x{size}.png", size), (f"icon_{size}x{size}@2x.png", 2 * size)):
-            if pixels <= 256:
-                run("sips", "-s", "format", "png", "-z", str(pixels), str(pixels), source, "--out", folder / name)
+            run("sips", "-z", str(pixels), str(pixels), source, "--out", folder / name)
     run("iconutil", "-c", "icns", folder, "-o", target)
 
 
