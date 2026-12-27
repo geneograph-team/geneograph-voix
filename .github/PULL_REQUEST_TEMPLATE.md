@@ -27,12 +27,12 @@
 
 <!-- State material AI assistance and its scope, or N/A. Distinguish actual human review from pending review. -->
 
-### Related issues / OpenSpec / documentation
+### Related issues and documentation
 
-<!-- Link the issue, relevant OpenSpec change/spec and documentation when applicable. -->
+<!-- Link the issue and documentation when applicable. -->
 
 ### Protected operations
 
-- [ ] No CI/build/release automation changes; or specific founder approval linked below.
+- [ ] No CI/build/release automation changes; or specific approval of the maintainer linked below.
 
 **Approval reference (if relevant):**

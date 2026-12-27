@@ -22,7 +22,7 @@ MODEL_FILES = [f"gigaam-v4/v4_rnnt_{part}.int8.onnx" for part in ("encoder", "de
 GPU_FILE = "gigaam-v4/v4_rnnt_encoder.fp16.onnx"  # Optional.
 REQUIRED_FILES = [*MODEL_FILES, "gigaam-v4/v4_rnnt_vocab.txt", "gigaam-v4/config.json", "silero-vad/silero_vad.onnx"]
 
-# Measured in docs/technical-research.md. Confirm on new recordings before changing.
+# Chosen by tests on recorded speech. Confirm on new recordings before changing.
 HINT_STRENGTH = 0.5  # The user can choose STRONG_HINTS instead.
 STRONG_HINTS = 1.0
 CLOSE_LEAD = 2.0

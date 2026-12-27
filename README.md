@@ -91,7 +91,7 @@ VoIx goes online only if you ask it to check for updates.
 | Tested on | Windows 10 | macOS 26 |
 | Graphics card | Optional, can be about twice as fast | Not used |
 
-VoIx used about 1.1 GB of memory in our tests.
+VoIx uses about 1.1 GB of memory.
 
 ## Get started
 
@@ -102,25 +102,14 @@ VoIx used about 1.1 GB of memory in our tests.
 
 The [user guide](docs/user-guide.md) covers the keys, glossaries, columns, templates and scans.
 
-## How accurate is it?
-
-In a small test with one voice and that person's glossary, 94 of 104 fields, almost all of them names,
-were right at once. For 103 of them the right text was among the three guesses. Your voice, microphone and
-records will give other results. [How it was tested](docs/technical-research.md#glossary-test-2026-12-23).
-
 ## Help and contribute
 
 - **Something wrong or missing?** [Open an issue](https://github.com/geneograph-team/geneograph-voix/issues).
   Please leave out recordings and personal data: issues are public.
-- **Want to work on the code?** Start with [running from source](docs/building.md), the
-  [architecture](docs/architecture.md) and the [source map](docs/source-map.md). Pull requests are welcome;
-  the maintainer decides on merging. The [contributor guidelines](AGENTS.md) apply to people and AI agents.
-- **Where is it going?** See the [product vision](docs/product-vision.md) and the
-  [release requirements](docs/release-requirements.md). All documents are listed in the
-  [documentation overview](docs/documentation-architecture.md#ownership-map).
+- **Want to work on the code?** Start with [running from source](docs/building.md) and the
+  [contributor guidelines](CONTRIBUTING.md). Pull requests are welcome; the maintainer decides on merging.
 
 VoIx is developed with AI assistance under human oversight.
-[How that works](docs/development-workflow.md).
 
 ## License
 

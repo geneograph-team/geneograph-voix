@@ -13,21 +13,27 @@ in `src/voix`** (Python 3.12, PySide6, ONNX Runtime with GigaAM v4, SQLite) and 
 installer in `packaging`. The Python/Tkinter/Faster Whisper test build in
 `src/geneograph_voix` is kept as reference only; do not extend it. Check the source before asserting that a capability exists.
 
+**Internal documents are not in the repository.** Everything in `docs` except `building.md`,
+`user-guide.md` and the README pictures in `images`, and all of `openspec` and `benchmarks`, is ignored
+by Git and exists only on the computers of the maintainers. Read and update them there. If they are missing, say so
+and go on with the code, this file and [CONTRIBUTING.md](CONTRIBUTING.md). Never commit them or link to them
+from public files.
+
 Read this file first, then the related issue, any active OpenSpec change and
 the relevant rows below. Retrieve targeted sections, not every document;
 expand as correctness requires.
 
 | Task | Additional reading |
 | --- | --- |
-| Product scope and discovery | [Product vision](docs/product-vision.md) (not current functionality); [release requirements](docs/release-requirements.md) |
-| Current code investigation | [Source map](docs/source-map.md); [current architecture](docs/current-architecture.md); [known issues](docs/known-issues.md) |
-| New or adopted code | [Target architecture](docs/architecture.md); [coding principles](docs/coding-principles.md); [repository structure](docs/repository-structure.md) |
-| Tables, templates, glossaries, storage, import/export | [Data contract](docs/data-contract.md) |
-| Recognition, audio, compute and stack choices | [Technical research](docs/technical-research.md); [benchmark protocol](benchmarks/README.md) |
-| Tests and QA | [Test organization and protocol](tests/README.md) |
-| Documentation or requirements | [Documentation architecture](docs/documentation-architecture.md); [OpenSpec workflow](openspec/README.md) |
-| Planning, attribution and review | [Development workflow](docs/development-workflow.md) |
-| Committing | [Branching](docs/git-branching-model.md); [commit style](docs/git-commit-style.md) |
+| Product scope and discovery | Product vision (`docs/product-vision.md`) (not current functionality); release requirements (`docs/release-requirements.md`) |
+| Current code investigation | Source map (`docs/source-map.md`); current architecture (`docs/current-architecture.md`); known issues (`docs/known-issues.md`) |
+| New or adopted code | Target architecture (`docs/architecture.md`); coding principles (`docs/coding-principles.md`); repository structure (`docs/repository-structure.md`) |
+| Tables, templates, glossaries, storage, import/export | Data contract (`docs/data-contract.md`) |
+| Recognition, audio, compute and stack choices | Technical research (`docs/technical-research.md`); benchmark protocol (`benchmarks/README.md`) |
+| Tests and QA | Test organization and protocol (`docs/testing.md`) |
+| Documentation or requirements | Documentation architecture (`docs/documentation-architecture.md`); OpenSpec workflow (`openspec/README.md`) |
+| Planning, attribution and review | Development workflow (`docs/development-workflow.md`) |
+| Committing | Branching (`docs/git-branching-model.md`); commit style (`docs/git-commit-style.md`) |
 
 Current code establishes implemented behavior; approved decisions establish
 intent. Do not conflate them. Both take precedence over stale descriptions;
@@ -65,7 +71,7 @@ model or tool.
 - **Commit on `default` only.** It is the only branch; if the checkout is on a
   different one, report it instead of switching. Make **one commit per logical
   change** (code, tests, localization, docs and specs together), following
-  [commit style](docs/git-commit-style.md).
+  commit style (`docs/git-commit-style.md`).
 - **Other agents may be working in this folder at the same time.** Edit only
   the files your task needs and re-read a file right before editing it.
   Commit by naming your files (`git commit -- <paths>`, after `git add` for
@@ -148,13 +154,13 @@ cleanup separately.
 
 ## 4. Architecture and coding constraints
 
-- Apply the [simplicity-first principles](docs/coding-principles.md#simplicity-first-architecture)
+- Apply the simplicity-first principles (`docs/coding-principles.md`)
   (KISS, YAGNI and pragmatic reuse) to every investigation, design and
   implementation. Do not weaken approved contracts to simplify code.
 - The approved rewrite is a lightweight modular monolith with explicit
   coordinators, direct calls and typed events, threads first. Approval of
   direction is not permission for an unscoped rewrite. Follow the
-  [target architecture](docs/architecture.md) for new code.
+  target architecture (`docs/architecture.md`) for new code.
 - **One path for every change.** Manual and voice edits use the same
   transactional commands. Bind dictation to its intended cell; reject
   cancelled and stale results; never overwrite a newer edit.
@@ -182,13 +188,13 @@ cleanup separately.
   touch. Keep unrelated refactoring separate.
 - Keep the UI keyboard-operable with visible focus, clear status and errors,
   and no meaning carried by color alone. Follow the localization and theme
-  direction in the [product vision](docs/product-vision.md).
+  direction in the product vision (`docs/product-vision.md`).
 
 ## 5. Verification and completion
 
 Verification follows regression impact, **not lines changed**. Follow the
-[test selection](tests/README.md#test-selection-and-maintenance) and
-[agent verification protocol](tests/README.md#agent-verification-protocol).
+test selection (`docs/testing.md`) and
+agent verification protocol (`docs/testing.md`).
 
 - **Low** (documentation, copy): review exact edits, links and formatting.
 - **Medium** (interactions, settings, processing): targeted tests for affected
@@ -222,7 +228,7 @@ results, untested behavior, blockers and residual risks.
 
 ### OpenSpec completion
 
-Follow the [OpenSpec workflow](openspec/README.md). For substantive changes,
+Follow the OpenSpec workflow (`openspec/README.md`). For substantive changes,
 inspect existing specs and prepare a proportionate proposal, design, tasks and
 requirement deltas before implementation. An active proposal is neither
 approval nor current functionality. Small unambiguous fixes and isolated
@@ -245,8 +251,8 @@ agent's work.
   rewrite history or change agreed product scope without authorization.
 - **This repository is public.** Never commit private recordings, archival
   records or names quoted from them, user glossaries, credentials,
-  databases, generated artifacts or private local paths and planning
-  documents. Do not copy code or content from private GeneoGraph
+  databases, generated artifacts, private local paths, planning documents,
+  mockups, research or results of internal tests. Do not copy code or content from private GeneoGraph
   repositories without founder approval.
 - Preserve GPL-3.0 compatibility. Verify license and redistribution terms for
   bundled models, libraries and assets; open-source inference code does not
@@ -255,5 +261,5 @@ agent's work.
   logs and datasets outside tracked files.
 
 Update affected documentation and tests in the same logical change, following
-[documentation ownership](docs/documentation-architecture.md#when-documentation-must-change).
+documentation ownership (`docs/documentation-architecture.md`).
 Do not present a test build or research candidate as a shipped feature.

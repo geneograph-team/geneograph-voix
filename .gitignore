@@ -4,6 +4,13 @@
 .DS_Store
 Thumbs.db
 
+# Internal documents, mockups and tests of speech engines, kept only on the computers of the maintainers
+/docs/*
+!/docs/building.md
+!/docs/images/
+!/docs/user-guide.md
+/openspec/
+/benchmarks/
 # Build results
 build/
 dist/
