@@ -99,6 +99,9 @@ Retention periods and crash-durability settings require validation.
 
 ## Portable projects and exchange
 
+**Portable projects come after the first release (decided 2026-12-27).** The rules for
+them below are kept for later. CSV/XLSX exchange stays in the first release.
+
 Export one project with its tables/independent schemas, relevant global
 template configurations where applicable, referenced global/project
 glossaries and relevant project settings. Exclude viewer state and paths,

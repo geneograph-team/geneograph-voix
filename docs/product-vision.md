@@ -29,11 +29,10 @@ open in [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) and
 
 - Remain free and open-source, with the existing GPL-3.0 license.
 - All core work, including speech recognition, correction, editing, storage
-  and export, must work offline. Provide a complete offline standard installer
-  with at least one usable Russian recognition model and an optional portable
-  edition. Optional update notifications and explicitly requested model
-  downloads must never be required for core use. Local model-pack import is
-  supported in the release direction; no telemetry.
+  and export, must work offline. The first release is one installer that
+  includes one recognition model (decided 2026-12-27). There is no portable
+  edition, no extra model packs and no model downloads in it. Optional update
+  notifications must never be required for core use; no telemetry.
 - Tables must adapt to different archival record formats and user workflows.
 - Domain-specific glossaries should improve names and other field values
   without silently inventing historical facts or forcing unknown names into
@@ -42,9 +41,11 @@ open in [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) and
   capabilities or large feature counts.
 - Provide a straightforward interface and installation experience, without
   requiring command-line knowledge.
-- Aim for accessible CPU-only performance. Older laptops with 4 GB RAM are a
-  feasibility target, not a confirmed minimum requirement. Investigate an
-  additional fast model/profile if useful.
+- Everything works without a graphics card. There is no promised minimum
+  computer and no extra work for old ones (decided 2026-12-27); say what was
+  measured, about 1.1 GB of memory.
+- VoIx costs its users nothing and pays for nothing: no paid services or
+  signing certificates (decided 2026-12-27).
 - CPU and NVIDIA CUDA acceleration are first-release targets; preserve a
   high-quality GPU path and a usable CPU path. Other acceleration providers
   are research candidates. Never silently downgrade recognition quality.
@@ -77,16 +78,19 @@ append/replace (including multi-utterance long fields), configurable separate
 archival counters such as male/female sequences, safe whole-record sorting,
 layout scaling and column-width reset. Keep many-to-many glossary mapping,
 make quick vocabulary additions practical, and distinguish recognition repair
-from explicitly configured grammatical normalization. Never force an uncertain
+from explicitly configured grammatical normalization. In columns set to dates or
+numbers, spoken words become written dates and numbers, and the words stay
+available as an alternative (decided 2026-12-27). Never force an uncertain
 name, grammatical form or sex category. See [technical research](technical-research.md).
 
-Use one managed SQLite database (physical design pending), portable projects,
+Use one managed SQLite database,
 global and project glossaries, global preferences with targeted overrides,
 automatic transactional saves, session-only undo/redo, rotating automatic and
 manual backups, recoverable project/table trash,
 and standard CSV/XLSX exchange with schema-only and full-data import. Legacy test-build compatibility is not
 required; leave old files untouched and support schema migration for future
-public versions. Direct microphone input is the release scope; audio-file
+public versions. Portable projects come after the first release (decided
+2026-12-27); records leave the app through CSV/XLSX. Direct microphone input is the release scope; audio-file
 transcription is deferred.
 
 Explore autocomplete and dynamic glossaries informed by prior user input. The

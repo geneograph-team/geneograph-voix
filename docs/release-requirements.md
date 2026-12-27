@@ -11,19 +11,21 @@ for candidates and issue traceability.
 | Area | Acceptance gate to validate |
 | --- | --- |
 | Platforms | Install and launch on clean Windows 10 and 11 without developer tools or unnecessary console. Confirm supported builds, architecture, CPU instruction sets and security/maintenance policy. |
-| Offline distribution | Standard installer with validated Russian model, VAD and all required dependencies; optional portable edition. Core use with networking disabled and no prior cache. Local model-pack import and optional explicit downloads; configurable update notifications, manual installation, no telemetry. |
-| CPU performance | Usable CPU-only profile; benchmark representative low-end hardware including 4 GB RAM feasibility, not a guarantee. |
+| Offline distribution | One installer with one validated Russian model, VAD and all required dependencies. Core use with networking disabled and no prior cache. No portable edition, model packs or model downloads; configurable update notifications, manual installation, no telemetry. |
+| CPU performance | Every function usable without a graphics card. No promised minimum computer; publish the measured memory use and speed. |
 | GPU acceleration | Working NVIDIA CUDA path and high-quality profile; measure against CPU on matched short-field workloads. Runtime-specific detection, compatible model/device/precision selection and recoverable errors; no silent quality downgrade. Other GPU vendors exploratory. |
 | Recognition and audio | Direct microphone only. Reliable segmentation of short and multi-word fields and long descriptions, hands-free continuous listening during cell and document navigation without holding a key, long sessions without unwanted stops, pauses, silence/noise, device errors and stop/restart; bounded resources, no retained audio by default, no stale or duplicate commits. Stop finishes the current utterance; Cancel discards pending recognition. |
-| Glossary | Global/project-scoped lists mapped to columns guide recognition for that column, with adjustable strength. Offer the top three alternatives for a one-key fix; never replace recognized text automatically afterwards. Names outside the glossary must stay usable and unharmed; many-to-many mappings, word-boundary errors, explicit grammatical normalization and quick vocabulary addition workflow. |
-| Table workflow | Project-specific tables and global record-free templates, independent schema snapshots, configurable column behavior, keyboard-first editing, manual/automatic navigation, configurable uncertainty handling, append/replace with explicit long-field completion, configurable archival counters, whole-record sorting, session-only unified undo/redo and original-cell routing, conflict detection and explicit Next/Finish for append fields. |
+| Glossary | Global/project-scoped lists mapped to columns guide recognition for that column, with strength adjustable in the settings. Offer the top three alternatives for a one-key fix; never replace recognized text automatically afterwards. Names outside the glossary must stay usable and unharmed; many-to-many mappings, word-boundary errors, explicit grammatical normalization and quick vocabulary addition workflow. |
+| Table workflow | Project-specific tables and global record-free templates, independent schema snapshots, configurable column behavior, keyboard-first editing, manual/automatic navigation, configurable uncertainty handling, append/replace with explicit long-field completion, configurable archival counters, spoken dates and numbers written as digits in columns set to them with the spoken words as an alternative, whole-record sorting, session-only unified undo/redo and original-cell routing, conflict detection and explicit Next/Finish for append fields. |
 | Viewer and UI | Temporary read-only local image preview and split workspace, common images/folder navigation, local last-file/position preference only; no source entities or record links, clear recognition states and accessible keyboard operation; dark/light palette reuse, UI scaling/density and column-width reset. Formats: JPEG, PNG, TIFF (also with several pages), BMP and WebP; PDF/DjVu not P0. |
 | Localization and themes | Offline English, Russian and Ukrainian UI; independent recognition language; Polish P1. Light/Dark/System with System default, live theme switching and live language switching where practical. No loss of indexing state or changes to stored text; verify translation coverage, contrast, focus and bundled resources. |
-| Data integrity | Preserve exact text and stable identities, one managed SQLite DB, automatic per-edit transactional saves, atomic bulk operations, rotating automatic/manual backups and restore, recoverable trash, portable project import as independent copy by default; no viewer paths/state or source images in portable projects; schema-only and full-data CSV/XLSX import, export and future schema upgrades. No legacy test-build migration required; preserve old files untouched. |
-| Distribution trust | Verify dependencies and model redistribution rights, native CPU/CUDA compatibility, versioned artifacts, integrity, licensing/corresponding source, upgrade/uninstall preservation and troubleshooting. Signing approach pending. |
+| Data integrity | Preserve exact text and stable identities, one managed SQLite DB, automatic per-edit transactional saves, atomic bulk operations, rotating automatic/manual backups and restore, recoverable trash; no viewer paths/state in exports; schema-only and full-data CSV/XLSX import, export and future schema upgrades. No legacy test-build migration required; preserve old files untouched. |
+| Distribution trust | Verify dependencies and model redistribution rights, native CPU/CUDA compatibility, versioned artifacts, integrity, licensing/corresponding source, upgrade/uninstall preservation and troubleshooting. No paid signing; explain the Windows warning for unsigned installers to users. |
 | Validation | Deterministic regressions plus live microphone, native desktop and clean-machine offline tests on supported Windows targets; representative user testing before release. |
 
 macOS is desirable but not a first-release blocker; Linux scope is undecided.
+Portable projects, a portable edition, extra model packs and a 4 GB RAM target were
+dropped from the first release (decided 2026-12-27).
 Russian is the only recognition target. Ukrainian speech recognition is out of
 scope (decided 2026-12-23); the approved UI languages are unaffected.
 
@@ -47,9 +49,9 @@ configuration. See [benchmarks](../benchmarks/README.md).
 - Runtime/model/provider compatibility, CPU/CUDA packaging, licensing, fallback.
 - Pinned language/UI versions, audio backend, VAD defaults and endpoint ownership.
 - Conflict resolution UI, rapid-input policy, field semantics, counter rules, translation coverage and locale fallback.
-- Physical schema, portable format/dependency conflict rules, backup/trash retention, import/export safety; see [data contract](data-contract.md).
+- Physical schema, backup/trash retention, import/export safety; see [data contract](data-contract.md).
 - First-release scope of autocomplete, adaptive vocabulary and aliases.
-- Signing, notification defaults and optional network/model-pack security.
+- Notification defaults; whether a free signing service for open-source projects is worth using.
 - Proof-of-concept sequencing, cutover plan and milestones; see [target architecture](architecture.md).
 
 No release date is set. Proposed priorities and implementation sequence are

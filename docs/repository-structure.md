@@ -70,7 +70,7 @@ geneograph-voix/
     themes/                 Semantic palette and styling
     localization/           Translation infrastructure
     settings/               Global preferences and targeted field/project policy
-    distribution/           Model packs and optional notifications
+    distribution/           Optional update notifications
     assets/                 Application resources
   tests/
   benchmarks/
@@ -103,7 +103,7 @@ only when a real capability needs them; no speculative plugin framework.
 - Keep build/installer configuration separate from runtime logic where the
   chosen toolchain supports it; keep user data, caches and generated outputs
   outside tracked source. Use targeted ignore rules when implementing this.
-- Keep stable IDs, exact archival text, portable projects and future schema
+- Keep stable IDs, exact archival text and future schema
   migration explicit. No legacy test-build migration is required; leave old
   files untouched. Do not infer field identity from a display label.
 - Keep benchmarks separate from deterministic regressions; use synthetic or

@@ -14,12 +14,12 @@ Issue tasks remain open; this document does not close research.
 
 | Area | Leading candidate or direction | Alternatives / evidence needed | Issue |
 | --- | --- | --- | --- |
-| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Proposed runtime: ONNX Runtime with onnx-asr and our own search ([why](#glossary-test-2026-12-23)). Open: plain or punctuated output, low-end CPU performance. The runtime must support glossary hints and return alternatives. Whisper and GigaAM Multilingual v2 dropped; Zipformer, Vosk or T-One only if v4 is too heavy for low-end CPUs | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
+| Recognition | Russian only. **Decided 2026-12-23: GigaAM v4 RNN-T on complete phrases** ([results](#founder-dictation-test-2026-12-23)) | Proposed runtime: ONNX Runtime with onnx-asr and our own search ([why](#glossary-test-2026-12-23)). Open: plain or punctuated output, The runtime must support glossary hints and return alternatives. Whisper and GigaAM Multilingual v2 dropped | [#3](https://github.com/geneograph-team/geneograph-voix/issues/3) |
 | Stack | Python + PySide6 Qt Widgets; Python 3.12/3.13 candidates; PySide6 6.12.x proposed | C# + WPF fallback; validate Windows 10/11, Qt table, threading and packaging | [#4](https://github.com/geneograph-team/geneograph-voix/issues/4) |
-| Vocabulary | **Decided 2026-12-23: give the engine the column's glossary words while it searches, and offer its top three alternatives for a quick fix** ([results](#glossary-test-2026-12-23)). No automatic replacement afterwards | Open: hint strength on new recordings, column-specific lists, larger glossaries, when to mark a field uncertain, adaptive vocabulary | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
+| Vocabulary | **Decided 2026-12-23: give the engine the column's glossary words while it searches, and offer its top three alternatives for a quick fix** ([results](#glossary-test-2026-12-23)). No automatic replacement afterwards | Strength is a user setting: normal 0.5, strong 1.0. Open: column-specific lists, larger glossaries, when to mark a field uncertain, adaptive vocabulary | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
 | Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
-| Storage | One managed SQLite database via sqlite3; portable projects | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
-| Distribution | Complete offline standard CPU installer + optional portable edition; optional update notifications and both local/online model packs | PyInstaller one-folder + Inno Setup; Nuitka alternative; signing, license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
+| Storage | One managed SQLite database via sqlite3; portable projects after the first release | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
+| Distribution | **Decided 2026-12-27: one offline installer with one model.** No portable edition or model packs; optional update notifications | PyInstaller one-folder + Inno Setup; Nuitka alternative; no paid signing; license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
 | Audio | SoundDevice/PortAudio, minimal NumPy preparation, Silero ONNX splitting continuous speech into phrases; proposed without native streaming | Qt Multimedia, WebRTC/TEN VAD as comparators; benchmark boundaries, lifecycle and resource use | [#9](https://github.com/geneograph-team/geneograph-voix/issues/9) |
 | Compute | CPU and NVIDIA CUDA first-release requirements | GigaAM v4 on both CPU and CUDA; one shared runtime proposed. No separate Whisper engine. Vulkan/Metal and other providers research only | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
 | Localization and themes | English/Russian/Ukrainian P0; Polish P1; Light/Dark/System, live themes, independent UI language | Qt Linguist .ts/.qm, QTranslator, prototype semantic palette mapping and runtime retranslation; validate offline resources and accessibility | [#12](https://github.com/geneograph-team/geneograph-voix/issues/12) |
@@ -130,6 +130,18 @@ only of glossary words was wrong, so a more complete glossary also means fewer m
 The limits were compared on the same data and need new recordings. With limits taken
 only from the other sessions, the lead rule marked 16 and 19 fields and caught 7 of 10
 and 4 of 8.
+
+**Strength as a setting.** Replayed through the app on the CPU with its current marking
+limit and Russian letters only (2026-12-27):
+
+| Strength | Right | Right text in top three | Marked | Needless | Errors caught |
+| --- | --- | --- | --- | --- | --- |
+| 0.25 | 94 | 102 | 11 | 5 | 6 of 10 |
+| **0.5, normal** | **94** | **103** | **13** | **6** | **7 of 10** |
+| 1.0, strong | 96 | 104 | 11 | 6 | 5 of 8 |
+
+Strong leaves the same number of wrong fields unmarked (3) as normal. 0.25 has no
+advantage, so it is not offered.
 
 **Marking limit lowered to 2.** The founder's first session with the app showed needless
 marks, so the same 104 fields were replayed through the app on the CPU:
@@ -265,13 +277,12 @@ CPU standard bundle must work offline without prior caches or developer
 tools. Provide a CUDA path without forcing CUDA dependencies on CPU users:
 compare separately installable acceleration pack vs complete GPU offline
 installer. Both require driver/runtime compatibility and license validation;
-do not assume native libraries are redistributable. Versioned model packs
-need provenance, trusted manifest/integrity and safe staging/activation.
-Optional network features must be configurable and nonblocking, downloads
-explicit, cancellable and recoverable; no archival data transmission or
+do not assume native libraries are redistributable. Optional network
+features must be configurable and nonblocking; no archival data transmission or
 telemetry. Keep user data separate from installed assets, protect it during
-upgrade/uninstall, and never touch external images. Portable storage
-semantics, signing, model-pack format and OS support matrix are not settled.
+upgrade/uninstall, and never touch external images. The OS support
+matrix is not settled. Unsigned installers bring up a Windows warning, and Apple
+requires a paid account to avoid a similar one on macOS.
 No CI/build/release automation changes without specific founder approval.
 
 ## Proposed validation sequence (not an approved roadmap)
@@ -286,7 +297,7 @@ No CI/build/release automation changes without specific founder approval.
    stable routing, navigation, append and counter workflows, undo, transactional
    persistence, read-only image viewer, localization and themes (#4, #6, #7, #12).
 5. Prove complete offline CPU and CUDA distribution paths on clean Windows
-   10/11, plus optional portable mode (#8, #10); obtain separate approval
+   10/11 (#8, #10); obtain separate approval
    for any actual build/CI changes.
 6. Review measured results and unresolved product decisions with founder;
    refine interfaces and physical schema, agree release thresholds and implementation

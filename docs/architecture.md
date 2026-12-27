@@ -16,7 +16,7 @@ and persistence rules are in [data contract](data-contract.md).
 | Threads first, processes if justified | Lower initial memory/deployment complexity; native runtime/GIL or failure isolation may justify processes after measurement |
 | Global configuration-only templates, project tables, global/project glossaries | Reuse configuration without coupling records or duplicating project templates |
 | Temporary image preview | Convenience for indexing without a document-management subsystem |
-| One managed SQLite DB, transactional edits, independent-copy portable imports | Consistent data ownership, recovery and portable exchange without per-project DB management |
+| One managed SQLite DB, transactional edits | Consistent data ownership and recovery without per-project DB management |
 | Targeted setting overrides | Avoid generic configuration inheritance; keep preferences easy to understand |
 
 These replace earlier proposals for persistent source/page relationships,
@@ -52,7 +52,7 @@ Use constructor dependencies and small interfaces only where useful.
 | Vocabulary service | Scoped lists, mapping and revision; supplies the column's glossary words as recognition hints |
 | Field processing | Deterministic validation, formatting and explicitly configured normalization |
 | Table service / command manager | Authoritative session table state, editing, counters, templates, bounded session undo/redo |
-| Storage service | Durable database transactions, snapshots, portable exchange, backups/trash |
+| Storage service | Durable database transactions, snapshots, import/export, backups/trash |
 | Preview controller | Temporary local image/folder, zoom/position/navigation; local preference only |
 | Preferences | Global UI/settings plus specific approved project/column policies |
 | Theme/localization | Translated presentation, semantic palette and live changes |
