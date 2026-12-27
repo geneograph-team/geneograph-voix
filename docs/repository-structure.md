@@ -13,7 +13,7 @@ geneograph-voix/
   .vscode/                   Editor configuration
   docs/                      Product and engineering guides
   src/voix/                  New app
-  packaging/                 Installer: PyInstaller, Inno Setup, third-party notices
+  packaging/                 PyInstaller; Inno Setup installer, macOS disk image, third-party notices
   src/geneograph_voix/       Test build, kept as reference
     Helpers/                 Audio, language, screen, resource helpers
     Models/                  Recognition, VAD, settings, glossary, templates

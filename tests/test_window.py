@@ -26,6 +26,7 @@ from voix import __main__
 from voix.dictation import Answer
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
+from voix.system import MAC, keys
 from voix.tables import Cell, Key, default_columns
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
@@ -52,12 +53,24 @@ class FakeRecognizer:
         self.jobs.append((vocabulary, answer))
 
 
+def allow(context: Any, answer: Callable[[bool], None]) -> None:
+    answer(True)
+
+
+def always(result: Any) -> Callable[..., Any]:
+    def answer(*_: Any) -> Any:
+        return result
+
+    return answer
+
+
 class App:
     def __init__(self, folder: Path) -> None:
         self.storage = Storage(folder / "voix.db")
         self.recognizer = FakeRecognizer()
         self.window = Window(self.storage, self.recognizer)
         self.window.set_microphone(FakeMicrophone())
+        self.window.ask_microphone = allow
         self.window.show()
 
     @property
@@ -86,7 +99,7 @@ class App:
 
     def choices(self) -> list[str]:
         """Full names, because the test font is wide and the buttons may cut them."""
-        return [button.toolTip().split(" (Alt")[0] for button in self.window.guesses if not button.isHidden()]
+        return [button.toolTip().split(keys(" (Alt+"))[0] for button in self.window.guesses if not button.isHidden()]
 
     def close(self) -> None:
         self.window.close()
@@ -581,7 +594,9 @@ def test_the_language_changes_in_the_same_window_without_stopping_dictation(app:
     window.glossary_button.click()
     try:
         window.apply_settings({"language": "ru"})
-        assert window.listen.text() == "Слушаю  F1" and window.settings_button.accessibleName() == "Настройки"
+        assert (
+            window.listen.text() == "Слушаю  " + keys("F1") and window.settings_button.accessibleName() == "Настройки"
+        )
         assert window.dictation.listening and window.dictation.current == app.cell(2, "Имя")
         assert window.glossary.isVisible() and app.storage.setting("language") == "ru"
         app.say("анна")
@@ -590,7 +605,7 @@ def test_the_language_changes_in_the_same_window_without_stopping_dictation(app:
         assert app.table.text(app.cell(2, "Имя")) == ""
     finally:
         window.apply_settings({"language": "en"})
-    assert window.listen.text() == "Listening  F1"
+    assert window.listen.text() == "Listening  " + keys("F1")
 
 
 def test_rows_and_columns_are_added_by_number(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -624,7 +639,10 @@ def settings(app: App, microphones: list[str], problem: str = "") -> SettingsDia
     return SettingsDialog(window, values, microphones, problem, window.apply_settings, lambda: None, look)
 
 
-def test_settings_apply_at_once_and_explain_what_cannot_be_used(app: App, qtbot: QtBot, tmp_path: Path) -> None:
+def test_settings_apply_at_once_and_explain_what_cannot_be_used(
+    app: App, qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("voix.ui.settings.MAC", False)
     window, dialog = app.window, settings(app, ["Desk"])
     dialog.choose("microphone", "Desk")
     assert window.dictation.microphone_name == "Desk"
@@ -649,6 +667,86 @@ def test_settings_apply_at_once_and_explain_what_cannot_be_used(app: App, qtbot:
         window.apply_settings({"language": "en"})
     broken = settings(app, [], "no driver")
     assert any("no driver" in label.text() for label in broken.findChildren(QLabel))
+
+
+def test_a_mac_offers_no_graphics_card_and_reports_loading_at_the_models_folder(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("voix.ui.settings.MAC", True)
+    dialog = settings(app, ["Desk"])
+    assert "device" not in dialog.controls
+    dialog.report("device", "Loading speech…", problem=False)
+    assert dialog.lines["models"].hint.text() == "Loading speech…"
+
+    monkeypatch.setattr("voix.ui.settings.QFileDialog.getExistingDirectory", always("/models"))
+    monkeypatch.setattr(dialog, "_apply", always(""))
+    dialog._choose_models()  # pyright: ignore[reportPrivateUsage]
+    dialog.report("device", "Loading speech…", problem=False)
+    dialog.report("device", "")
+    assert dialog.lines["models"].hint.text() == "/models"
+    monkeypatch.setattr(dialog, "_values", {**dialog._values, "models": "/old"})  # pyright: ignore[reportPrivateUsage]
+    dialog.lines["models"].usual = "/old"
+    monkeypatch.setattr(dialog, "_apply", always("missing"))
+    dialog._choose_models()  # pyright: ignore[reportPrivateUsage]
+    assert dialog.lines["models"].hint.text() == "missing"
+    dialog.report("models", "")
+    assert dialog.lines["models"].hint.text() == "/old"
+
+
+def test_a_graphics_card_chosen_on_another_computer_is_not_used_on_a_mac(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used: list[bool] = []
+
+    class FakeEngine:
+        def load(self, folder: Path, gpu: bool, done: Any) -> None:
+            used.append(gpu)
+
+        def close(self) -> None: ...
+
+    window: Any = app.window
+    window._engine = FakeEngine()
+    monkeypatch.setattr("voix.ui.window.missing_files", always([]))
+    app.storage.set_setting("device", "gpu")
+    for mac in (True, False):
+        monkeypatch.setattr("voix.ui.window.MAC", mac)
+        window.load_models(tmp_path)
+    window._engine = None
+    assert used == [False, True]
+
+
+def test_listening_waits_for_the_permission_of_macos(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    window, answers, told = app.window, list[Callable[[bool], None]](), list[str]()
+
+    def explain(_: Any, text: str, *more: str) -> bool:
+        told.append(text)
+        return False
+
+    monkeypatch.setattr("voix.ui.window.confirm", explain)
+
+    def ask(context: Any, answer: Callable[[bool], None]) -> None:
+        answers.append(answer)
+
+    window.ask_microphone = ask
+    app.press(Keys.Key_F1)
+    app.press(Keys.Key_F1)  # Impatient.
+    assert not window.dictation.listening and len(answers) == 2
+    answers[0](True)
+    answers[1](True)
+    assert window.dictation.listening and not told
+    app.press(Keys.Key_F1)
+    app.press(Keys.Key_F1)
+    answers[2](False)
+    assert not window.dictation.listening and len(told) == 1
+
+
+@pytest.mark.skipif(not MAC, reason="Only a Mac calls it delete")
+def test_the_delete_key_of_a_mac_empties_cells(app: App) -> None:
+    key = app.cell(0, "Имя")
+    app.table.set_cell(key, Cell("Анна"))
+    app.go(0, "Имя")
+    app.press(Keys.Key_Backspace)
+    assert app.table.cell(key) is None or not app.table.cell(key).text
 
 
 def test_the_wave_shows_sound_only_while_listening(app: App) -> None:

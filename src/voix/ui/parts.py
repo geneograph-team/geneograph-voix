@@ -102,7 +102,7 @@ class Line(QWidget):
     def __init__(self, name: str, hint: str, control: QWidget | None) -> None:
         super().__init__()
         self._control = control
-        self._usual = hint
+        self.usual = hint
         self.hint = label("", "small")
         words = QVBoxLayout()
         words.setSpacing(2)
@@ -118,8 +118,8 @@ class Line(QWidget):
 
     def say(self, text: str, problem: bool = False) -> None:
         """Show this below the name, or the usual explanation if empty."""
-        self.hint.setText(text or self._usual)
-        self.hint.setVisible(bool(text or self._usual))
+        self.hint.setText(text or self.usual)
+        self.hint.setVisible(bool(text or self.usual))
         self.hint.setProperty("warning", "true" if problem and text else "false")
         self.hint.style().unpolish(self.hint)
         self.hint.style().polish(self.hint)

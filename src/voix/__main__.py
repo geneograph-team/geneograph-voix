@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from types import TracebackType
 
-from PySide6.QtCore import QLocale, QLockFile, QStandardPaths
+from PySide6.QtCore import QLocale, QLockFile, QStandardPaths, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -16,6 +16,7 @@ from voix import language
 from voix.audio import check_microphone, microphones
 from voix.language import tr
 from voix.storage import DamagedError, Storage, StorageError, copy_of
+from voix.system import MAC, installed
 from voix.ui.dialogs import moment
 from voix.ui.window import Window
 
@@ -28,7 +29,7 @@ def _check(recording: str, answer: str, device: str) -> int:
 
     with wave.open(recording) as file:
         samples = np.frombuffer(file.readframes(file.getnframes()), np.int16).astype(np.float32) / np.float32(32768)
-    engine = Engine(Path(sys.executable).parent / "models", device == "gpu")
+    engine = Engine(installed() / "models", device == "gpu")
     guesses = engine.recognize(samples, Vocabulary([])).guesses
     Path(answer).write_text("\n".join([engine.gpu_failure, *guesses]), encoding="utf-8")
     return 0
@@ -86,7 +87,10 @@ def main() -> int:
     if sys.argv[1:] == ["--check-microphones"]:
         return _check_microphones()
     app = QApplication(sys.argv)
-    app.setWindowIcon(QIcon(str(Path(__file__).with_name("assets") / "app.ico")))
+    if MAC:
+        app.styleHints().setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)  # Usually only text fields.
+    else:  # A Mac takes the icon from the app itself.
+        app.setWindowIcon(QIcon(str(Path(__file__).with_name("assets") / "app.ico")))
     app.setStyle("Fusion")  # The Windows style ignores parts of the palette.
     app.setOrganizationName("GeneoGraph")
     app.setApplicationName("VoIx")

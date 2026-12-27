@@ -1,9 +1,12 @@
-# PyInstaller: packs the app with its own Python into one folder. Run through build.py.
+# PyInstaller: packs the app with its own Python into one folder. Run through build.py or build_mac.py.
+import sys
+from importlib.metadata import version
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 root = Path(SPECPATH).parent
+mac = sys.platform == "darwin"
 source = root / "src" / "voix"
 
 analysis = Analysis(
@@ -21,13 +24,16 @@ analysis = Analysis(
     excludes=["tkinter", "sympy", "mpmath", "PIL", "lxml", "setuptools", "pip", "huggingface_hub"],
 )
 
-UNUSED = ("asio", "libportaudio32bit", "libportaudioarm64", ".dylib", "opengl32sw", "qt6quick", "qt6qml", "qt6pdf")
+if mac:
+    UNUSED = ("libportaudio64bit", "libportaudio32bit", "libportaudioarm64", "qtquick", "qtqml", "qtpdf")
+else:
+    UNUSED = ("asio", "libportaudio32bit", "libportaudioarm64", ".dylib", "opengl32sw", "qt6quick", "qt6qml", "qt6pdf")
 KEPT_TEXTS = ("qtbase_ru.qm", "qtbase_uk.qm")
 
 
 def needed(name: str) -> bool:
     name = name.replace("\\", "/").lower()
-    if "pyside6/translations/" in name:
+    if "pyside6/" in name and "/translations/" in name:
         return name.endswith(KEPT_TEXTS)
     return not any(part in name for part in UNUSED)
 
@@ -40,8 +46,27 @@ program = EXE(
     analysis.scripts,
     exclude_binaries=True,
     name="VoIx",
-    icon=str(source / "assets" / "app.ico"),
+    icon=None if mac else str(source / "assets" / "app.ico"),
     console=False,
     upx=False,
+    target_arch="arm64" if mac else None,
 )
-COLLECT(program, analysis.binaries, analysis.datas, name="VoIx", upx=False)
+folder = COLLECT(program, analysis.binaries, analysis.datas, name="VoIx", upx=False)
+if mac:
+    BUNDLE(
+        folder,
+        name="GeneoGraph VoIx.app",
+        icon=str(root / "build" / "app.icns"),  # Made by build_mac.py.
+        bundle_identifier="com.geneograph.voix",
+        version=version("geneograph-voix"),
+        info_plist={
+            "CFBundleName": "GeneoGraph VoIx",  # In the menu bar.
+            "CFBundleDisplayName": "GeneoGraph VoIx",
+            "CFBundleDevelopmentRegion": "en",
+            "CFBundleLocalizations": ["en", "ru", "uk"],  # Otherwise macOS reports English as the language.
+            "LSMinimumSystemVersion": "14.0",
+            "LSApplicationCategoryType": "public.app-category.productivity",
+            "NSHighResolutionCapable": True,
+            "NSMicrophoneUsageDescription": "GeneoGraph VoIx writes what you say into your table. Your voice stays on this Mac.",
+        },
+    )

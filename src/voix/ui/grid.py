@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from voix.dictation import Dictation
 from voix.language import tr
 from voix.numbers import add_year
+from voix.system import MAC
 from voix.tables import Cell, InsertRow, Key, RemoveRow, SetCell, Step, Table
 from voix.ui.listen import draw_wave
 from voix.ui.palette import LIGHT, Palette
@@ -442,10 +443,14 @@ class Grid(QTableView):
                     self.attempt(lambda: dictation.step(backwards=back))
             case Qt.Key.Key_Delete:
                 self.attempt(lambda: table.set_cells(dict.fromkeys(self.selected_keys())))
+            case Qt.Key.Key_Backspace if MAC:  # What the delete key of a Mac sends.
+                self.attempt(lambda: table.set_cells(dict.fromkeys(self.selected_keys())))
             case _:
                 column = table.column(dictation.current[1])
                 typed = event.text().isprintable() and event.text().strip()
                 if column.counter and (typed or event.key() == Qt.Key.Key_F2):
                     self.counter_edited.emit(column)
+                elif event.key() == Qt.Key.Key_F2:
+                    self.edit(self.currentIndex())  # Qt itself would do it only on Windows.
                 else:
                     super().keyPressEvent(event)

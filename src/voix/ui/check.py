@@ -5,10 +5,11 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPaintEvent, QP
 from PySide6.QtWidgets import QPushButton
 
 from voix.language import tr
+from voix.system import FONT, keys
 from voix.ui.icons import draw
 from voix.ui.palette import LIGHT, Palette
 
-KEY = "F8"
+KEY = keys("F8")
 
 
 class CheckButton(QPushButton):
@@ -21,7 +22,7 @@ class CheckButton(QPushButton):
         self._scale = scale
         self._bold, self._small = QFont(self.font()), QFont(self.font())
         for font, size in ((self._bold, 14), (self._small, 12)):
-            font.setFamily("Segoe UI")
+            font.setFamily(FONT)
             font.setPixelSize(round(size * scale))
         self._bold.setWeight(QFont.Weight.DemiBold)
         self.setFixedHeight(round(30 * scale))

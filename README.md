@@ -6,8 +6,8 @@ directly into customizable tables, with local speech recognition and
 column-specific glossary correction.
 
 **Status:** the first version is complete and being tested; nothing is released yet.
-It runs on 64-bit Windows 10 (version 1809 or later) and 11. macOS is desirable but not
-a release blocker.
+It runs on 64-bit Windows 10 (version 1809 or later) and 11. A version for Macs with Apple
+Silicon and macOS 14 or later is being tested; it is not a release blocker.
 
 ## Documentation
 
@@ -39,6 +39,10 @@ internet or administrator rights. It is not signed, because certificates cost mo
 Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
 Your voice and records stay on your computer.
 
+On a Mac, open the `.dmg` file and drag GeneoGraph VoIx to **Applications**. The first start is refused,
+because Apple does not know the publisher: open **System Settings**, **Privacy & Security**, and
+choose **Open Anyway**. When you first listen, allow VoIx to use the microphone.
+
 Click a cell, press F1 and read. Each phrase goes into the current cell, and the next
 field is selected by itself. The button at the top left shows whether VoIx is listening. Its
 wave moves with the sound, and a small one appears in the cell that receives the phrase. A
@@ -63,13 +67,18 @@ flat line while you read means that no sound arrives.
 | Ctrl+0 | Fit the scan to the width, again for the whole page |
 | Ctrl+R, Ctrl+Shift+R | Turn the scan right or left |
 
+On a Mac, press Cmd instead of Ctrl and Option instead of Alt. Hold Fn for the F keys, for
+example Fn+F1, or turn on **Use F1, F2, etc. keys as standard function keys** in the keyboard
+settings of macOS. Both delete keys empty cells. Page Up and Page Down are Fn with the up
+and down arrows.
+
 To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
 **Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. Drag
 the scan to move it, or turn the wheel with Shift to scroll. The arrows at its left and right
 edge turn pages. The app remembers the last page on this computer. Scans in PDF are not supported yet.
 
 **Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
-size, microphone, speech recognition on a graphics card and updates. **Glossary strength**
+size, microphone, speech recognition on a graphics card (only on Windows) and updates. **Glossary strength**
 there sets how much your lists influence recognition. Changes apply at once. Try **Strong** if
 names from your lists are still often wrong.
 
@@ -112,7 +121,8 @@ Changes to a template never touch existing tables.
 
 VoIx uses the internet only if you ask it to check for updates.
 
-Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`. One copy
+Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`, on a Mac in
+`~/Library/Application Support/GeneoGraph/VoIx/voix.db`. One copy
 beside it, never much older than five minutes, is there for emergencies: if the file is ever
 damaged, VoIx offers to restore the copy when it starts. To keep records elsewhere, export
 them. Uninstalling keeps everything. If something fails, details are in `errors.log` in the
@@ -137,6 +147,13 @@ those models:
 
 ```powershell
 uv run --locked packaging/build.py --models <models folder> --inno <Inno Setup folder>
+```
+
+On a Mac with Apple Silicon, build the disk image into `dist`. It needs no paid certificate and
+leaves out the model for graphics cards:
+
+```sh
+uv run --locked packaging/build_mac.py --models <models folder>
 ```
 
 Checks:

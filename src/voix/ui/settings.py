@@ -1,8 +1,6 @@
 """The settings window. Every change applies at once."""
 
-import sys
 from collections.abc import Callable, Iterable, Sequence
-from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -22,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from voix import updates
 from voix.language import LANGUAGES, tr
+from voix.system import MAC, installed
 from voix.ui.icons import icon
 from voix.ui.palette import Palette
 from voix.ui.parts import Line, Switch, card, drop_down, label
@@ -135,13 +134,14 @@ class SettingsDialog(QDialog):
     def _interface(self) -> list[tuple[str, list[Line]]]:
         themes = (("system", tr("System")), ("light", tr("Light")), ("dark", tr("Dark")))
         sizes = (("usual", tr("Usual")), ("large", tr("Large")), ("very large", tr("Very large")))
+        follows = tr("System follows macOS.") if MAC else tr("System follows Windows.")
         spoken = tr("Your records and the dictation stay in Russian.")
         return [
             (tr("Language"), [self._choice("language", tr("Interface language"), spoken, LANGUAGES.items())]),
             (
                 tr("Appearance"),
                 [
-                    self._choice("theme", tr("Theme"), tr("System follows Windows."), themes),
+                    self._choice("theme", tr("Theme"), follows, themes),
                     self._choice("size", tr("Text size"), tr("Also changes the table and the guesses."), sizes),
                 ],
             ),
@@ -149,15 +149,23 @@ class SettingsDialog(QDialog):
 
     def _dictation(self) -> list[tuple[str, list[Line]]]:
         chosen = self._values["microphone"]
-        names = [("", tr("Windows default")), *((name, name) for name in self._microphones)]
+        names = [
+            ("", tr("macOS default") if MAC else tr("Windows default")),
+            *((name, name) for name in self._microphones),
+        ]
         if chosen and chosen not in self._microphones:
             names.append((chosen, tr("%s (not connected)") % chosen))
-        usual = tr("Windows default follows the sound settings of Windows.")
+        usual = (
+            tr("macOS default follows the sound settings of macOS.")
+            if MAC
+            else tr("Windows default follows the sound settings of Windows.")
+        )
         microphone = self._choice("microphone", tr("Input"), usual, names)
         if self._microphone_problem:
             microphone.say(tr("Microphones cannot be listed: %s") % self._microphone_problem, problem=True)
         elif not self._microphones:
-            microphone.say(tr("Windows reports no microphone."), problem=True)
+            nothing = tr("macOS reports no microphone.") if MAC else tr("Windows reports no microphone.")
+            microphone.say(nothing, problem=True)
         strengths = (("normal", tr("Normal")), ("strong", tr("Strong")))
         strong = tr("Strong fixes more names, but may change a correct one.")
         approved = tr(
@@ -172,6 +180,11 @@ class SettingsDialog(QDialog):
         change.clicked.connect(self._choose_models)
         folder = Line(tr("Speech models folder"), self._values["models"] or tr("Not chosen yet"), change)
         self.lines["models"] = folder
+        if MAC:  # Speech runs on the processor only, so there is nothing to choose.
+            recognition = [folder]
+            self.lines["device"] = folder  # News about loading the speech models.
+        else:
+            recognition = [self._choice("device", tr("Recognize speech with"), faster, devices), folder]
         return [
             (tr("Microphone"), [microphone]),
             (
@@ -188,7 +201,7 @@ class SettingsDialog(QDialog):
                     self._switch("marks", tr("Write spoken punctuation as marks"), marks),
                 ],
             ),
-            (tr("Recognition"), [self._choice("device", tr("Recognize speech with"), faster, devices), folder]),
+            (tr("Recognition"), recognition),
         ]
 
     def _about(self) -> list[tuple[str, list[Line]]]:
@@ -198,7 +211,7 @@ class SettingsDialog(QDialog):
         version = tr("Version %s") % updates.current_version()
         self.lines["found"] = Line(version, tr("VoIx uses the internet only to check for updates."), check)
         nothing = tr("Nothing is downloaded or installed by itself.")
-        licenses = Path(sys.executable).parent / "licenses"  # Only the installed app has them.
+        licenses = installed() / "licenses"  # Only the installed app has them.
         show = None
         if licenses.is_dir():
             show = QPushButton(tr("Licenses"))
@@ -281,6 +294,8 @@ class SettingsDialog(QDialog):
     def _choose_models(self) -> None:
         title = tr("Choose the folder that contains gigaam-v4 and silero-vad")
         if folder := QFileDialog.getExistingDirectory(self, title, self._values["models"]):
+            line = self.lines["models"]
+            before, line.usual = line.usual, folder
             self._change("models", folder)
-            if self._values["models"] == folder:
-                self.lines["models"].say(folder)
+            if self._values["models"] != folder:
+                line.usual = before

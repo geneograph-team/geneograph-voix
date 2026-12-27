@@ -23,10 +23,10 @@ SHIPPED = [
 ]
 
 
-def collect_licenses(target: Path) -> None:
+def collect_licenses(target: Path, shipped: list[str], python: Path, third_party: str) -> None:
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for name in SHIPPED:
+    for name in shipped:
         package = distribution(name)
         texts = [
             file
@@ -40,9 +40,9 @@ def collect_licenses(target: Path) -> None:
             known = (target / name / file.name).exists()
             shutil.copy(str(file.locate()), target / name / (f"{number}-{file.name}" if known else file.name))
     (target / "python").mkdir()
-    shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", target / "python")
+    shutil.copy(python, target / "python")
     shutil.copy(ROOT / "LICENSE.txt", target)
-    shutil.copy(ROOT / "packaging" / "THIRD-PARTY.txt", target)
+    shutil.copy(ROOT / "packaging" / third_party, target / "THIRD-PARTY.txt")
 
 
 def main() -> None:
@@ -54,7 +54,7 @@ def main() -> None:
     folders = ["--distpath", str(DIST), "--workpath", str(BUILD)]
     subprocess.run([*pack, *folders, str(ROOT / "packaging" / "voix.spec")], check=True)
     subprocess.run([str(DIST / "VoIx" / "VoIx.exe"), "--check-microphones"], check=True, timeout=60)
-    collect_licenses(BUILD / "licenses")
+    collect_licenses(BUILD / "licenses", SHIPPED, Path(sys.base_prefix) / "LICENSE.txt", "THIRD-PARTY.txt")
     values = {
         "Version": version("geneograph-voix"),
         "Root": ROOT,

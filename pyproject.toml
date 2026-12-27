@@ -8,9 +8,11 @@ requires-python = "==3.12.*"
 dependencies = [
     "numpy>=2.3",
     "onnx-asr==0.13.0", # The search uses its private parts, so the version is exact.
-    "onnxruntime-directml==1.24.4", # Runs on the processor and, through Windows, on any graphics card.
+    "onnxruntime-directml==1.24.4; sys_platform == 'win32'", # Runs on the processor and, through Windows, on any graphics card.
+    "onnxruntime==1.24.4; sys_platform == 'darwin'", # Runs on the processor only.
     "openpyxl==3.1.5",
-    "pyside6-essentials==6.12.*",
+    "pyside6-essentials==6.12.*; sys_platform == 'win32'",
+    "pyside6-essentials==6.11.*; sys_platform == 'darwin'", # 6.12.1 does not start before macOS 15.4.
     "sounddevice>=0.5.6",
 ]
 
@@ -31,7 +33,10 @@ requires = ["uv_build>=0.9"]
 build-backend = "uv_build"
 
 [tool.uv]
-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [tool.uv.build-backend]
 module-name = "voix"

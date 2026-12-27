@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import voix
+from voix import system
 from voix.updates import is_newer
 
 SOURCE = Path(voix.__path__[0])
@@ -32,6 +33,14 @@ def test_every_text_is_translated_with_the_same_places_for_values(name: str) -> 
         assert re.findall("%[sd]", english) == re.findall("%[sd]", translated), english
         for keys in re.findall(r"Alt\+|F\d|Ctrl\+[A-Z]\b", english):
             assert keys in translated, english
+
+
+def test_keys_are_named_as_on_the_keyboard(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "Previous (Ctrl+Page Up), all (F8), Alt+цифра"
+    monkeypatch.setattr("voix.system.MAC", False)
+    assert system.keys(text) == text
+    monkeypatch.setattr("voix.system.MAC", True)
+    assert system.keys(text) == "Previous (Cmd+Page Up), all (Fn+F8), Option+цифра"
 
 
 def test_versions() -> None:

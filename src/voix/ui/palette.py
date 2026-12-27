@@ -6,6 +6,8 @@ from pathlib import Path
 
 from PySide6.QtGui import QColor, QPalette
 
+from voix.system import FONT
+
 
 @dataclass(frozen=True, slots=True)
 class Palette:
@@ -114,7 +116,7 @@ def qt_palette(p: Palette) -> QPalette:
 def style(p: Palette, scale: float = 1.0) -> str:
     tick = "dark" if p is DARK else "light"
     text = f"""
-* {{ color: {p.text}; font-family: "Segoe UI"; font-size: 14px; }}
+* {{ color: {p.text}; font-family: "{FONT}"; font-size: 14px; }}
 QMainWindow {{ background: {p.background}; }}
 QDialog, QMessageBox {{ background: {p.raised}; }}
 #toolbar {{ background: {p.raised}; border-bottom: 1px solid {p.border}; }}

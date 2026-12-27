@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from voix.exchange import Imported, Rows, arrange
 from voix.language import current, tr
 from voix.storage import Storage, TableInfo
+from voix.system import MAC
 from voix.tables import Column, Row, Table
 from voix.templates import Template
 from voix.ui.icons import draw_icons, icon
@@ -59,7 +60,7 @@ def ask_name(parent: QWidget, title: str, name: str = "") -> str:
 
 
 def _locale() -> QLocale:
-    return QLocale() if current() == "en" else QLocale(current())  # English dates follow Windows.
+    return QLocale() if current() == "en" else QLocale(current())  # English dates follow the system.
 
 
 def moment(text: str) -> str:
@@ -245,6 +246,8 @@ class TablesDialog(Attempts):
         draw_icons(self, colors)
         self._shortcut("F2", self._rename)
         self._shortcut("Delete", self._delete)
+        if MAC:
+            self._shortcut("Backspace", self._delete)  # What the delete key of a Mac sends.
         self.fill(current)
         self.tree.setFocus()
 

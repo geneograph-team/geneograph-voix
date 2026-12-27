@@ -2,7 +2,6 @@
 
 import itertools
 import json
-import sys
 import time
 from collections import deque
 from collections.abc import Callable
@@ -60,6 +59,8 @@ from voix.learning import Learning
 from voix.punctuation import mark_words
 from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
+from voix.system import MAC, installed
+from voix.system import keys as shown
 from voix.tables import Column, Key, Table, default_columns, new_id
 from voix.templates import fresh, ready_made
 from voix.ui.check import CheckButton
@@ -70,6 +71,7 @@ from voix.ui.grid import Grid
 from voix.ui.icons import draw_icons
 from voix.ui.listen import ListenButton
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
+from voix.ui.permission import SETTINGS, ask_microphone
 from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.templates import TemplatesDialog
 from voix.ui.viewer import STEP, Viewer
@@ -137,6 +139,7 @@ class Window(QMainWindow):
         self._engine = None if recognizer else EngineThread(self._post)
         self._recognizer: Recognizer = recognizer or self._engine  # pyright: ignore[reportAttributeAccessIssue]
         self.microphone: Microphone = NoMicrophone()
+        self.ask_microphone = ask_microphone
         self._loading = False
         self._settings_open: SettingsDialog | None = None
         self._vocabularies: dict[str, Vocabulary] = {}
@@ -193,7 +196,7 @@ class Window(QMainWindow):
         self.check = CheckButton(self._scale)
         self.check.clicked.connect(self._check)
         self.undo = self._tool("undo", tr("Undo"), "Ctrl+Z", self._undo)
-        self.redo = self._tool("redo", tr("Redo"), "Ctrl+Y", self._redo)
+        self.redo = self._tool("redo", tr("Redo"), "Ctrl+Shift+Z" if MAC else "Ctrl+Y", self._redo)
         self.new_button = self._tool("new", tr("New table"), "Ctrl+N", lambda: self._new_table())
         self.open_button = self._tool("open", tr("Open table"), "Ctrl+O", self._open_table)
         self.export_button = self._tool("export", tr("Export to Excel or CSV"), "Ctrl+E", self._export)
@@ -324,7 +327,7 @@ class Window(QMainWindow):
             ("F8", self._check),
             ("Ctrl+N", lambda: self._new_table()),
             ("Ctrl+E", self._export),
-            ("Ctrl+,", self._settings),
+            *(() if MAC else (("Ctrl+,", self._settings),)),
             ("F6", self._switch_focus),
             ("Esc", self._escape),
             ("Alt+1", lambda: self._choose(0)),
@@ -347,13 +350,18 @@ class Window(QMainWindow):
         self._shortcut(QKeySequence(QKeySequence.StandardKey.Undo), self._undo)
         self._shortcut("Ctrl+Y", self._redo)
         self._shortcut("Ctrl+Shift+Z", self._redo)
+        if MAC:  # The usual place in the menu of the app. Its item takes Cmd+Comma even while nothing uses it.
+            bar = self.menuBar()
+            bar.clear()
+            settings = bar.addMenu("VoIx").addAction(tr("Settings"), "Ctrl+,", self._settings)
+            settings.setMenuRole(QAction.MenuRole.PreferencesRole)
 
     def _tool(self, symbol: str, name: str, keys: str, action: Callable[[], None] | None) -> QPushButton:
         button = QPushButton()
         button.setObjectName("tool")
         button.setProperty("symbol", symbol)
         button.setIconSize(QSize(18, 18))
-        button.setToolTip(f"{name} ({keys})" if keys else name)
+        button.setToolTip(f"{name} ({shown(keys)})" if keys else name)
         button.setAccessibleName(name)
         button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
         if action:
@@ -420,11 +428,11 @@ class Window(QMainWindow):
             text = tr("Checking")
         else:
             text = tr("Start listening")
-        self.listen.show_state(text, "F1", listening, listening and dictation.hearing)
+        self.listen.show_state(text, shown("F1"), listening, listening and dictation.hearing)
         self.listen.setEnabled(not self._loading)
-        name = dictation.microphone_name or tr("Windows default")
+        name = dictation.microphone_name or (tr("macOS default") if MAC else tr("Windows default"))
         tip = tr("Pause") if listening else tr("Go on") if checking else tr("Start listening")
-        self.listen.setToolTip(f"{tip} (F1)\n{tr('Microphone')}: {name}")
+        self.listen.setToolTip(f"{tip} ({shown('F1')})\n{tr('Microphone')}: {name}")
         if not self.listen.hearing:
             self.grid.show_wave([])
 
@@ -455,7 +463,7 @@ class Window(QMainWindow):
                 text = choices[number]
                 numbered = f"{number + 1}  {text}" if len(choices) > 1 else text
                 button.setText(button.fontMetrics().elidedText(numbered, Qt.TextElideMode.ElideMiddle, room))
-                button.setToolTip(f"{text} (Alt+{number + 1})")
+                button.setToolTip(f"{text} ({shown(f'Alt+{number + 1}')})")
                 button.setEnabled(not (last and last.problem))
                 button.setChecked(bool(cell and not cell.marked and text == cell.text and len(choices) > 1))
                 self._mark(button, "warning", bool(cell and cell.marked and number == 0))
@@ -1014,13 +1022,24 @@ class Window(QMainWindow):
         elif isinstance(self.microphone, NoMicrophone):
             self.choose_models()
         else:
-            self.dictation.start()
+            self.ask_microphone(self, self._start_if_allowed)
+
+    def _start_if_allowed(self, allowed: bool) -> None:
+        if allowed:
+            if not self.dictation.listening and not self.dictation.checking:  # The user may have taken a while.
+                self.dictation.start()
+        elif confirm(
+            self,
+            tr("macOS does not let VoIx use the microphone."),
+            tr("Turn on GeneoGraph VoIx in System Settings under Privacy & Security, Microphone. Then start it again."),
+            tr("Open System Settings"),
+        ):
+            QDesktopServices.openUrl(QUrl(SETTINGS))
 
     def _models_folder(self) -> Path | None:
         """The folder the user chose, or the models that came with the installed app."""
         chosen = self._storage.setting("models")
-        installed = Path(sys.executable).parent / "models"
-        folders = [*([Path(chosen)] if chosen else []), installed]
+        folders = [*([Path(chosen)] if chosen else []), installed() / "models"]
         return next((folder for folder in folders if not missing_files(folder)), Path(chosen) if chosen else None)
 
     def choose_models(self) -> None:
@@ -1050,7 +1069,7 @@ class Window(QMainWindow):
             self.refresh()
 
         self._engine.gpu_failed = self._gpu_failed
-        self._engine.load(folder, self._storage.setting("device") == "gpu", loaded)
+        self._engine.load(folder, not MAC and self._storage.setting("device") == "gpu", loaded)
 
     def _gpu_failed(self, reason: str) -> None:
         self.show_problem(tr("The graphics card failed, so the processor is used until the next start: %s") % reason)
@@ -1062,7 +1081,8 @@ class Window(QMainWindow):
 
     def _ready(self, folder: Path) -> None:
         self.set_microphone(Listener(Detector(folder), PostedEvents(self._post, self)))
-        self._storage.set_setting("models", str(folder))
+        # The models of the app itself are found anyway, also after the app was moved.
+        self._storage.set_setting("models", "" if folder == installed() / "models" else str(folder))
 
     def set_microphone(self, microphone: Microphone) -> None:
         self.microphone = microphone

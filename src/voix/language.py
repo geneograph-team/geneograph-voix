@@ -4,6 +4,8 @@ import json
 from functools import cache
 from pathlib import Path
 
+from voix.system import keys
+
 LANGUAGES = {"en": "English", "ru": "Русский", "uk": "Українська"}
 _current = {"language": "en"}
 
@@ -30,4 +32,4 @@ def variants(text: str) -> list[str]:
 
 def tr(text: str) -> str:
     """The English text is the key. It is shown when a translation is missing."""
-    return _texts(_current["language"]).get(text, text)
+    return keys(_texts(_current["language"]).get(text, text))

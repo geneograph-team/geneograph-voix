@@ -23,6 +23,7 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `learning.py` | Glossary lists of approved names |
 | `language.py`, `languages/` | Interface texts in Russian and Ukrainian; the English text is the key |
 | `runtime.py` | ONNX Runtime with its telemetry off |
+| `system.py` | What differs between Windows and macOS: font, key names, folder of the installed app |
 | `updates.py` | The optional look at the latest GitHub release |
 | `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, folders with tables, import |
 | `ui/templates.py` | The templates window: all templates and the columns of each |
@@ -30,6 +31,7 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `ui/glossary.py` | The glossary panel: lists for the current column, and the words of one list |
 | `ui/icons.py` | Line icons, drawn in the colors of the theme |
 | `ui/listen.py` | The listening button and the sound wave, also drawn in the receiving cell |
+| `ui/permission.py` | The microphone permission of macOS |
 | `ui/parts.py` | Controls that several windows share: switch, setting line, card |
 | `ui/settings.py` | The settings window; `Window.apply_settings` applies each change at once |
 

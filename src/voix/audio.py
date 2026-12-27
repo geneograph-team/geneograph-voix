@@ -129,7 +129,7 @@ def _sound_library(look_again: bool) -> Any:
 
 
 def microphones(look_again: bool = False) -> list[str]:
-    """Input devices of the standard Windows sound system, which converts the sample rate for us."""
+    """Input devices of the standard sound system of Windows or macOS, which converts the sample rate for us."""
     sound = _sound_library(look_again)
     api = sound.default.hostapi
     return [d["name"] for d in sound.query_devices() if d["max_input_channels"] > 0 and d["hostapi"] == api]
