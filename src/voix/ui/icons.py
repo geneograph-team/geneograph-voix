@@ -37,6 +37,7 @@ SHAPES = {
     "microphone": (
         '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>'
     ),
+    "stop": '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
     "interface": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     "about": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/>',
@@ -44,9 +45,10 @@ SHAPES = {
 
 
 def draw(painter: QPainter, name: str, color: str, area: QRectF) -> None:
+    shape = SHAPES[name].replace("currentColor", color)
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
-        f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{SHAPES[name]}</svg>'
+        f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{shape}</svg>'
     )
     QSvgRenderer(QByteArray(svg.encode())).render(painter, area)
 

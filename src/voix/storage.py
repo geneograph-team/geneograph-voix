@@ -1,11 +1,12 @@
-"""The database file: tables, glossaries, settings, backups, and the glossary lists of the test build."""
+"""The database file: tables in folders, glossary lists, templates, settings, and one copy for emergencies."""
 
 import json
+import shutil
 import sqlite3
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import closing, contextmanager, suppress
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -28,13 +29,12 @@ from voix.tables import (
 )
 from voix.templates import Template
 
-VERSION = 2
-BACKUPS = 10
+VERSION = 3
 SCHEMA = """
-CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE tables (
-    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL, created TEXT NOT NULL,
-    deleted TEXT
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT,
+    folder_id TEXT REFERENCES folders(id)
 );
 CREATE TABLE columns (
     id TEXT PRIMARY KEY, table_id TEXT NOT NULL REFERENCES tables(id), position INTEGER NOT NULL, label TEXT NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE cells (
     row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE, column_id TEXT NOT NULL REFERENCES columns(id),
     text TEXT NOT NULL, marked INTEGER NOT NULL, alternatives TEXT NOT NULL, PRIMARY KEY (row_id, column_id)
 ) WITHOUT ROWID;
-CREATE TABLE glossaries (id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), name TEXT NOT NULL);
+CREATE TABLE glossaries (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE terms (
     glossary_id TEXT NOT NULL REFERENCES glossaries(id) ON DELETE CASCADE, term TEXT NOT NULL,
     PRIMARY KEY (glossary_id, term)
@@ -65,6 +65,16 @@ ALTER TABLE tables ADD COLUMN deleted TEXT;
 ALTER TABLE columns ADD COLUMN start INTEGER NOT NULL DEFAULT 1;
 CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, columns TEXT NOT NULL);
 """,
+    # Projects became folders. A single project, which every file had, is left out.
+    2: """
+CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+INSERT INTO folders SELECT id, name FROM projects WHERE (SELECT count(*) FROM projects) > 1 ORDER BY rowid;
+ALTER TABLE tables ADD COLUMN folder_id TEXT REFERENCES folders(id);
+UPDATE tables SET folder_id = (SELECT id FROM folders WHERE id = project_id);
+ALTER TABLE tables DROP COLUMN project_id;
+ALTER TABLE glossaries DROP COLUMN project_id;
+DROP TABLE projects;
+""",
 }
 
 
@@ -72,22 +82,34 @@ class StorageError(Exception):
     """Something could not be read or saved. The message is meant for the user."""
 
 
+class DamagedError(StorageError):
+    """The records file is damaged or gone. Storage.recover can put the copy in its place, if there is one."""
+
+
 @dataclass(frozen=True, slots=True)
 class Glossary:
     id: str
     name: str
     terms: tuple[str, ...]
-    project: str | None = None  # None: for all projects.
 
 
 @dataclass(frozen=True, slots=True)
 class TableInfo:
     id: str
     name: str
-    project: str
+    folder: str | None
     created: str
     deleted: str | None
     records: int
+
+
+def copy_of(path: Path) -> Path:
+    """Where the copy for emergencies is."""
+    return path.with_name(f"{path.stem}-copy{path.suffix}")
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
 
 
 class Storage:
@@ -97,24 +119,28 @@ class Storage:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         existing = path.exists() and path.stat().st_size > 0
+        if not existing and copy_of(path).exists():
+            raise DamagedError(tr("The records file is missing."))
         self._db = sqlite3.connect(path, isolation_level=None)
+        self._copied = -1  # How many changes the copy contains.
         try:
             version = cast(int, self._db.execute("PRAGMA user_version").fetchone()[0])
             if version > VERSION:
                 raise StorageError(tr("These records were saved by a newer version of VoIx. Update VoIx to open them."))
             if existing:
                 if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                    raise StorageError(tr("The records file is damaged. Backups are in %s.") % self.backups)
-                self._back_up()
+                    raise DamagedError(tr("The records file is damaged."))
+                self.update_copy()  # Also before an upgrade.
             self._db.execute("PRAGMA journal_mode = WAL")
             self._db.execute("PRAGMA synchronous = FULL")
             self._db.execute("PRAGMA foreign_keys = ON")
             self._upgrade()
+        except sqlite3.OperationalError as error:  # Such as a full disk. The records themselves may be fine.
+            self._db.close()
+            raise StorageError(tr("The records file could not be opened: %s") % error) from error
         except sqlite3.DatabaseError as error:
             self._db.close()
-            raise StorageError(
-                tr("The records file could not be opened (%s). Backups are in %s.") % (error, self.backups)
-            ) from error
+            raise DamagedError(tr("The records file is damaged.")) from error
         except BaseException:
             self._db.close()
             raise
@@ -127,59 +153,47 @@ class Storage:
             for step in [SCHEMA] if version == 0 else [UPGRADES[old] for old in range(version, VERSION)]:
                 for statement in step.split(";"):
                     self._db.execute(statement)
-            if version == 0:
-                self._db.execute("INSERT INTO projects VALUES (?, ?)", (new_id(), tr("My records")))
             self._db.execute(f"PRAGMA user_version = {VERSION}")
 
     def close(self) -> None:
+        with suppress(StorageError, sqlite3.ProgrammingError):  # The records are saved. Or it was closed before.
+            self.update_copy()
         self._db.close()
 
-    @property
-    def backups(self) -> Path:
-        return self.path.parent / "backups"
-
-    def back_up(self, target: Path) -> None:
-        """Write everything to one file. An existing file is replaced only by a complete one."""
+    def update_copy(self) -> None:
+        """Copy all records if they changed. The old copy is replaced only by a complete and readable one."""
+        if self._copied == self._db.total_changes:
+            return
+        target = copy_of(self.path)
         unfinished = target.with_name(target.name + ".part")
         try:
+            unfinished.unlink(missing_ok=True)
             with closing(sqlite3.connect(unfinished)) as copy:
                 self._db.backup(copy)
+                if copy.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    raise sqlite3.DatabaseError("quick_check")
             unfinished.replace(target)
         except (OSError, sqlite3.Error) as error:
-            raise StorageError(tr("The backup could not be written: %s") % error) from error
+            raise StorageError(tr("The safety copy could not be written: %s") % error) from error
         finally:
             with suppress(OSError):
                 unfinished.unlink(missing_ok=True)
+        self._copied = self._db.total_changes
 
-    def automatic_backups(self) -> list[Path]:
-        """Newest first."""
-        return sorted(self.backups.glob(f"{self.path.stem}-*.db"), reverse=True)
-
-    def restore(self, source: Path) -> None:
-        """Replace all records with those of a backup, after backing up the current ones."""
+    @staticmethod
+    def recover(path: Path) -> None:
+        """Put the copy in the place of a damaged file, which is kept under another name."""
         try:
-            with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as backup:
-                version = backup.execute("PRAGMA user_version").fetchone()[0]
-                sound = backup.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-                if not sound or not backup.execute("SELECT 1 FROM sqlite_master WHERE name = 'cells'").fetchone():
-                    raise StorageError(tr("This file is not a readable VoIx backup."))
-                if version > VERSION:
-                    raise StorageError(tr("This backup was made by a newer version of VoIx. Update VoIx to open it."))
-                self._back_up(keep=source)
-                backup.backup(self._db)
-        except sqlite3.Error as error:
-            raise StorageError(tr("This file is not a readable VoIx backup.")) from error
-        self._upgrade()
-
-    def _back_up(self, keep: Path | None = None) -> None:
-        self.backups.mkdir(exist_ok=True)
-        moment = datetime.now()
-        while (target := self.backups / f"{self.path.stem}-{moment:%Y%m%d-%H%M%S-%f}.db").exists():
-            moment += timedelta(microseconds=1)  # The clock of Windows advances in steps.
-        self.back_up(target)
-        for old in sorted(self.backups.glob(f"{self.path.stem}-*.db"))[:-BACKUPS]:
-            if old != keep:
-                old.unlink()
+            stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+            for ending in ("", "-wal", "-shm"):  # The other two hold changes that belong to the damaged file.
+                damaged = path.with_name(path.name + ending)
+                if damaged.exists():
+                    damaged.replace(path.with_name(f"{path.stem}-damaged-{stamp}{path.suffix}{ending}"))
+            unfinished = path.with_name(path.name + ".part")
+            shutil.copyfile(copy_of(path), unfinished)
+            unfinished.replace(path)
+        except OSError as error:
+            raise StorageError(tr("The copy could not be restored: %s") % error) from error
 
     @contextmanager
     def _transaction(self) -> Generator[None]:
@@ -195,49 +209,48 @@ class Storage:
         except sqlite3.Error as error:
             raise StorageError(tr("The change could not be saved: %s") % error) from error
 
-    # Tables
+    # Folders and tables
 
-    def projects(self) -> list[tuple[str, str]]:
-        """IDs and names, oldest first."""
-        return self._db.execute("SELECT id, name FROM projects ORDER BY rowid").fetchall()
+    def folders(self) -> list[tuple[str, str]]:
+        """IDs and names."""
+        found = self._db.execute("SELECT id, name FROM folders").fetchall()
+        return sorted(found, key=lambda folder: folder[1].casefold())
 
-    def create_project(self, name: str) -> str:
+    def create_folder(self, name: str) -> str:
         id = new_id()
         with self._transaction():
-            self._db.execute("INSERT INTO projects VALUES (?, ?)", (id, name))
+            self._db.execute("INSERT INTO folders VALUES (?, ?)", (id, name))
         return id
 
-    def rename_project(self, id: str, name: str) -> None:
+    def rename_folder(self, id: str, name: str) -> None:
         with self._transaction():
-            self._db.execute("UPDATE projects SET name = ? WHERE id = ?", (name, id))
+            self._db.execute("UPDATE folders SET name = ? WHERE id = ?", (name, id))
 
-    def remove_project(self, id: str) -> None:
-        """Only an empty one. Its own glossary lists become available to all projects."""
-        if self._db.execute("SELECT 1 FROM tables WHERE project_id = ?", (id,)).fetchone():
-            raise StorageError(tr("This project still has tables, perhaps in the trash. Move or delete them first."))
-        if len(self.projects()) == 1:
-            raise StorageError(tr("The last project cannot be removed."))
+    def remove_folder(self, id: str) -> None:
+        """Its tables go to the trash."""
         with self._transaction():
-            self._db.execute("UPDATE glossaries SET project_id = NULL WHERE project_id = ?", (id,))
-            self._db.execute("DELETE FROM projects WHERE id = ?", (id,))
+            self._db.execute(
+                "UPDATE tables SET deleted = coalesce(deleted, ?), folder_id = NULL WHERE folder_id = ?", (_now(), id)
+            )
+            self._db.execute("DELETE FROM folders WHERE id = ?", (id,))
 
     def tables(self) -> list[TableInfo]:
         """Newest first, also those in the trash."""
         found = self._db.execute(
-            """SELECT id, name, project_id, created, deleted, (
+            """SELECT id, name, folder_id, created, deleted, (
                 SELECT count(DISTINCT row_id) FROM cells JOIN rows ON rows.id = row_id WHERE table_id = tables.id
             ) FROM tables ORDER BY created DESC, rowid DESC"""
         )
         return [TableInfo(*row) for row in found]
 
-    def move_table(self, id: str, project: str) -> None:
+    def move_table(self, id: str, folder: str | None) -> None:
+        """Without a folder it stands beside the folders."""
         with self._transaction():
-            self._db.execute("UPDATE tables SET project_id = ? WHERE id = ?", (project, id))
+            self._db.execute("UPDATE tables SET folder_id = ? WHERE id = ?", (folder, id))
 
     def trash_table(self, id: str) -> None:
         with self._transaction():
-            now = datetime.now().isoformat(timespec="seconds")
-            self._db.execute("UPDATE tables SET deleted = ? WHERE id = ?", (now, id))
+            self._db.execute("UPDATE tables SET deleted = ? WHERE id = ?", (_now(), id))
 
     def restore_table(self, id: str) -> None:
         with self._transaction():
@@ -257,16 +270,16 @@ class Storage:
         name: str,
         columns: Sequence[Column],
         rows: int = 30,
-        project: str | None = None,
+        folder: str | None = None,
         records: Sequence[Mapping[str, Cell]] = (),
         lists: Sequence[Sequence[str]] = (),
     ) -> str:
         """Records are given by column ID, the glossary lists in the order of the columns."""
         table = new_id()
         with self._transaction():
-            project = project or self.projects()[0][0]
-            created = datetime.now().isoformat(timespec="seconds")
-            self._db.execute("INSERT INTO tables VALUES (?, ?, ?, ?, NULL)", (table, project, name, created))
+            self._db.execute(
+                "INSERT INTO tables (id, name, created, folder_id) VALUES (?, ?, ?, ?)", (table, name, _now(), folder)
+            )
             for index, column in enumerate(columns):
                 self._put_column(table, index, column)
             for column, ids in zip(columns, lists, strict=False):
@@ -393,13 +406,12 @@ class Storage:
         return found
 
     def save_template(self, name: str, columns: Iterable[Column]) -> None:
-        """Replaces a template with the same name. Lists of a single project are left out."""
-        everywhere = {glossary.id for glossary in self.glossaries() if glossary.project is None}
+        """Replaces a template with the same name."""
         entries: list[dict[str, Any]] = []
         for column in columns:
             entry = asdict(column)
             del entry["id"]
-            entries.append({**entry, "lists": sorted(self.column_glossaries(column.id) & everywhere)})
+            entries.append({**entry, "lists": sorted(self.column_glossaries(column.id))})
         same = [template.id for template in self.templates() if template.name.casefold() == name.casefold()]
         with self._transaction():
             self._db.execute(
@@ -421,38 +433,37 @@ class Storage:
         terms: dict[str, list[str]] = {}
         for id, term in self._db.execute("SELECT glossary_id, term FROM terms ORDER BY term"):
             terms.setdefault(id, []).append(term)
-        found = self._db.execute("SELECT id, name, project_id FROM glossaries ORDER BY name").fetchall()
-        return [Glossary(id, name, tuple(terms.get(id, ())), project) for id, name, project in found]
+        found = self._db.execute("SELECT id, name FROM glossaries").fetchall()
+        lists = [Glossary(id, name, tuple(terms.get(id, ()))) for id, name in found]
+        return sorted(lists, key=lambda glossary: glossary.name.casefold())
 
     def remove_glossary(self, id: str) -> None:
         with self._transaction():
             self._db.execute("DELETE FROM glossaries WHERE id = ?", (id,))
 
-    def limit_glossary(self, id: str, project: str | None) -> None:
-        """Offer a list only in one project, or in all of them."""
+    def rename_glossary(self, id: str, name: str) -> None:
         with self._transaction():
-            self._db.execute("UPDATE glossaries SET project_id = ? WHERE id = ?", (project, id))
+            self._db.execute("UPDATE glossaries SET name = ? WHERE id = ?", (name, id))
 
     def add_terms(self, glossary: str, terms: Iterable[str]) -> None:
         with self._transaction():
             self._db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?)", [(glossary, term) for term in terms])
 
-    def add_glossaries(self, lists: Iterable[tuple[str, Iterable[str]]], project: str | None = None) -> None:
-        """Add new lists, or add words to lists with the same name that the project can use."""
+    def add_glossaries(self, lists: Iterable[tuple[str, Iterable[str]]]) -> None:
+        """Add new lists, or add words to lists with the same name."""
         with self._transaction():
             for name, terms in lists:
-                found = self._db.execute(
-                    "SELECT id FROM glossaries WHERE name = ? AND (project_id IS NULL OR project_id = ?)",
-                    (name, project),
-                ).fetchone()
+                found = self._db.execute("SELECT id FROM glossaries WHERE name = ?", (name,)).fetchone()
                 id = found[0] if found else new_id()
                 if not found:
-                    self._db.execute("INSERT INTO glossaries VALUES (?, NULL, ?)", (id, name))
+                    self._db.execute("INSERT INTO glossaries VALUES (?, ?)", (id, name))
                 self._db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?)", [(id, term) for term in terms])
 
-    def remove_term(self, glossary: str, term: str) -> None:
+    def remove_terms(self, glossary: str, terms: Iterable[str]) -> None:
         with self._transaction():
-            self._db.execute("DELETE FROM terms WHERE glossary_id = ? AND term = ?", (glossary, term))
+            self._db.executemany(
+                "DELETE FROM terms WHERE glossary_id = ? AND term = ?", [(glossary, term) for term in terms]
+            )
 
     def column_glossaries(self, column: str) -> set[str]:
         found = self._db.execute("SELECT glossary_id FROM column_glossaries WHERE column_id = ?", (column,))
@@ -486,15 +497,3 @@ class Storage:
     def set_setting(self, key: str, value: str) -> None:
         with self._transaction():
             self._db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
-
-
-def read_test_build_glossaries(path: Path) -> list[tuple[str, list[str]]]:
-    """Read the lists of the test build's glossaries.json. The file is never changed."""
-    try:
-        data: Any = json.loads(path.read_text(encoding="utf-8-sig"))
-        lists = [(str(entry["name"]).strip(), entry["terms"]) for entry in data["lists"].values()]
-        if not all(name and isinstance(terms, list) for name, terms in lists):
-            raise ValueError("unexpected content")
-        return [(name, [term.strip() for term in map(str, terms) if term.strip()]) for name, terms in lists]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise StorageError(tr("This file is not a readable VoIx glossary: %s") % error) from error

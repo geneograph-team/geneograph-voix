@@ -52,11 +52,25 @@ The app SHALL export a table to CSV without changing the table.
 - **WHEN** a value begins with a character that spreadsheets treat as a formula
 - **THEN** the user is told how it is exported and can choose exact text
 
-### Requirement: Backups
+### Requirement: One copy for emergencies
 
-The app SHALL make a dated backup of its data at start and keep the last ten.
+The app SHALL keep one consistent copy of its data, made at start and renewed after changes. It SHALL NOT replace the copy with damaged data.
 
 #### Scenario: Start
 
 - **WHEN** the app starts with existing data
 - **THEN** a consistent copy exists before any change is made
+
+#### Scenario: Damaged or missing file
+
+- **WHEN** the records file is damaged or missing at start and a copy exists
+- **THEN** the app offers to restore the copy, and a damaged file is kept under another name
+
+### Requirement: Folders
+
+The user SHALL be able to keep tables in folders. Deleting a folder SHALL move its tables to the trash.
+
+#### Scenario: Records with projects
+
+- **WHEN** the app opens records saved with several projects
+- **THEN** each project is a folder with the same tables, and a single project is left out

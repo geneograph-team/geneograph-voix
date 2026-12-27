@@ -163,15 +163,14 @@ def formula_like_cells(table: Table) -> int:
     return sum(looks_like_formula(cell.text) for row in table.rows for cell in row.cells.values())
 
 
-def _used(table: Table, records: bool) -> Iterator[list[str]]:
+def _used(table: Table) -> Iterator[list[str]]:
     yield [column.label for column in table.columns]
-    if records:
-        for row in table.rows:
-            if row.cells:
-                yield [table.text((row.id, column.id)) for column in table.columns]
+    for row in table.rows:
+        if row.cells:
+            yield [table.text((row.id, column.id)) for column in table.columns]
 
 
-def write_csv(table: Table, path: Path, protect_formulas: bool = False, records: bool = True) -> None:
+def write_csv(table: Table, path: Path, protect_formulas: bool = False) -> None:
     """For Excel with Russian settings: semicolons and a UTF-8 mark."""
 
     def value(text: str) -> str:
@@ -179,12 +178,12 @@ def write_csv(table: Table, path: Path, protect_formulas: bool = False, records:
 
     def save(target: Path) -> None:
         with open(target, "w", encoding="utf-8-sig", newline="") as file:
-            csv.writer(file, delimiter=";").writerows([value(text) for text in row] for row in _used(table, records))
+            csv.writer(file, delimiter=";").writerows([value(text) for text in row] for row in _used(table))
 
     _replace(path, save)
 
 
-def write_excel(table: Table, path: Path, records: bool = True) -> None:
+def write_excel(table: Table, path: Path) -> None:
     """Every value is stored as text, so Excel changes no date and calculates nothing."""
 
     def save(target: Path) -> None:
@@ -193,7 +192,7 @@ def write_excel(table: Table, path: Path, records: bool = True) -> None:
         sheet.freeze_panes = "A2"
         for index, column in enumerate(table.columns, 1):
             sheet.column_dimensions[get_column_letter(index)].width = max(5, column.width / 7)
-        for number, row in enumerate(_used(table, records)):
+        for number, row in enumerate(_used(table)):
             cells: list[Any] = []
             for column, text in zip(table.columns, row, strict=True):
                 if number and column.counter and text:
@@ -210,7 +209,7 @@ def write_excel(table: Table, path: Path, records: bool = True) -> None:
         with open(target, "wb") as file:
             book.save(file)
 
-    if any(ILLEGAL_CHARACTERS_RE.search(text) for row in _used(table, records) for text in row):
+    if any(ILLEGAL_CHARACTERS_RE.search(text) for row in _used(table) for text in row):
         raise StorageError(tr("A value has a character that Excel files cannot hold. Use CSV instead."))
     _replace(path, save)
 

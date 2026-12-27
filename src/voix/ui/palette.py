@@ -176,6 +176,7 @@ QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p.muted}; b
 #footer QLineEdit {{ padding: 2px 6px; min-height: 22px; }}
 #footer QLineEdit:focus {{ padding: 1px 5px; }}
 QComboBox:hover {{ background: {p.hover}; }}
+QComboBox {{ combobox-popup: 0; }}
 QComboBox::drop-down {{ border: 0; width: 30px; }}
 QComboBox::down-arrow {{ image: url("{IMAGES}/down.svg"); width: 14px; height: 14px; }}
 QComboBox QAbstractItemView {{
@@ -191,7 +192,8 @@ QListWidget, QTreeWidget, QTableWidget {{
 }}
 QListWidget:focus, QTreeWidget:focus {{ border-color: {p.selected_border}; }}
 QListWidget::item {{ padding: 5px 6px; border-radius: 6px; }}
-QTreeWidget::item {{ min-height: 32px; }}
+QTreeWidget::item {{ min-height: 34px; }}
+#details {{ color: {p.muted}; }}
 QListWidget::item:selected, QTreeWidget::item:selected {{ background: {p.selected}; color: {p.on_selected}; }}
 QListWidget::indicator, QCheckBox::indicator {{
     width: 16px; height: 16px; background: {p.field}; border: 1px solid {p.outline}; border-radius: 4px;

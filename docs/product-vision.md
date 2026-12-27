@@ -58,7 +58,7 @@ release. Improve the recognition performance/accuracy trade-off, VAD,
 glossaries, table editor and manager, interface and distribution.
 
 Support keyboard-first manual and automatic cell navigation, configurable
-uncertainty handling, project-specific tables and global, record-free reusable
+uncertainty handling, tables in simple folders and global, record-free reusable
 templates. Include a temporary embedded preview of common local image formats
 with split workspace and folder navigation. Remember last file/folder and view
 position locally; no persistent source entities, links or viewer state in
@@ -83,10 +83,10 @@ available as an alternative (decided 2026-12-27). Never force an uncertain
 name, grammatical form or sex category. See [technical research](technical-research.md).
 
 Use one managed SQLite database,
-global and project glossaries, global preferences with targeted overrides,
-automatic transactional saves, session-only undo/redo, rotating automatic and
-manual backups, recoverable project/table trash,
-and standard CSV/XLSX exchange with schema-only and full-data import. Legacy test-build compatibility is not
+glossary lists chosen per column, global preferences with targeted overrides,
+automatic transactional saves, session-only undo/redo, one automatic copy for
+emergencies instead of backup files, recoverable table trash,
+and standard CSV/XLSX exchange. Folders replaced projects (decided 2026-12-27). Legacy test-build compatibility is not
 required; leave old files untouched and support schema migration for future
 public versions. Portable projects come after the first release (decided
 2026-12-27); records leave the app through CSV/XLSX. Direct microphone input is the release scope; audio-file
@@ -107,6 +107,10 @@ control over corrections and learned vocabulary.
 The founder also accepted the [settings design](mockups/settings.html), whose changes
 apply at once, and asked for a visible sign of dictation: the listening button shows the
 sound as a moving wave, and so does the cell that receives the phrase.
+
+The glossary must be clear without explanation (founder feedback, 2026-12-27). The panel
+follows the current column and asks one question: which lists help here. The words of a list
+are on a page of their own.
 
 GigaAM v4 is the chosen recognition engine on CPU and GPU, based on a
 [test with real dictation](technical-research.md#founder-dictation-test-2026-12-23).

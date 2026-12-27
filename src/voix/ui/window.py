@@ -6,7 +6,6 @@ import sys
 import time
 from collections import deque
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -62,7 +61,7 @@ from voix.storage import Storage
 from voix.tables import Column, Key, Table, default_columns, new_id
 from voix.templates import fresh, ready_made
 from voix.ui.columns import ColumnDialog
-from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
+from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.icons import draw_icons
@@ -72,6 +71,7 @@ from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.viewer import STEP, Viewer
 
 CLOSING_SECONDS = 5
+COPY_MINUTES = 5
 SIZES = {"large": 1.15, "very large": 1.3}
 TABLE, BESIDE, ABOVE = "table", "beside", "above"  # Where the scan is: nowhere, beside or above the table.
 
@@ -148,6 +148,9 @@ class Window(QMainWindow):
         if place := storage.setting("window"):
             self.restoreGeometry(QByteArray.fromBase64(place.encode()))
         self._attempt(self._restore_scan)
+        self._copying = QTimer(self)  # The copy for emergencies is never much older than this.
+        self._copying.timeout.connect(lambda: self._attempt(self._storage.update_copy))
+        self._copying.start(COPY_MINUTES * 60_000)
         self._drawn = False
         self.setWindowOpacity(0)  # Windows would show an empty white window until the first drawing.
         if storage.setting("updates") == "yes":
@@ -186,10 +189,7 @@ class Window(QMainWindow):
         self.undo = self._tool("undo", tr("Undo"), "Ctrl+Z", self._undo)
         self.redo = self._tool("redo", tr("Redo"), "Ctrl+Y", self._redo)
         self.new_button = self._tool("new", tr("New table"), "Ctrl+N", self._new_table)
-        self.open_button = self._tool("open", tr("Open table"), "", None)
-        self._tables = QMenu(self.open_button)
-        self._tables.aboutToShow.connect(self._list_tables)
-        self.open_button.setMenu(self._tables)
+        self.open_button = self._tool("open", tr("Open table"), "Ctrl+O", self._open_table)
         self.export_button = self._tool("export", tr("Export to Excel or CSV"), "Ctrl+E", self._export)
         # Labels that are shown when the window is wide enough.
         self._labels = {self.new_button: tr("New"), self.open_button: tr("Open"), self.export_button: tr("Export")}
@@ -374,16 +374,10 @@ class Window(QMainWindow):
 
     def _menu(self, button: QWidget) -> QMenu:
         menu = QMenu(button)
-        menu.addAction(tr("Tables and projects…"), self._all_tables)
         menu.addAction(tr("Rename table…"), self._rename)
         menu.addAction(tr("Save columns as template…"), self._save_template)
         menu.addSeparator()
         menu.addAction(tr("Import from Excel or CSV…"), self._import)
-        menu.addAction(tr("Load glossary lists from the earlier VoIx…"), lambda: self.glossary.choose_file())
-        menu.addAction(tr("Export only the columns…"), lambda: self._export(records=False))
-        menu.addSeparator()
-        menu.addAction(tr("Back up everything…"), self._back_up)
-        menu.addAction(tr("Restore a backup…"), self._restore)
         return menu
 
     # Showing
@@ -396,6 +390,7 @@ class Window(QMainWindow):
         """Bring everything in line with the table and the dictation."""
         dictation, table = self.dictation, self.dictation.table
         dictation.keep_position()
+        self.glossary.show_column(dictation.current[1])
         listening, checking = dictation.listening, dictation.checking is not None
         if self._loading:
             text = tr("Loading speech…")
@@ -486,6 +481,7 @@ class Window(QMainWindow):
         self.setStyleSheet(style(self.grid.colors, self._scale))
         self.listen.colors = self.grid.colors
         self.listen.update()
+        self.glossary.colors = self.grid.colors
         draw_icons(self, self.grid.colors)
 
     def _load_qt_texts(self) -> None:
@@ -568,8 +564,6 @@ class Window(QMainWindow):
             self._use_microphone(changes["microphone"])
         if "hints" in changes:
             self._vocabularies.clear()  # Used from the next phrase on.
-        if "learn" in changes:
-            self.glossary.learn.setChecked(changes["learn"] == "yes")
         if changes.keys() & {"language", "size"}:
             language.use(changes.get("language", language.current()))
             self._scale = SIZES.get(self._storage.setting("size") or "", 1.0)
@@ -594,10 +588,6 @@ class Window(QMainWindow):
             QDesktopServices.openUrl(QUrl(updates.PAGE))
 
     # Tables
-
-    def _project(self) -> str:
-        """The project of the open table."""
-        return next(table.project for table in self._storage.tables() if table.id == self.dictation.table.id)
 
     def _open_last(self) -> None:
         tables = [table.id for table in self._storage.tables() if not table.deleted]
@@ -638,7 +628,7 @@ class Window(QMainWindow):
         self.refresh()
 
     def _approved(self, key: Key) -> None:
-        if self.glossary.learn.isChecked():
+        if self._storage.setting("learn") == "yes":
             self._attempt(lambda: self._learned(self._learning.approve(key)))
 
     def _learned(self, changed: bool) -> None:
@@ -648,17 +638,12 @@ class Window(QMainWindow):
 
     def vocabulary(self, column: str) -> Vocabulary:
         if column not in self._vocabularies:
-            used = self._storage.column_glossaries(column)
-            project = self._project()
-            words = [
-                word
-                for list in self._storage.glossaries()
-                if list.id in used and list.project in (None, project)
-                for word in list.terms
-            ]
-            table = self.dictation.table
+            table, words = self.dictation.table, list[str]()
             if table.has_column(column):  # It may have been removed while its phrase waited.
                 words.extend(numbers.usual_words(table.column(column).kind))
+                if table.column(column).takes_lists:
+                    used = self._storage.column_glossaries(column)
+                    words.extend(word for list in self._storage.glossaries() if list.id in used for word in list.terms)
             self._vocabularies[column] = Vocabulary(
                 words,
                 STRONG_HINTS if self._storage.setting("hints") == "strong" else HINT_STRENGTH,
@@ -682,9 +667,7 @@ class Window(QMainWindow):
         name, template = dialog.name.text().strip(), dialog.chosen()
 
         def create() -> None:
-            id = self._storage.create_table(
-                name, fresh(template.columns), project=self._project(), lists=template.lists
-            )
+            id = self._storage.create_table(name, fresh(template.columns), folder=self._folder(), lists=template.lists)
             if not any(template.lists):
                 self._storage.copy_glossary_choices(self.dictation.table.id, id)
             self._storage.set_setting("template", template.name)
@@ -692,8 +675,13 @@ class Window(QMainWindow):
 
         self._attempt(create)
 
-    def _all_tables(self) -> None:
-        dialog = TablesDialog(self, self._storage, self.dictation.table.id)
+    def _folder(self) -> str | None:
+        """New tables go where the open one is."""
+        return next((info.folder for info in self._storage.tables() if info.id == self.dictation.table.id), None)
+
+    def _open_table(self) -> None:
+        self.grid.finish_editing()
+        dialog = TablesDialog(self, self._storage, self.dictation.table.id, self.grid.colors)
         dialog.exec()
 
         def go_on() -> None:
@@ -703,8 +691,6 @@ class Window(QMainWindow):
                 self.open_table(dialog.chosen)
             elif same := next((info for info in kept if info.id == table.id), None):
                 table.name = same.name
-                self._vocabularies.clear()  # Its project may have other glossary lists.
-                self.glossary.show_table(table)
             else:  # The open table went to the trash.
                 self.open_table(kept[0].id if kept else self._storage.create_table(tr("Table 1"), default_columns()))
             self.refresh()
@@ -740,39 +726,9 @@ class Window(QMainWindow):
         if dialog.exec():
             found = dialog.result_table
             title = dialog.name.text().strip() or path.stem
-            id = self._storage.create_table(title, found.columns, project=self._project(), records=found.records)
+            id = self._storage.create_table(title, found.columns, folder=self._folder(), records=found.records)
             self._storage.copy_glossary_choices(self.dictation.table.id, id)
             self.open_table(id)
-
-    def _back_up(self) -> None:
-        proposed = f"VoIx {datetime.now():%Y-%m-%d}.db"
-        name, _ = QFileDialog.getSaveFileName(self, tr("Back up everything"), proposed, tr("VoIx backups (*.db)"))
-        if name and self._attempt(lambda: self._storage.back_up(Path(name))):
-            self.status.setText(tr("Backed up to %s") % name)
-
-    def _restore(self) -> None:
-        dialog = BackupsDialog(self, self._storage)
-        if dialog.exec() and dialog.chosen:
-            self.restore_backup(dialog.chosen)
-
-    def restore_backup(self, path: Path) -> None:
-        self.grid.finish_editing()
-        self._finish_dictation()  # What was said belongs to the present records, which are backed up.
-        if self._attempt(lambda: self._storage.restore(path)):
-            self._opened.clear()
-            self._open_last()
-            self.status.setText(tr("The backup was restored"))
-
-    def _list_tables(self) -> None:
-        self._tables.clear()
-        for id, name in ((table.id, table.name) for table in self._storage.tables() if not table.deleted):
-            action = self._tables.addAction(
-                name.replace("&", "&&"), lambda i=id: self._attempt(lambda: self.open_table(i))
-            )
-            action.setEnabled(id != self.dictation.table.id)
-        self._tables.addSeparator()
-        self._tables.addAction(tr("Tables and projects…"), self._all_tables)
-        self._tables.addAction(tr("Import from Excel or CSV…"), self._import)
 
     def _rename(self) -> None:
         table = self.dictation.table
@@ -781,7 +737,7 @@ class Window(QMainWindow):
             table.name = name.strip()
             self.refresh()
 
-    def _export(self, records: bool = True) -> None:
+    def _export(self) -> None:
         self.grid.finish_editing()
         table = self.dictation.table
         safe = "".join("_" if letter in '<>:"/\\|?*' else letter for letter in table.name)
@@ -791,11 +747,11 @@ class Window(QMainWindow):
         if not name:
             return
         if Path(name).suffix.casefold() != ".csv":
-            if self._attempt(lambda: write_excel(table, Path(name), records)):
+            if self._attempt(lambda: write_excel(table, Path(name))):
                 self.status.setText(tr("Exported to %s") % name)
             return
         protect = False
-        if records and (count := formula_like_cells(table)):
+        if count := formula_like_cells(table):
             question = QMessageBox(self)
             question.setText(tr("%d cells begin like a spreadsheet formula, for example with = or -.") % count)
             question.setInformativeText(
@@ -808,7 +764,7 @@ class Window(QMainWindow):
             if question.clickedButton() not in (protected, exact):
                 return
             protect = question.clickedButton() is protected
-        if self._attempt(lambda: write_csv(table, Path(name), protect, records)):
+        if self._attempt(lambda: write_csv(table, Path(name), protect)):
             self.status.setText(tr("Exported to %s") % name)
 
     def _resized(self, index: int, _: int, width: int) -> None:
@@ -949,7 +905,6 @@ class Window(QMainWindow):
 
     def _toggle_glossary(self) -> None:
         self.glossary.setVisible(self.glossary.isHidden())
-        self.glossary.show_column(self.dictation.current[1])
 
     # The scan
 

@@ -15,7 +15,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from voix import language
 from voix.audio import check_microphone, microphones
 from voix.language import tr
-from voix.storage import Storage, StorageError
+from voix.storage import DamagedError, Storage, StorageError, copy_of
+from voix.ui.dialogs import moment
 from voix.ui.window import Window
 
 
@@ -57,6 +58,28 @@ def _log_errors(path: Path) -> None:
     sys.excepthook = write
 
 
+def _open(path: Path) -> Storage | None:
+    """Offers the copy if the records file is damaged. None: the user would rather close VoIx."""
+    try:
+        return Storage(path)
+    except DamagedError as error:
+        copy = copy_of(path)
+        if not copy.exists():
+            raise
+        question = QMessageBox(QMessageBox.Icon.Warning, "GeneoGraph VoIx", str(error))
+        made = moment(datetime.fromtimestamp(copy.stat().st_mtime).isoformat())
+        question.setInformativeText(
+            tr("VoIx has a copy from %s. Later changes would be missing. The damaged file is kept.") % made
+        )
+        restore = question.addButton(tr("Restore the copy"), QMessageBox.ButtonRole.AcceptRole)
+        question.addButton(tr("Close VoIx"), QMessageBox.ButtonRole.RejectRole)
+        question.exec()
+        if question.clickedButton() is not restore:
+            return None
+        Storage.recover(path)
+        return Storage(path)
+
+
 def main() -> int:
     if sys.argv[1:2] == ["--check"]:
         return _check(*sys.argv[2:5])
@@ -78,7 +101,9 @@ def main() -> int:
         lock.setStaleLockTime(0)
         if not lock.tryLock(100):
             raise StorageError(tr("VoIx is already open."))
-        storage = Storage(folder / "voix.db")
+        storage = _open(folder / "voix.db")
+        if storage is None:
+            return 1
     except (OSError, StorageError) as error:
         QMessageBox.critical(None, "GeneoGraph VoIx", str(error))
         return 1

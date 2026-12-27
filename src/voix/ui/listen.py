@@ -1,4 +1,4 @@
-"""The listening button: a microphone, what it is doing, and the sound it hears as a moving wave."""
+"""The listening button: start or stop, what VoIx is doing, and the sound it hears as a moving wave."""
 
 from collections import deque
 from math import log10
@@ -63,28 +63,30 @@ class ListenButton(QPushButton):
         colors, scale, live = self.colors, self._scale, self.live
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        back = colors.selected if live else colors.hover if self.underMouse() and self.isEnabled() else colors.raised
-        edge = colors.selected_border if self.hasFocus() else colors.primary if live else colors.outline
-        painter.setPen(QPen(QColor(edge), 2 if self.hasFocus() or self.hearing else 1))
-        painter.setBrush(QColor(back))
+        box = QRectF(self.rect())
+        over = self.underMouse() and self.isEnabled()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(colors.selected if live else colors.border if over else colors.hover))
         painter.drawRoundedRect(box, 10, 10)
 
-        size = box.height() - 14 * scale
-        ring = QRectF(box.left() + 8 * scale, box.top() + 7 * scale, size, size)
-        line = QColor(colors.primary if live else colors.control)
-        if live and not self.hearing:
-            line.setAlphaF(0.45)
-        painter.setPen(QPen(line, 2.5 * scale))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
+        size = box.height() - 18 * scale
+        ring = QRectF(box.left() + 9 * scale, box.top() + 9 * scale, size, size)
+        if self.hearing or self.hasFocus():  # Only the keyboard gives it the focus.
+            halo = QColor(colors.selected_border if self.hasFocus() else colors.primary)
+            halo.setAlphaF(1.0 if self.hasFocus() else 0.4)
+            painter.setPen(QPen(halo, 2.5 * scale))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(ring.adjusted(-3 * scale, -3 * scale, 3 * scale, 3 * scale))
+            painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(colors.primary if self.isEnabled() else colors.control))
         painter.drawEllipse(ring)
         front = colors.on_selected if live else colors.text if self.isEnabled() else colors.muted
         half = 10 * scale
         middle = ring.center()
         draw(
             painter,
-            "microphone",
-            colors.selected_border if live else front,
+            "stop" if live else "microphone",
+            colors.on_primary if self.isEnabled() else colors.raised,
             QRectF(middle.x() - half, middle.y() - half, 2 * half, 2 * half),
         )
 

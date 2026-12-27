@@ -36,6 +36,11 @@ class Column:
     def counter(self) -> bool:
         return self.kind in COUNTERS
 
+    @property
+    def takes_lists(self) -> bool:
+        """Whether glossary lists help here. The words for dates, numbers and sex are built in."""
+        return self.kind in ("name", "text")
+
 
 @dataclass(frozen=True, slots=True)
 class Cell:

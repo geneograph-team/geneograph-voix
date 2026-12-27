@@ -55,7 +55,7 @@ flat line while you read means that no sound arrives.
 | Delete | Empty the selected cells |
 | Esc | Forget phrases not entered yet, or stop checking |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
-| Ctrl+N, Ctrl+E | New table, export |
+| Ctrl+N, Ctrl+O, Ctrl+E | New table, open a table, export |
 | Ctrl+Comma | Settings |
 | F6 | Move between the table, the toolbar and the scan |
 | Ctrl+Page Down, Ctrl+Page Up | Next or previous page of the scan |
@@ -69,21 +69,30 @@ remembers the last page on this computer. Scans in PDF are not supported yet.
 
 **Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
 size, microphone, speech recognition on a graphics card and updates. **Glossary strength**
-there sets how much your lists influence recognition. Changes apply at once. Try **Strong** if names from your lists
-are still often wrong.
+there sets how much your lists influence recognition. Changes apply at once. Try **Strong** if
+names from your lists are still often wrong.
 
-Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,
-pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
-them.
+**Glossary** shows the word lists for the column of the current cell. Turn on the lists with
+words you read there, and VoIx hears those words better. The arrow beside a list opens its
+words, where you can find, add and remove them. **New list…** makes a list, turns it on for
+this column and opens it.
+
+Turn on **Learn names I approve** in the settings to let the app remember names you type, pick
+or accept with Enter. They appear in lists called "Approved: ...", where you can remove them.
 
 Right-click a row to insert or delete rows, and a column's name to change, move, sort or
 remove it. In columns of the type Date or Number, spoken words are written in digits.
 To add several rows or columns, enter the number before **+ Row** or **+ Column** at the
-bottom. **•••** has templates, projects with a trash, import and backups. VoIx uses the internet only if you ask it to check for updates.
+bottom. **Open** shows your tables. Make folders for them and drag tables where they belong;
+the "…" button and the right mouse button rename, move and delete. Deleted tables stay in the
+trash. **•••** has templates and import. VoIx uses the internet only if you ask it to check for
+updates.
 
-Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`, with the
-last ten start-up copies beside it. Uninstalling keeps them. If something fails, details are
-in `errors.log` in the same folder.
+Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`. One copy
+beside it, never much older than five minutes, is there for emergencies: if the file is ever
+damaged, VoIx offers to restore the copy when it starts. To keep records elsewhere, export
+them. Uninstalling keeps everything. If something fails, details are in `errors.log` in the
+same folder.
 
 ## Development
 

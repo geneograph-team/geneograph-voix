@@ -14,9 +14,9 @@ and persistence rules are in [data contract](data-contract.md).
 | Lightweight modular monolith | Single offline desktop application, independent testable capabilities; avoid microservices, heavy DI or speculative plugin architecture |
 | Explicit coordinators, direct calls and typed events | Traceable workflows and narrow asynchronous boundaries for maintainers and coding agents |
 | Threads first, processes if justified | Lower initial memory/deployment complexity; native runtime/GIL or failure isolation may justify processes after measurement |
-| Global configuration-only templates, project tables, global/project glossaries | Reuse configuration without coupling records or duplicating project templates |
+| Global configuration-only templates, tables in simple folders, glossary lists for all tables | Reuse configuration without coupling records |
 | Temporary image preview | Convenience for indexing without a document-management subsystem |
-| One managed SQLite DB, transactional edits | Consistent data ownership and recovery without per-project DB management |
+| One managed SQLite DB, transactional edits | Consistent data ownership and recovery in one place |
 | Targeted setting overrides | Avoid generic configuration inheritance; keep preferences easy to understand |
 
 These replace earlier proposals for persistent source/page relationships,
@@ -45,16 +45,16 @@ Use constructor dependencies and small interfaces only where useful.
 
 | Capability | Owns |
 | --- | --- |
-| Workspace controller / Qt adapters | Current project/table/cell selection, display state, focus and rendering |
+| Workspace controller / Qt adapters | Current table/cell selection, display state, focus and rendering |
 | Indexing coordinator | Dictation session, original target, field completion, uncertainty and navigation coordination |
 | Audio service | Device, capture, bounded transport and speech segmentation policy |
 | Recognition service | Model/version/provider/device/precision, native runtime lifetime, partial/final hypotheses |
-| Vocabulary service | Scoped lists, mapping and revision; supplies the column's glossary words as recognition hints |
+| Vocabulary service | Lists and their columns; supplies the column's glossary words as recognition hints |
 | Field processing | Deterministic validation, formatting and explicitly configured normalization |
 | Table service / command manager | Authoritative session table state, editing, counters, templates, bounded session undo/redo |
-| Storage service | Durable database transactions, snapshots, import/export, backups/trash |
+| Storage service | Durable database transactions, the copy for emergencies, folders, trash |
 | Preview controller | Temporary local image/folder, zoom/position/navigation; local preference only |
-| Preferences | Global UI/settings plus specific approved project/column policies |
+| Preferences | Global UI/settings plus specific approved column policies |
 | Theme/localization | Translated presentation, semantic palette and live changes |
 | Model distribution | Local pack import, explicitly requested downloads, optional notifications |
 
@@ -72,7 +72,7 @@ pending proofs of concept.
 | GUI thread | Widgets, Qt model updates, selection and coordination; no blocking inference or long I/O |
 | Capture callback | Minimal safe buffer transfer, bounded transport, explicit overflow/discontinuity |
 | Recognition worker | Owned model and device, VAD/endpoint state where appropriate, native inference, ordered outputs and cancellation |
-| Storage execution | Serialized transaction ownership, connection affinity, backups; no cross-thread connection sharing by accident |
+| Storage execution | Serialized transaction ownership, connection affinity, the copy for emergencies; no cross-thread connection sharing by accident |
 | Other background work | Bounded image decoding, import/export and optional network tasks |
 
 These are logical responsibilities, not mandatory permanently allocated
@@ -86,7 +86,7 @@ quality. Exact worker APIs and process isolation policy remain open.
 
 1. Start listening; bind a session identity. Listening then stays on, without
    a held key, until the user stops it. Before an utterance can outlive
-   selection, capture immutable target project/table/row/column IDs,
+   selection, capture immutable target table/row/column IDs,
    utterance identity and applicable field/vocabulary/model context.
 2. Capture and segment with one authoritative endpoint policy (native
    streaming or external VAD). Partial hypotheses are previews, not edits.

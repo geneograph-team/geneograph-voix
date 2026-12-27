@@ -2,22 +2,22 @@ from collections import deque
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QInputDialog, QLabel, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QMessageBox, QTreeWidget, QTreeWidgetItem
 from pytestqt.qtbot import QtBot
 
+from voix import __main__
 from voix.dictation import Answer
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
 from voix.tables import Cell, Key, default_columns
 from voix.ui.columns import ColumnDialog
-from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog
+from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
 from voix.ui.grid import Grid
 from voix.ui.parts import Switch
 from voix.ui.settings import DEFAULTS, SettingsDialog
@@ -178,24 +178,54 @@ def test_rows_can_be_removed_and_restored_under_the_current_cell(app: App) -> No
     assert [row.id for row in app.table.rows] == rows and app.window.grid.grid_model.rowCount() == 30
 
 
-def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, tmp_path: Path) -> None:
-    panel = app.window.glossary
-    app.go(0, "Фамилия")
+def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    panel: Any = app.window.glossary
+    names = iter(["Фамилии", "фамилии", "Наши"])
+    monkeypatch.setattr("voix.ui.glossary.ask_name", lambda *_: next(names))  # pyright: ignore
+    app.go(0, "Дата")
     app.window.glossary_button.click()
-    file = tmp_path / "glossaries.json"
-    file.write_text('{"lists": {"a": {"name": "Фамилии", "terms": ["Зимин"]}}}', "utf-8")
-    panel.load(file)
-    surname = app.cell(0, "Фамилия")[1]
+    assert panel.heading.text() == "Дата" and panel.new_list.isHidden()
+    app.go(0, "Фамилия")
+    assert panel.heading.text() == "Фамилия" and not panel.new_list.isHidden() and not panel.lines
+    surname, first_name = (app.cell(0, label)[1] for label in ("Фамилия", "Имя"))
+
+    panel.new_list.click()  # Helps in this column at once and opens for adding words.
+    assert panel._pages.currentIndex() == 1 and "Фамилия" in panel._used.text()
     assert not app.window.vocabulary(surname).knows("зимин")
-    panel.lists.item(0).setCheckState(Qt.CheckState.Checked)
-    assert app.window.vocabulary(surname).knows("зимин")
-    panel.word.setText("Вережников")
+    panel.word.setText("Зимин, Вережников;\nЗорин")
     panel.word.returnPressed.emit()
-    assert app.window.vocabulary(surname).knows("вережников")
+    assert app.window.vocabulary(surname).knows("зимин вережников зорин")
+    assert not app.window.vocabulary(first_name).knows("зимин")
+
+    panel.word.setText("зор")
+    assert [panel.words.item(i).text() for i in range(3) if not panel.words.item(i).isHidden()] == ["Зорин"]
+    panel.words.item(1).setSelected(True)  # Hidden words are never removed by accident.
+    panel.word.setText("зо")
+    panel.word.clear()
+    panel.words.clearSelection()
+    assert not panel.remove.isEnabled()
+    panel.words.item(2).setSelected(True)
+    panel.remove.click()
+    assert not app.window.vocabulary(surname).knows("зорин")
+
+    panel.back.click()
+    app.go(0, "Имя")
+    assert not panel.lines["Фамилии"].switch.isChecked()
+    panel.lines["Фамилии"].switch.click()
+    assert app.window.vocabulary(first_name).knows("зимин")
+    panel.new_list.click()  # The name is taken.
+    assert len(app.storage.glossaries()) == 1 and app.window.status.text()
+    panel.lines["Фамилии"].words.click()
+    panel._rename_list()
+    assert app.storage.glossaries()[0].name == "Наши"
 
     first = app.table.id
     app.window.open_table(second(app))
     assert app.table.id != first and app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
+    answer_boxes(monkeypatch, "Delete list")
+    panel._remove_list()
+    assert not app.storage.glossaries() and panel._pages.currentIndex() == 0
+    assert not app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
 
 
 def test_glossary_strength_applies_to_the_next_phrase_and_is_kept(app: App, tmp_path: Path) -> None:
@@ -234,7 +264,7 @@ def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) ->
 
     type_text(0, "Имя", "Анна")
     assert not app.storage.glossaries()  # Off until the user turns it on.
-    app.window.glossary.learn.setChecked(True)
+    app.window.apply_settings({"learn": "yes"})
     app.window.dictation.start()
     app.go(0, "Имя отца")
     app.say("демьян зимин", "демян зимин", lead=0.5)
@@ -314,7 +344,6 @@ def test_columns_are_changed_in_the_window(app: App, monkeypatch: pytest.MonkeyP
     assert labels()[6] == "Возраст" and app.table.columns[6].kind == "number"
     assert window.dictation.current == app.cell(1, "Имя")
     assert window.grid.currentIndex() == window.grid.grid_model.place(app.cell(1, "Имя"))
-    assert window.glossary.column.findText("Возраст") >= 0
 
     header = window.grid.horizontalHeader()
     header.resizeSection(6, 222)
@@ -392,45 +421,88 @@ def test_new_table_from_own_and_ready_made_templates(app: App, monkeypatch: pyte
     assert app.table.text(app.cell(0, "Возраст жениха")) == "сорок пять"
 
 
-def test_tables_dialog_moves_deletes_and_restores(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tables_are_kept_in_folders(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     first = app.table.id
     app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
     window: Any = app.window
-    window.open_table(second(app))
-    dialog = TablesDialog(window, app.storage, first)
-    parts: Any = dialog
-    names = iter(["Приход", "Прихожане"])
-    monkeypatch.setattr("voix.ui.dialogs.ask_name", lambda *_: next(names))  # pyright: ignore
-    parts._new_project()
-    dialog.fill(first)
-    monkeypatch.setattr(QInputDialog, "getItem", lambda *_: ("Приход", True))  # pyright: ignore
-    parts._move()
-    parts._rename()
-    info = next(table for table in app.storage.tables() if table.id == first)
-    assert info.name == "Прихожане" and info.project == app.storage.projects()[1][0]
-    dialog.fill(info.project)
-    parts._delete()
-    assert dialog.problem.text() and len(app.storage.projects()) == 2
+    other = second(app)
+    dialog: Any = TablesDialog(window, app.storage, first, window.grid.colors)
+    tree: QTreeWidget = dialog.tree
 
+    def shown() -> list[str]:
+        found: list[str] = []
+        for i in range(tree.topLevelItemCount()):
+            top = tree.topLevelItem(i)
+            assert top
+            if not top.isHidden():
+                inside = [cast(QTreeWidgetItem, top.child(j)) for j in range(top.childCount())]
+                names = [child.text(0) for child in inside if not child.isHidden()]
+                found.append(top.text(0) + (f": {', '.join(names)}" if names else ""))
+        return found
+
+    names = iter(["Приход", "Крещения", "Село"])
+    monkeypatch.setattr("voix.ui.dialogs.ask_name", lambda *_: next(names))  # pyright: ignore
+    assert shown() == ["Second", "Table 1"]
+    dialog._new_folder()
+    folder = app.storage.folders()[0][0]
     dialog.fill(first)
-    parts._delete()
-    assert not dialog.open_button.isEnabled() and dialog.restore.isEnabled()
-    parts._restore()
-    parts._delete()
+    dialog._drop(tree.topLevelItem(0))
+    assert shown() == ["Приход: Table 1", "Second"]
+    dialog._rename()
+    dialog.fill(folder)
+    assert not dialog.open_button.isEnabled()
+    dialog._rename()
+    assert shown() == ["Село: Крещения", "Second"]
+    dialog.search.setText("крещ")
+    assert shown() == ["Село: Крещения"] and dialog.open_button.isEnabled()
+    dialog.search.clear()
+    dialog.fill(first)
+    dialog.fill_menu(dialog.more)
+    assert [action.text() for action in dialog.more.actions()] == ["Open", "Rename…", "Move to", "", "Delete"]
+    dialog._drop(None)
+    assert shown() == ["Село", "Second", "Крещения"]
+
+    dialog.move_to(first, folder)
+    dialog.fill(folder)
+    asked = answer_boxes(monkeypatch, "Delete folder")
+    dialog._delete()
+    assert "Село" in asked[0] and shown() == ["Second", "Trash: Крещения"]
+    dialog.fill(first)
+    assert not dialog.open_button.isEnabled()
+    dialog._drop(tree.topLevelItem(0))  # Out of the trash, beside a table that is in no folder.
+    assert shown() == ["Second", "Крещения"]
+    dialog._delete()
+    dialog.fill(first)
     asked = answer_boxes(monkeypatch, "Delete for good")
-    parts._delete()
-    assert "1 records" in asked[0] and [table.name for table in app.storage.tables()] == ["Second"]
+    dialog._delete()
+    assert "1 rows" in asked[0] and [table.name for table in app.storage.tables()] == ["Second"]
+
+    dialog.fill(other)
+    dialog.open_button.click()
+    assert dialog.chosen == other
 
     def trash_open(dialog: TablesDialog) -> int:
+        window.open_table(other)
+        dialog.fill(other)
         cast(Any, dialog)._delete()
         return 0
 
     monkeypatch.setattr(TablesDialog, "exec", trash_open)
-    window._all_tables()
+    window._open_table()
     assert app.table.name == "Table 1" and window.isVisible()
 
 
-def test_import_sort_and_restore_in_the_window(app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_new_table_goes_into_the_folder_of_the_open_one(app: App, tmp_path: Path, monkeypatch: Any) -> None:
+    folder = app.storage.create_folder("Приход")
+    app.storage.move_table(app.table.id, folder)
+    file = tmp_path / "Ревизия.csv"
+    file.write_text("Имя\nМарфа\n", "utf-8")
+    monkeypatch.setattr(ImportDialog, "exec", lambda _: 1)  # pyright: ignore
+    app.window.import_file(file)
+    assert [table.folder for table in app.storage.tables()] == [folder, folder]
+
+
+def test_import_and_sort_in_the_window(app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     window: Any = app.window
     file = tmp_path / "Ревизия.csv"
     file.write_text("№;Имя;Год\n1;Марфа;1850\n2;Анна;1795\n", "utf-8")
@@ -445,13 +517,6 @@ def test_import_sort_and_restore_in_the_window(app: App, tmp_path: Path, monkeyp
     assert window.grid.currentIndex().row() == 1 and window.grid.grid_model.data(window.grid.currentIndex()) == "Марфа"
     app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.currentIndex().row() == 0
-
-    app.storage.back_up(tmp_path / "mine.db")
-    app.table.set_cell(here, Cell("Лука"))
-    window.restore_backup(tmp_path / "mine.db")
-    assert app.table.name == "Ревизия" and app.table.text(app.cell(0, "Имя")) == "Марфа"
-    window.restore_backup(tmp_path / "missing.db")
-    assert "backup" in window.status.text() and app.table.text(app.cell(0, "Имя")) == "Марфа"
 
 
 def typing(app: App, row: int) -> QLineEdit:
@@ -557,7 +622,7 @@ def test_settings_apply_at_once_and_explain_what_cannot_be_used(app: App, qtbot:
     learn = dialog.controls["learn"]
     assert isinstance(learn, Switch)
     learn.click()
-    assert window.glossary.learn.isChecked()
+    assert app.storage.setting("learn") == "yes"
 
     app.storage.set_setting("models", str(tmp_path))
     dialog.choose("device", "gpu")  # Its model is not in that folder.
@@ -592,21 +657,6 @@ def test_the_wave_shows_sound_only_while_listening(app: App) -> None:
     assert not window.listen.live and not window.listen.wave and window.grid.wave == []
 
 
-def test_a_backup_is_restored_only_after_confirming(app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    file = tmp_path / "mine.db"
-    app.storage.back_up(file)
-    dialog: Any = BackupsDialog(app.window, app.storage)
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", Mock(return_value=(str(file), "")))
-    dialog._choose()
-    assert dialog.chosen is None and "mine.db" in dialog.list.item(0).text()
-    answers = Mock(side_effect=[False, True])
-    monkeypatch.setattr("voix.ui.dialogs.confirm", answers)
-    dialog.accept()
-    assert dialog.chosen is None
-    dialog.accept()
-    assert dialog.chosen == file and dialog.result() == 1
-
-
 def test_speech_loads_only_after_the_window_is_drawn(
     tmp_path: Path, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -621,3 +671,19 @@ def test_speech_loads_only_after_the_window_is_drawn(
     assert not loaded
     qtbot.waitUntil(lambda: loaded == [True])
     app.close()
+
+
+def test_damaged_records_are_replaced_only_if_the_user_wants(app: App, tmp_path: Path, monkeypatch: Any) -> None:
+    name = app.cell(0, "Имя")
+    app.table.set_cell(name, Cell("Анна"))
+    app.close()
+    path = tmp_path / "voix.db"
+    path.write_bytes(b"not a database" * 1000)
+    ask = cast(Any, __main__)._open
+    answer_boxes(monkeypatch, "Close VoIx")
+    assert ask(path) is None and path.read_bytes().startswith(b"not a database")
+    asked = answer_boxes(monkeypatch, "Restore the copy")
+    storage = ask(path)
+    assert asked == ["The records file is damaged."]
+    assert storage.open_table(storage.tables()[0].id).text(name) == "Анна"
+    storage.close()

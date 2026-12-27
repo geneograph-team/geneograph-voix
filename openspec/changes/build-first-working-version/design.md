@@ -55,8 +55,8 @@ app writes nothing, keeps the text in "Last heard" and says why.
 
 **Storage.** One SQLite file in the user's local app data folder: `tables`, `columns`,
 `rows`, `cells` (text, marked, alternatives, revision), `glossaries`, `terms`,
-`column_glossaries`, with a schema version. Tables belong to one default project so the
-model matches the data contract. A dated backup copy is made at start, keeping the
+`column_glossaries`, with a schema version. Since 2026-12-27 tables can be in folders and one
+copy for emergencies replaces the dated backups. Before, a backup copy was made at start, keeping the
 last ten.
 
 **Counters.** №, № М and № Ж are calculated from row order and the Пол column. They are
@@ -79,7 +79,7 @@ translation from the first screen; English comes first, Russian once the wording
 | `recognition` | Model loading, search, hints, alternatives, marking rule |
 | `audio` | Microphone, bounded queue, phrase splitting |
 | `tables` | Values, edit commands, undo and redo, counters, next field |
-| `storage` | SQLite, backups, CSV export, reading `glossaries.json` |
+| `storage` | SQLite, folders, the copy for emergencies |
 | `dictation` | Session, target binding, accepting or refusing results |
 | `learning` | Which approved words enter the lists |
 | `ui` | Window, table model, toolbar, glossary panel, palette |

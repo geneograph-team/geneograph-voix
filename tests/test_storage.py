@@ -1,17 +1,18 @@
-import json
 import sqlite3
 import subprocess
 import sys
-import time
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from voix.storage import Storage, StorageError, read_test_build_glossaries
+from voix.storage import DamagedError, Storage, StorageError, copy_of
 from voix.tables import Cell, Column, Table, default_columns
 from voix.templates import fresh, ready_made
+
+UNCHANGED = ("columns", "rows", "cells", "terms", "column_glossaries", "settings", "templates")
 
 
 def open_new(folder: Path) -> tuple[Storage, Table]:
@@ -74,57 +75,54 @@ def test_a_full_disk_is_reported_and_changes_nothing(tmp_path: Path) -> None:
     storage.close()
 
 
-def test_backups_are_made_at_start_and_limited(tmp_path: Path) -> None:
+def test_a_damaged_file_is_replaced_by_the_copy_and_kept(tmp_path: Path) -> None:
     storage, table = open_new(tmp_path)
-    table.set_cell((table.rows[0].id, by_label(table, "Имя")), Cell("Анна"))
-    storage.close()
-    for _ in range(12):
-        time.sleep(0.03)  # Copies are named by time, and the Windows clock moves in steps.
-        Storage(tmp_path / "voix.db").close()
-    copies = list((tmp_path / "backups").iterdir())
-    assert len(copies) == 10
-    copy = sqlite3.connect(copies[0])
-    assert copy.execute("SELECT text FROM cells").fetchall() == [("Анна",)]
-    copy.close()
-
-
-@pytest.mark.parametrize("newer", [True, False])
-def test_unreadable_files_are_refused_and_left_alone(tmp_path: Path, newer: bool) -> None:
     path = tmp_path / "voix.db"
-    if newer:
-        Storage(path).close()
-        db = sqlite3.connect(path)
-        db.execute("PRAGMA user_version = 99")
-        db.close()
-    else:
-        path.write_bytes(b"not a database" * 100)
-    before = path.read_bytes()
-    with pytest.raises(StorageError):
-        Storage(path)
-    assert path.read_bytes() == before
+    key = (table.rows[0].id, by_label(table, "Имя"))
+    table.set_cell(key, Cell("Анна"))
+    storage.update_copy()
+    written = copy_of(path).stat().st_mtime_ns
+    storage.update_copy()
+    assert copy_of(path).stat().st_mtime_ns == written  # Nothing changed since.
+    table.set_cell(key, Cell("Марфа"))
+    storage.close()
+
+    whole = path.read_bytes()
+    middle = whole[:4096] + b"x" * 4096 + whole[8192:]
+    for number, damage in enumerate((b"not a database" * 1000, middle, b"", None), 1):
+        if damage is None:
+            path.unlink()
+        else:
+            path.write_bytes(damage)
+        copy = copy_of(path).read_bytes()
+        with pytest.raises(DamagedError):
+            Storage(path)
+        assert copy_of(path).read_bytes() == copy  # Never replaced by a damaged one.
+        Storage.recover(path)
+        storage = Storage(path)
+        assert storage.open_table(table.id).text(key) == "Марфа"
+        storage.close()
+        kept = [file for file in tmp_path.glob("voix-damaged-*") if file.read_bytes() == damage]
+        assert damage is None or kept or number > 1  # Several within a second share a name.
 
 
 def test_glossaries(tmp_path: Path) -> None:
-    file = tmp_path / "glossaries.json"
-    file.write_text(json.dumps({"lists": {"a": {"name": "Имена", "terms": ["Анна", " Марфа ", ""]}}}), "utf-8")
-    before = file.read_bytes()
     storage, table = open_new(tmp_path)
-    storage.add_glossaries(read_test_build_glossaries(file))
-    storage.add_glossaries([("Имена", ["Анна", "Лука"])])
-    (glossary,) = storage.glossaries()
-    assert glossary.terms == ("Анна", "Лука", "Марфа") and file.read_bytes() == before
-
+    storage.add_glossaries([("имена", ["Марфа"]), ("Фамилии", [])])
+    storage.add_glossaries([("имена", ["Анна", "Лука", "Марфа"])])
+    names, surnames = storage.glossaries()
+    assert names.terms == ("Анна", "Лука", "Марфа") and surnames.terms == ()
     column = by_label(table, "Имя")
-    storage.use_glossary(column, glossary.id, True)
+    storage.use_glossary(column, names.id, True)
     second = storage.open_table(storage.create_table("Second", default_columns()))
     storage.copy_glossary_choices(table.id, second.id)
-    assert storage.column_glossaries(by_label(second, "Имя")) == {glossary.id}
+    assert storage.column_glossaries(by_label(second, "Имя")) == {names.id}
     assert storage.column_glossaries(by_label(second, "Фамилия")) == set()
-
-    file.write_text('{"lists": {"a": {"name": "x"}}}', "utf-8")
-    with pytest.raises(StorageError):
-        read_test_build_glossaries(file)
-    assert storage.glossaries() == [glossary]
+    storage.rename_glossary(names.id, "Женские")
+    storage.remove_terms(names.id, ["Лука", "Марфа"])
+    assert storage.glossaries()[0].name == "Женские" and storage.glossaries()[0].terms == ("Анна",)
+    storage.remove_glossary(names.id)
+    assert storage.column_glossaries(column) == set() and storage.glossaries() == [surnames]
     storage.close()
 
 
@@ -183,7 +181,7 @@ def test_every_column_change_and_its_undo_is_saved(tmp_path: Path) -> None:
     storage.close()
 
 
-def test_records_of_version_1_are_upgraded_after_a_backup(tmp_path: Path) -> None:
+def test_records_of_version_1_are_upgraded_after_a_copy(tmp_path: Path) -> None:
     old = (Path(__file__).parent / "data" / "records-v1.sql").read_text("utf-8")
     db = sqlite3.connect(tmp_path / "voix.db")
     db.executescript(old)
@@ -191,8 +189,12 @@ def test_records_of_version_1_are_upgraded_after_a_backup(tmp_path: Path) -> Non
     db.close()
 
     storage = Storage(tmp_path / "voix.db")
+    first_copy = copy_of(tmp_path / "voix.db").read_bytes()
+    with closing(sqlite3.connect(copy_of(tmp_path / "voix.db"))) as copy:
+        assert copy.execute("PRAGMA user_version").fetchone() == (1,)
     db = storage._db  # pyright: ignore[reportPrivateUsage]
     assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in before} == before
+    assert storage.folders() == []  # The only project is not worth a folder.
     table = storage.open_table(storage.tables()[0].id)
     first, second, third = table.rows
     assert table.cell((first.id, by_label(table, "Имя"))) == Cell("Авдотья", True, ("Авдотья", "Авдотия"))
@@ -203,44 +205,51 @@ def test_records_of_version_1_are_upgraded_after_a_backup(tmp_path: Path) -> Non
     assert storage.templates() == [] and storage.tables()[0].records == 3
     storage.close()
 
-    (copy,) = (tmp_path / "backups").iterdir()
-    db = sqlite3.connect(copy)
-    assert db.execute("PRAGMA user_version").fetchone() == (1,)
-    db.close()
+    copy_of(tmp_path / "voix.db").write_bytes(first_copy)
+    Storage.recover(tmp_path / "voix.db")  # A copy from an older version is upgraded too.
     storage = Storage(tmp_path / "voix.db")
-    storage.restore(copy)  # A backup from an older version is upgraded too.
     assert storage.open_table(table.id).rows == table.rows
     storage.save_template("x", table.columns)
     storage.close()
 
 
-def test_restoring_a_backup_keeps_the_present_state_as_another_backup(tmp_path: Path) -> None:
-    storage, table = open_new(tmp_path)
-    key = (table.rows[0].id, by_label(table, "Имя"))
-    table.set_cell(key, Cell("Анна"))
-    storage.back_up(tmp_path / "mine.db")
-    table.set_cell(key, Cell("Марфа"))
-    storage.restore(tmp_path / "mine.db")
-    assert storage.open_table(table.id).text(key) == "Анна"
-    storage.restore(storage.automatic_backups()[0])
-    assert storage.open_table(table.id).text(key) == "Марфа"
+def test_projects_of_version_2_become_folders(tmp_path: Path) -> None:
+    old = (Path(__file__).parent / "data" / "records-v2.sql").read_text("utf-8")
+    db = sqlite3.connect(tmp_path / "voix.db")
+    db.executescript(old)
+    before = {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED}
+    db.close()
 
-    (tmp_path / "bad.db").write_bytes(b"not a database" * 100)
-    sqlite3.connect(tmp_path / "other.db").execute("CREATE TABLE x (y)").connection.close()
-    for name in ("bad.db", "other.db", "missing.db"):
-        with pytest.raises(StorageError):
-            storage.restore(tmp_path / name)
-    assert storage.open_table(table.id).text(key) == "Марфа" and not (tmp_path / "missing.db").exists()
+    storage = Storage(tmp_path / "voix.db")
+    db = storage._db  # pyright: ignore[reportPrivateUsage]
+    assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED} == before
+    folders = {name: id for id, name in storage.folders()}
+    tables = {info.name: info for info in storage.tables()}
+    assert len(folders) == 2 and tables["Браки"].folder == folders["Приход"] and tables["Браки"].deleted
+    assert tables["Крещения"].folder in folders.values() and tables["Крещения"].records == 1
+    assert [(list.name, list.terms) for list in storage.glossaries()] == [
+        ("Имена", ("Анна",)),
+        ("Только здесь", ("Лука",)),
+    ]
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     storage.close()
+    new = sqlite3.connect(tmp_path / "new.db")  # An upgraded file and a new one work alike.
+    new.close()
+    Storage(tmp_path / "new.db").close()
+
+    def shape(path: Path) -> dict[str, set[str]]:
+        with closing(sqlite3.connect(path)) as db:
+            names = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+            return {name: {row[1] for row in db.execute(f"PRAGMA table_info({name})")} for name in names}
+
+    assert shape(tmp_path / "voix.db") == shape(tmp_path / "new.db")
 
 
 def test_templates_keep_columns_and_lists_but_no_records(tmp_path: Path) -> None:
     storage, table = open_new(tmp_path)
-    storage.add_glossaries([("Имена", ["Анна"]), ("Только здесь", ["Лука"])])
-    names, here = storage.glossaries()
-    for glossary in (names, here):
-        storage.use_glossary(by_label(table, "Имя"), glossary.id, True)
-    storage.limit_glossary(here.id, storage.projects()[0][0])
+    storage.add_glossaries([("Имена", ["Анна"])])
+    (names,) = storage.glossaries()
+    storage.use_glossary(by_label(table, "Имя"), names.id, True)
     table.change_column(replace(table.column(by_label(table, "№")), start=101))
     table.set_cell((table.rows[0].id, by_label(table, "Имя")), Cell("Анна"))
     storage.save_template("Мои", table.columns)
@@ -262,23 +271,21 @@ def test_templates_keep_columns_and_lists_but_no_records(tmp_path: Path) -> None
     storage.close()
 
 
-def test_projects_and_the_trash(tmp_path: Path) -> None:
+def test_folders_and_the_trash(tmp_path: Path) -> None:
     storage, table = open_new(tmp_path)
     key = (table.rows[0].id, by_label(table, "Имя"))
     table.set_cell(key, Cell("Анна"))
-    first = storage.projects()[0][0]
-    second = storage.create_project("Приход")
-    storage.move_table(table.id, second)
-    assert [(info.project, info.records) for info in storage.tables()] == [(second, 1)]
-    for project in (second, first):
-        if project == first:
-            storage.move_table(table.id, second)
-            storage.remove_project(first)
-        with pytest.raises(StorageError):
-            storage.remove_project(second)
+    assert storage.folders() == [] and storage.tables()[0].folder is None
+    folder = storage.create_folder("Приход")
+    storage.move_table(table.id, folder)
+    storage.rename_folder(folder, "Село")
+    assert storage.folders() == [(folder, "Село")]
+    assert [(info.folder, info.records) for info in storage.tables()] == [(folder, 1)]
     with pytest.raises(StorageError):
         storage.destroy_table(table.id)
-    storage.trash_table(table.id)
+    storage.remove_folder(folder)
+    (info,) = storage.tables()
+    assert storage.folders() == [] and info.deleted and info.folder is None
     storage.restore_table(table.id)
     assert storage.open_table(table.id).text(key) == "Анна" and storage.tables()[0].deleted is None
     storage.trash_table(table.id)
@@ -310,15 +317,4 @@ def test_sorting_is_saved_and_undone(tmp_path: Path) -> None:
     assert order(date) == "21034" and order(date, True) == "01234"
     assert order(age) == "13024" and order(age, True) == "01324"
     assert order(name) == "21034"
-    storage.close()
-
-
-def test_a_list_of_another_project_is_left_alone(tmp_path: Path) -> None:
-    storage = Storage(tmp_path / "voix.db")
-    first, other = storage.projects()[0][0], storage.create_project("Другой")
-    storage.add_glossaries([("Имена", ["Анна"])])
-    storage.limit_glossary(storage.glossaries()[0].id, first)
-    storage.add_glossaries([("Имена", ["Лука"])], other)
-    assert sorted((list.project, list.terms) for list in storage.glossaries() if list.project) == [(first, ("Анна",))]
-    assert [list.terms for list in storage.glossaries() if not list.project] == [("Лука",)]
     storage.close()

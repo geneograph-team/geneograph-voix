@@ -23,7 +23,8 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `language.py`, `languages/` | Interface texts in Russian and Ukrainian; the English text is the key |
 | `runtime.py` | ONNX Runtime with its telemetry off |
 | `updates.py` | The optional look at the latest GitHub release |
-| `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, tables and projects, import, backups |
+| `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, folders with tables, import |
+| `ui/glossary.py` | The glossary panel: lists for the current column, and the words of one list |
 | `ui/icons.py` | Line icons, drawn in the colors of the theme |
 | `ui/listen.py` | The listening button and the sound wave, also drawn in the receiving cell |
 | `ui/parts.py` | Controls that several windows share: switch, setting line, card |

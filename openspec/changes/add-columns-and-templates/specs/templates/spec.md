@@ -27,7 +27,7 @@ The user SHALL be able to create a table from a ready-made or own template.
 
 ### Requirement: Existing records survive the new version
 
-The app SHALL open records saved before templates existed without changing them, after making a backup.
+The app SHALL open records saved before templates existed without changing them, after making a copy.
 
 #### Scenario: First start
 

@@ -45,9 +45,6 @@ def test_a_table_comes_back_exactly(tmp_path: Path, name: str) -> None:
     again = Table("", "", imported.columns, [Row(str(i), c) for i, c in enumerate(imported.records)], lambda t, s: None)
     assert texts(again) == texts(original)
 
-    (write_csv if name.endswith("csv") else write_excel)(original, path, records=False)
-    assert list(read(path).values()) == [rows[:1]]
-
 
 def test_formulas_stay_text(tmp_path: Path) -> None:
     assert formula_like_cells(table()) == 2

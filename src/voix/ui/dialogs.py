@@ -1,21 +1,21 @@
-"""Dialogs for new tables, all tables, import and backups."""
+"""Dialogs for new tables, opening tables, and import."""
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
 from pathlib import Path
+from typing import cast
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDateTime, QLocale, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QDropEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
     QLineEdit,
-    QListWidget,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -32,10 +32,13 @@ from voix.language import current, tr
 from voix.storage import Storage, TableInfo
 from voix.tables import Column, Row, Table
 from voix.templates import Template, ready_made
+from voix.ui.icons import draw_icons, icon
+from voix.ui.palette import Palette
 from voix.ui.parts import Problem, drop_down, icon_button, label, roomy
 
 ID = Qt.ItemDataRole.UserRole
 PREVIEW = 30
+TRASH = "trash"  # In the place of a folder ID.
 
 
 def confirm(parent: QWidget, text: str, details: str, action: str) -> bool:
@@ -54,9 +57,12 @@ def ask_name(parent: QWidget, title: str, name: str = "") -> str:
     return text.strip() if accepted else ""
 
 
+def _locale() -> QLocale:
+    return QLocale() if current() == "en" else QLocale(current())  # English dates follow Windows.
+
+
 def moment(text: str) -> str:
-    usual = QLocale() if current() == "en" else QLocale(current())  # English dates follow Windows.
-    return usual.toString(QDateTime.fromString(text[:19], Qt.DateFormat.ISODate), QLocale.FormatType.ShortFormat)
+    return _locale().toString(QDateTime.fromString(text[:19], Qt.DateFormat.ISODate), QLocale.FormatType.ShortFormat)
 
 
 def _buttons(dialog: QDialog, action: str) -> tuple[QDialogButtonBox, QPushButton]:
@@ -155,130 +161,236 @@ class NewTableDialog(_Attempts):
             self._fill("")
 
 
-class TablesDialog(_Attempts):
-    """All projects with their tables, and the trash."""
+class _TableTree(QTreeWidget):
+    """Tables can be dragged into folders, out of them and to the trash."""
 
-    def __init__(self, parent: QWidget, storage: Storage, current: str) -> None:
+    dropped = Signal(object)  # The item it was dropped on, or None beside all items.
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        event.setDropAction(Qt.DropAction.IgnoreAction)  # The dialog moves the table and fills the tree again.
+        event.accept()
+        self.dropped.emit(self.itemAt(event.position().toPoint()))
+
+
+class TablesDialog(_Attempts):
+    """Folders with tables, like files. The trash is one more folder."""
+
+    def __init__(self, parent: QWidget, storage: Storage, current: str, colors: Palette) -> None:
         super().__init__(parent)
-        self.setWindowTitle(tr("Tables and projects"))
-        self.resize(860, 560)
-        self._storage, self._current = storage, current
+        self.setWindowTitle(tr("Open table"))
+        self.resize(620, 560)
+        self._storage, self._colors = storage, colors
+        self._closed = {TRASH}  # Folders that are not unfolded.
         self.chosen = ""  # The table to open afterwards.
-        self.tree = QTreeWidget()
-        self.tree.setHeaderLabels([tr("Name"), tr("Records"), tr("Created")])
-        self.tree.setColumnWidth(0, 340)
-        self.tree.header().setStretchLastSection(True)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(tr("Find a table"))
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._find)
+        self.tree = _TableTree()
+        self.tree.setAccessibleName(tr("Tables"))
+        self.tree.setColumnCount(2)
+        self.tree.setHeaderHidden(True)
+        self.tree.setIconSize(QSize(18, 18))
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.tree.setDragDropMode(QTreeWidget.DragDropMode.InternalMove)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._context_menu)
         self.tree.currentItemChanged.connect(self._show)
-        self.tree.itemActivated.connect(self._open)
-        self.open_button = self._button(tr("Open"), self._open)
-        self.open_button.setObjectName("primary")
-        self.rename = self._button(tr("Rename…"), self._rename)
-        self.move_button = self._button(tr("Move to project…"), self._move)
-        self.delete = self._button(tr("Delete"), self._delete)
-        self.delete.setObjectName("danger")
-        self.restore = self._button(tr("Restore"), self._restore)
-        project = self._button(tr("New project…"), self._new_project)
-        close = self._button(tr("Close"), self.reject)
+        self.tree.itemDoubleClicked.connect(self._open)
+        self.tree.itemExpanded.connect(lambda item: self._closed.discard(item.data(0, ID)))  # pyright: ignore
+        self.tree.itemCollapsed.connect(lambda item: self._closed.add(item.data(0, ID)))  # pyright: ignore
+        self.tree.dropped.connect(self._drop)
         self.problem = Problem()
-        side = QVBoxLayout()
-        side.setSpacing(8)
-        for button in (self.open_button, self.rename, self.move_button, self.delete, self.restore):
-            side.addWidget(button)
-        side.addSpacing(16)
-        side.addWidget(project)
-        side.addStretch()
-        side.addWidget(close)
-        row = QHBoxLayout()
-        row.setSpacing(16)
-        row.addWidget(self.tree, 1)
-        row.addLayout(side)
+        folder = QPushButton(tr("New folder…"))
+        folder.setAutoDefault(False)
+        folder.clicked.connect(self._new_folder)
+        self.more = QMenu(self)
+        self.more.aboutToShow.connect(lambda: self.fill_menu(self.more))
+        self._more_button = icon_button("more", tr("Rename, move or delete"), lambda: None)
+        self._more_button.setMenu(self.more)
+        box, self.open_button = _buttons(self, tr("Open"))
+        ending = QHBoxLayout()
+        ending.addWidget(folder)
+        ending.addWidget(self._more_button)
+        ending.addWidget(box, 1)
         layout = QVBoxLayout(self)
         roomy(layout)
-        layout.addLayout(row)
+        layout.addWidget(self.search)
+        layout.addWidget(self.tree, 1)
         layout.addWidget(self.problem)
+        layout.addLayout(ending)
+        draw_icons(self, colors)
+        self._shortcut("F2", self._rename)
+        self._shortcut("Delete", self._delete)
         self.fill(current)
+        self.tree.setFocus()
 
-    def _button(self, text: str, action: Callable[[], object]) -> QPushButton:
-        button = QPushButton(text)
-        button.setAutoDefault(False)
-        button.clicked.connect(lambda: action())
-        return button
+    def _shortcut(self, keys: str, action: Callable[[], None]) -> None:
+        shortcut = QShortcut(QKeySequence(keys), self.tree)
+        shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+        shortcut.activated.connect(action)
 
     def fill(self, select: str) -> None:
-        self._projects = dict(self._storage.projects())
+        self._folders = dict(self._storage.folders())
         self._tables = {table.id: table for table in self._storage.tables()}
+        self.tree.blockSignals(True)
         self.tree.clear()
         parents: dict[str | None, QTreeWidgetItem] = {}
-        for id, name in [*self._projects.items(), (None, tr("Trash"))]:
-            parent = QTreeWidgetItem(self.tree, [name])
-            parent.setData(0, ID, id)
-            parent.setExpanded(True)
-            parents[id] = parent
+        items: dict[str, QTreeWidgetItem] = {}
+        for id, name in self._folders.items():
+            parents[id] = items[id] = self._item(self.tree, id, name, "open", "")
+        trashed = [table for table in self._tables.values() if table.deleted]
         for table in self._tables.values():
-            values = [table.name, str(table.records), moment(table.created)]
-            item = QTreeWidgetItem(parents[None if table.deleted else table.project], values)
-            item.setData(0, ID, table.id)
-            if table.id == select:
-                self.tree.setCurrentItem(item)
-        parents[None].setHidden(parents[None].childCount() == 0)
-        if select in parents:
-            self.tree.setCurrentItem(parents[select])
+            if not table.deleted:
+                parent = parents.get(table.folder, self.tree)
+                items[table.id] = self._item(parent, table.id, table.name, "table", self._details(table))
+        if trashed:
+            trash = items[TRASH] = self._item(self.tree, TRASH, tr("Trash"), "delete", str(len(trashed)))
+            for table in trashed:
+                items[table.id] = self._item(trash, table.id, table.name, "table", self._details(table))
+        self.tree.blockSignals(False)
+        if select in items:
+            self.tree.setCurrentItem(items[select])
+        self._find()
         self._show()
 
+    def _item(
+        self, parent: QTreeWidget | QTreeWidgetItem, id: str, name: str, symbol: str, more: str
+    ) -> QTreeWidgetItem:
+        item = QTreeWidgetItem(parent, [name, more])  # pyright: ignore[reportArgumentType, reportCallIssue]
+        item.setData(0, ID, id)
+        colors, flag = self._colors, Qt.ItemFlag
+        item.setIcon(0, icon(symbol, colors.muted if symbol == "table" else colors.primary, colors.on_selected))
+        item.setForeground(1, QColor(colors.muted))
+        item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        moves = flag.ItemIsDragEnabled if id in self._tables else flag.ItemIsDropEnabled
+        item.setFlags(flag.ItemIsEnabled | flag.ItemIsSelectable | moves)
+        return item
+
+    def _details(self, table: TableInfo) -> str:
+        day = QDateTime.fromString(table.created, Qt.DateFormat.ISODate).date()
+        made = _locale().toString(day, QLocale.FormatType.ShortFormat)
+        return tr("Rows: %d · %s") % (table.records, made)
+
+    def _find(self) -> None:
+        """Folders without a match are hidden, and the others are unfolded."""
+        part = self.search.text().strip().casefold()
+        first: QTreeWidgetItem | None = None
+        self.tree.blockSignals(True)  # The folders the user unfolded are remembered.
+        for i in range(self.tree.topLevelItemCount()):
+            top = cast(QTreeWidgetItem, self.tree.topLevelItem(i))
+            fits = part in top.text(0).casefold()
+            found: list[QTreeWidgetItem] = []
+            for j in range(top.childCount()):
+                child = cast(QTreeWidgetItem, top.child(j))
+                child.setHidden(not fits and part not in child.text(0).casefold())
+                if not child.isHidden():
+                    found.append(child)
+            top.setHidden(not fits and not found)
+            top.setExpanded(bool(part) or top.data(0, ID) not in self._closed)
+            if part and first is None and not top.isHidden():
+                first = found[0] if found else top
+        self.tree.blockSignals(False)
+        if first:
+            self.tree.setCurrentItem(first)
+
     def _selected(self) -> tuple[TableInfo | None, str | None]:
-        """The selected table or the selected project."""
+        """The selected table or the selected folder."""
         item: QTreeWidgetItem | None = self.tree.currentItem()
-        id = str(item.data(0, ID) or "") if item else ""
-        return self._tables.get(id), id if id in self._projects else None
+        id = str(item.data(0, ID)) if item else ""
+        return self._tables.get(id), id if id in self._folders else None
 
     def _show(self) -> None:
-        table, project = self._selected()
-        kept = table is not None and not table.deleted
-        self.open_button.setEnabled(kept)
-        self.rename.setEnabled(kept or project is not None)
-        self.move_button.setEnabled(kept and len(self._projects) > 1)
-        self.delete.setEnabled(table is not None or project is not None)
-        self.delete.setText(tr("Delete for good…") if table and table.deleted else tr("Delete"))
-        self.restore.setEnabled(table is not None and not kept)
+        table, folder = self._selected()
+        self.open_button.setEnabled(table is not None and not table.deleted)
+        self._more_button.setEnabled(table is not None or folder is not None)
+
+    def fill_menu(self, menu: QMenu) -> None:
+        """What can be done with the selected table or folder."""
+        menu.clear()
+        table, folder = self._selected()
+        if table and table.deleted:
+            menu.addAction(tr("Restore"), self._restore)
+            menu.addAction(tr("Delete for good…"), self._delete)
+        elif table:
+            menu.addAction(tr("Open"), self._open)
+            menu.addAction(tr("Rename…"), self._rename)
+            if self._folders:
+                move = menu.addMenu(tr("Move to"))
+                for id, name in [*self._folders.items(), (None, tr("No folder"))]:
+                    if id != table.folder:
+                        move.addAction(name.replace("&", "&&"), lambda to=id: self.move_to(table.id, to))
+            menu.addSeparator()
+            menu.addAction(tr("Delete"), self._delete)
+        elif folder:
+            menu.addAction(tr("Rename…"), self._rename)
+            menu.addAction(tr("Delete folder…"), self._delete)
+
+    def _context_menu(self, position: QPoint) -> None:
+        menu = QMenu(self)
+        if self.tree.itemAt(position):  # pyright: ignore[reportUnnecessaryComparison]
+            self.fill_menu(menu)
+        else:
+            menu.addAction(tr("New folder…"), self._new_folder)
+        if not menu.isEmpty():
+            menu.exec(self.tree.viewport().mapToGlobal(position))
 
     def _open(self) -> None:
         table, _ = self._selected()
         if table and not table.deleted:
             self.chosen = table.id
-            self.accept()
+            super().accept()
+
+    def accept(self) -> None:
+        self._open()
 
     def _rename(self) -> None:
-        table, project = self._selected()
-        id = table.id if table else project or ""
-        old = table.name if table else self._projects[id]
-        if name := ask_name(self, tr("Rename"), old):
-            rename = self._storage.rename_table if table else self._storage.rename_project
+        table, folder = self._selected()
+        id = table.id if table else folder or ""
+        if not id or (table and table.deleted):
+            return
+        if name := ask_name(self, tr("Rename"), table.name if table else self._folders[id]):
+            rename = self._storage.rename_table if table else self._storage.rename_folder
             self.attempt(lambda: rename(id, name))
             self.fill(id)
 
-    def _move(self) -> None:
+    def move_to(self, table: str, folder: str | None) -> None:
+        self.attempt(lambda: self._storage.move_table(table, folder))
+        self._closed.discard(folder or "")
+        self.fill(table)
+
+    def _drop(self, target: QTreeWidgetItem | None) -> None:
         table, _ = self._selected()
-        if table:
-            others = [(id, name) for id, name in self._projects.items() if id != table.project]
-            names = [name for _, name in others]
-            name, accepted = QInputDialog.getItem(self, tr("Move to project"), tr("Project"), names, 0, False)
-            if accepted:
-                self.attempt(lambda: self._storage.move_table(table.id, others[names.index(name)][0]))
-                self.fill(table.id)
+        if table is None:
+            return
+        while target and target.parent():  # pyright: ignore[reportUnnecessaryComparison]
+            target = target.parent()
+        place = str(target.data(0, ID)) if target else ""
+        if place == TRASH:
+            if not table.deleted:
+                self._delete()
+            return
+        if table.deleted:
+            self.attempt(lambda: self._storage.restore_table(table.id))
+        self.move_to(table.id, place if place in self._folders else None)
 
     def _delete(self) -> None:
-        table, project = self._selected()
+        table, folder = self._selected()
         if table and table.deleted:
-            question = tr('Delete "%s" with %d records for good?') % (table.name, table.records)
+            question = tr('Delete "%s" with %d rows for good?') % (table.name, table.records)
             if confirm(self, question, tr("This cannot be undone."), tr("Delete for good")):
                 self.attempt(lambda: self._storage.destroy_table(table.id))
         elif table:
             self.attempt(lambda: self._storage.trash_table(table.id))
-        elif project:
-            self.attempt(lambda: self._storage.remove_project(project))
-        message = self.problem.text()
-        self.fill(table.id if table else project or "")
-        self.problem.setText(message)
+        elif folder:
+            inside = any(info.folder == folder for info in self._tables.values())
+            question = tr('Delete the folder "%s"?') % self._folders[folder]
+            if inside and not confirm(self, question, tr("Its tables go to the trash."), tr("Delete folder")):
+                return
+            self.attempt(lambda: self._storage.remove_folder(folder))
+        self.fill("")
 
     def _restore(self) -> None:
         table, _ = self._selected()
@@ -286,10 +398,10 @@ class TablesDialog(_Attempts):
             self.attempt(lambda: self._storage.restore_table(table.id))
             self.fill(table.id)
 
-    def _new_project(self) -> None:
-        if name := ask_name(self, tr("New project")):
+    def _new_folder(self) -> None:
+        if name := ask_name(self, tr("New folder")):
             created: list[str] = []
-            self.attempt(lambda: created.append(self._storage.create_project(name)))
+            self.attempt(lambda: created.append(self._storage.create_folder(name)))
             self.fill(created[0] if created else "")
 
 
@@ -352,60 +464,3 @@ class ImportDialog(QDialog):
             text += " " + tr("The first %d are shown.") % len(shown)
         self.about.setText(text)
         self.result_table = Imported(columns, records)
-
-
-class BackupsDialog(QDialog):
-    def __init__(self, parent: QWidget, storage: Storage) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(tr("Restore a backup"))
-        self.setMinimumSize(520, 440)
-        self.chosen: Path | None = None
-        self._files: list[Path] = []
-        self.list = QListWidget()
-        self.list.setAccessibleName(tr("Backups"))
-        self.list.currentRowChanged.connect(self._show)
-        about = label(tr("VoIx makes a backup each time it starts and keeps the last ten."), "")
-        self._none = label(tr("There are no backups yet. You can choose a file."), "small")
-        other = QPushButton(tr("Choose a file…"))
-        other.setAutoDefault(False)
-        other.clicked.connect(self._choose)
-        box, self._restore = _buttons(self, tr("Restore…"))
-        ending = QHBoxLayout()
-        ending.addWidget(other)
-        ending.addWidget(box, 1)
-        layout = QVBoxLayout(self)
-        roomy(layout)
-        layout.addWidget(about)
-        layout.addWidget(self._none)
-        layout.addWidget(self.list, 1)
-        layout.addLayout(ending)
-        for file in storage.automatic_backups():
-            self._add(file, len(self._files))
-        self.list.setCurrentRow(0)
-        self._show()
-
-    def _add(self, file: Path, place: int, name: str = "") -> None:
-        made = moment(datetime.fromtimestamp(file.stat().st_mtime).isoformat())
-        self._files.insert(place, file)
-        self.list.insertItem(place, f"{name or made}   ({f'{made}, ' if name else ''}{file.stat().st_size // 1024} KB)")
-
-    def _show(self) -> None:
-        self._none.setHidden(bool(self._files))
-        self._restore.setEnabled(self.list.currentRow() >= 0)
-
-    def _choose(self) -> None:
-        name, _ = QFileDialog.getOpenFileName(self, tr("Restore a backup"), "", tr("VoIx backups (*.db)"))
-        if name:
-            self._add(Path(name), 0, Path(name).name)
-            self.list.setCurrentRow(0)
-            self._show()
-
-    def accept(self) -> None:
-        """Nothing is restored before the user has confirmed which backup."""
-        row = self.list.currentRow()
-        if row < 0:
-            return
-        details = tr("It replaces all tables, glossaries and settings. The present state is backed up first.")
-        if confirm(self, tr("Restore this backup? %s") % self.list.item(row).text(), details, tr("Restore")):
-            self.chosen = self._files[row]
-            super().accept()

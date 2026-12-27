@@ -18,7 +18,7 @@ early, so the remaining decisions rest on real use.
    later with F8.
 4. Type, edit, clear, add rows, undo and redo like in the mockup.
 5. Close the app or lose power without losing entered records.
-6. Load the lists from the test build's `glossaries.json`, choose lists per column
+6. Make glossary lists, choose lists per column
    and add words.
 7. Export a table to CSV.
 

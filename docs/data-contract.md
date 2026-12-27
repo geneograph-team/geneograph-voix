@@ -13,25 +13,23 @@ required; never overwrite or remove its files.
 ~~~text
 VoIx
   Global templates (configuration only)
-  Global glossaries
-  Projects
-    Project
-      Tables (independent schema + rows/cells)
-      Project glossaries
-      Only applicable project-level preferences
+  Glossary lists
+  Folders
+    Tables (independent schema + rows/cells)
+  Tables outside folders
   Local application preferences (including temporary viewer)
 ~~~
 
 | Entity | Scope and invariant |
 | --- | --- |
-| Project | Lightweight grouping of tables and project glossaries; no archive manager |
+| Folder | Only a name that groups tables, one level deep. Folders replaced projects (decided 2026-12-27) |
 | Template | Global, reusable column configuration; never owns rows or cell values |
-| Table | Belongs to one project; owns independent schema and records |
+| Table | In one folder or in none; owns independent schema and records |
 | Column | Stable identity, label/order, field behavior, applicable mappings and settings |
 | Row | Stable identity and table association; whole-record order separate from identity |
 | Cell | Identified by row/column belonging to the same table; authoritative exact text |
-| Glossary | Global or belongs to one project; named terms and mappings |
-| Preferences | Global application preferences; only explicitly useful project/column overrides |
+| Glossary list | Named words for all tables; each column chooses its lists |
+| Preferences | Global application preferences; only explicitly useful column overrides |
 | Viewer | Temporary preview state; last file/folder and position are local preferences, not domain entities |
 
 No dedicated source, page, image, row-to-source or cell-to-source entities.
@@ -48,12 +46,9 @@ navigation are P0; PDF/DjVu deferred.
   append/replace, navigation, counters, widths and permitted glossary mappings),
   not data. Table and template IDs/column IDs remain distinct. Existing table
   schemas do not synchronize automatically with later template edits.
-- Global templates may reference global glossaries only. Project-table
-  columns can map multiple global and same-project glossaries; one glossary
-  may serve multiple columns. Do not allow cross-project leakage. Creating a
-  global template from a table must handle project-only mappings explicitly;
-  exact UI/remapping policy pending. Do not silently export private terms to
-  global scope. Dynamic learning/aliases remain research candidates.
+- Glossary lists are available to every table. A column can use several lists,
+  and one list may serve several columns. Lists help only in columns for names
+  and text. Learned names go into ordinary lists.
 - Global defaults and only useful explicit overrides (for example, append
   mode or column correction) rather than a generic inheritance framework.
   Theme/UI language/device preferences remain machine/application-level;
@@ -89,9 +84,12 @@ between public versions. Save automatically on committed edit; bulk changes
 atomic. Show pending/saved/failure states honestly; test restart/crash,
 disk-full, interrupted bulk operations and failure recovery.
 
-Automatic rotating backups plus manual backups and restore; consistent DB
-snapshots (SQLite backup API candidate). Back up before schema upgrades.
-Recoverable project/table trash with explicit permanent deletion; soft
+**One automatic copy, no backup files (decided 2026-12-27).** The app keeps one
+consistent copy of the database beside it: made at start, before a schema
+upgrade, every five minutes after changes and at the end. If the records file is
+damaged or missing at start, the app offers the copy and keeps the damaged file.
+There are no manual backups or restores; records leave the app through CSV/XLSX.
+Recoverable table trash with explicit permanent deletion; soft
 deletion is a candidate implementation, not final schema. Define restore
 conflicts, retention, purge and dependent resource behavior without touching
 external archival images. Session undo is separate from trash/backup.

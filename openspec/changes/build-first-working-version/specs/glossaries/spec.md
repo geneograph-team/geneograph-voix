@@ -13,12 +13,17 @@ The app SHALL give the engine the words of the lists chosen for the phrase's col
 
 ### Requirement: Lists per column
 
-The user SHALL be able to choose several lists for a column and add words to them.
+The user SHALL be able to choose several lists for a column with names or text and add words to them. The panel SHALL show the lists for the column of the current cell.
 
 #### Scenario: New word
 
 - **WHEN** the user adds a word
 - **THEN** it is used from the next phrase on, without a restart
+
+#### Scenario: New list
+
+- **WHEN** the user makes a list
+- **THEN** it helps in the current column at once and is open for adding words
 
 ### Requirement: Glossary strength
 
@@ -28,15 +33,6 @@ The user SHALL be able to choose between normal and strong influence of the glos
 
 - **WHEN** the user changes the strength
 - **THEN** it applies from the next phrase on and stays after a restart
-
-### Requirement: Loading existing lists
-
-The app SHALL load lists from the test build's `glossaries.json` without changing that file.
-
-#### Scenario: Damaged file
-
-- **WHEN** the file cannot be read
-- **THEN** the app says so and its own lists stay unchanged
 
 ### Requirement: Learning approved names
 
