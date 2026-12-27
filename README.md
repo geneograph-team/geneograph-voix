@@ -1,253 +1,103 @@
-# GeneoGraph Voice Indexer
+<p align="center">
+  <img src="packaging/logo.svg" width="112" alt="GeneoGraph VoIx logo">
+</p>
 
-VoIx is a free, open-source desktop application for voice-driven archival
-indexing. Dictate names, dates and other information from historical records
-directly into customizable tables, with local speech recognition and
-column-specific glossary correction.
+<h1 align="center">GeneoGraph VoIx</h1>
 
-**Status:** the first version is complete and being tested; nothing is released yet.
-It runs on 64-bit Windows 10 (version 1809 or later) and 11. A version for Macs with Apple
-Silicon works with a real microphone on the founder's Mac. macOS 14 is the intended minimum,
-but only macOS 26 has been tried.
+<p align="center">
+  Read old records aloud. VoIx writes them into your table.
+</p>
 
-## Documentation
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
 
-- [Product vision](docs/product-vision.md)
-- [Current features](docs/current-features.md)
-- [Current architecture (test build)](docs/current-architecture.md)
-- [Target architecture](docs/architecture.md)
-- [Logical data contract](docs/data-contract.md)
-- [Known issues](docs/known-issues.md)
-- [Release requirements](docs/release-requirements.md)
-- [Technical research and candidate architecture](docs/technical-research.md)
-- [Recommended coding principles](docs/coding-principles.md)
-- [Documentation architecture](docs/documentation-architecture.md)
-- [Repository structure and future direction](docs/repository-structure.md)
-- [Source map](docs/source-map.md)
-- [AI-assisted development workflow](docs/development-workflow.md)
-- [OpenSpec workflow](openspec/README.md)
-- [Testing](tests/README.md) and [benchmarks](benchmarks/README.md)
-- [Contributor and agent guidelines](AGENTS.md)
-- [Git branching model](docs/git-branching-model.md) and
-  [commit style](docs/git-commit-style.md)
+VoIx is a free desktop app for people who index Russian-language archival records, such as
+parish registers and census lists. You keep your eyes on the document and read. Each phrase goes
+into the current cell, and VoIx moves on to the next field by itself. Speech is recognized on your own
+computer, without the internet.
 
-VoIx is developed with AI assistance under human maintainer oversight. See the development workflow for review, verification and attribution expectations.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/workspace-en-dark.png">
+    <img src="docs/images/workspace-en-light.png" alt="VoIx with a scan of a register on the left and a table being filled by voice on the right">
+  </picture>
+</p>
 
-## Using VoIx
+<p align="center"><i>The scan and the records in this picture are invented.</i></p>
 
-The installer contains everything, including the speech model, and works without the
-internet or administrator rights. It is not signed, because certificates cost money, so
-Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
-Your voice and records stay on your computer.
+> [!NOTE]
+> **There is no public release yet.** The first version is complete and being tested. Until it is
+> released, you can [run VoIx from source](docs/building.md).
 
-On a Mac, open the `.dmg` file and drag GeneoGraph VoIx to **Applications**. The first start is refused,
-because Apple does not know the publisher: open **System Settings**, **Privacy & Security**, and
-choose **Open Anyway**. When you first listen, allow VoIx to use the microphone.
+## What it does
 
-Click a cell, press F1 and read. Each phrase goes into the current cell, and the next
-field is selected by itself. The button at the top left shows whether VoIx is listening. Its
-wave moves with the sound, and a small one appears in the cell that receives the phrase. A
-flat line while you read means that no sound arrives.
+- **Hands-free dictation.** No key to hold and no pause button between fields. Turn pages or use
+  another program while you read; a phrase always lands in the cell where you started it.
+- **Three guesses for every phrase.** If the first one is wrong, press Alt+1, 2 or 3. Names VoIx
+  is unsure about are marked with "?", and F8 goes through them later.
+- **Your own glossaries.** Give each column lists of names or places, and VoIx listens for them. It
+  can also learn the names you approve.
+- **Dates and numbers in digits.** "Двенадцатое марта тысяча восемьсот сорок седьмого года" becomes
+  12.03.1847. Spoken punctuation becomes marks.
+- **Scans beside the table.** Open images or a whole folder, zoom, rotate and turn pages.
+- **Tables for any record.** Choose your own columns and save them as templates. Templates for births,
+  marriages, deaths and census lists are included.
+- **Excel and CSV.** Import and export both.
+- **Interface** in English, Russian and Ukrainian, light or dark, in three text sizes.
 
-| Key | Action |
-| --- | --- |
-| F1 | Start or pause listening |
-| Alt+1, 2, 3 | Choose one of the guesses for the last value |
-| F8 | Go through the values marked "?" |
-| Enter | Accept a marked value, or go to the next field |
-| Tab, Shift+Tab | Next or previous field |
-| F2 or typing | Edit the cell |
-| Delete | Empty the selected cells |
-| Esc | Forget phrases not entered yet, or stop checking |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
-| Ctrl+N, Ctrl+O, Ctrl+E | New table, open a table, export |
-| Ctrl+Comma | Settings |
-| F6 | Move between the table, the toolbar and the scan |
-| Ctrl+Page Down, Ctrl+Page Up | Next or previous page of the scan |
-| Ctrl+Plus, Ctrl+Minus | Zoom the scan; the mouse wheel zooms at the pointer |
-| Ctrl+0 | Fit the scan to the width, again for the whole page |
-| Ctrl+R, Ctrl+Shift+R | Turn the scan right or left |
+Dictation is in Russian only.
 
-On a Mac, press Cmd instead of Ctrl and Option instead of Alt. Hold Fn for the F keys, for
-example Fn+F1, or turn on **Use F1, F2, etc. keys as standard function keys** in the keyboard
-settings of macOS. Both delete keys empty cells. Page Up and Page Down are Fn with the up
-and down arrows.
+## Private by design
 
-To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
-**Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. Drag
-the scan to move it, or turn the wheel with Shift to scroll. The arrows at its left and right
-edge turn pages. The app remembers the last page on this computer. Scans in PDF are not supported yet.
+Your voice, scans and records stay on your computer. There is no account, no telemetry and no cloud.
+VoIx goes online only if you ask it to check for updates.
 
-**Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
-size, microphone, speech recognition on a graphics card (only on Windows) and updates. **Glossary strength**
-there sets how much your lists influence recognition. Changes apply at once. Try **Strong** if
-names from your lists are still often wrong.
+## What you need
 
-**Glossary** shows the word lists for the column of the current cell. Turn on the lists with
-words you read there, and VoIx hears those words better. The arrow beside a list opens its
-words, where you can find, add and remove them. **New list…** makes a list, turns it on for
-this column and opens it.
+| | Windows | Mac |
+| --- | --- | --- |
+| System | Windows 10 (version 1809 or later) or 11, 64-bit | Apple Silicon (M1 or later), macOS 14 or later |
+| Tested on | Windows 10 | macOS 26 |
+| Installer | About 660 MB, speech model included | About 250 MB, speech model included |
+| Graphics card | Optional, can be about twice as fast | Not used |
 
-Turn on **Learn names I approve** in the settings to let the app remember names you type, pick
-or accept with Enter. They appear in lists called "Approved: ...", where you can remove them.
+VoIx used about 1.1 GB of memory in our tests. It is not signed with a paid certificate, so Windows and
+macOS warn when you first open it. The [user guide](docs/user-guide.md#install) shows what to do.
 
-Right-click a row to insert or delete rows, and a column's name to change, move, sort or
-remove it. In columns of the type Date or Number, spoken words are written in digits. Every
-column's type and options can be changed at any time, also with **Column settings…** in the
-glossary panel. Counters number the records by themselves. To type or dictate in one,
-double-click its cell and choose another type; the numbers so far stay.
+## Get started
 
-For a book of one year, open the settings of the date column and turn on **Add this year if only
-day and month are given**. A year you say or type yourself always wins. Templates do not keep the
-year.
+1. Click the cell where you want to begin.
+2. Press F1 and read the first field aloud.
+3. Go on reading. Press F1 again to pause.
+4. Press F8 to go through the values marked with "?".
 
-To read long text in full, right-click the column's name and choose **Wrap long text**.
+The [user guide](docs/user-guide.md) covers the keys, glossaries, columns, templates and scans.
 
-Text columns do the same inside a sentence, but keep words like "первый" and "один". They also
-write spoken punctuation, such as "запятая" or "точка", as marks. Both can be turned off in the
-settings, and the words as spoken stay among the guesses.
+## How accurate is it?
 
-New phrases replace the text of a filled cell. To add them instead, right-click the column's name
-and choose **Add phrases instead of replacing**. Such a column stays in its cell until you press
-Enter.
+In a small test with one voice and that person's glossary, 94 of 104 fields, almost all of them names,
+were right at once. For 103 of them the right text was among the three guesses. Your voice, microphone and
+records will give other results. [How it was tested](docs/technical-research.md#glossary-test-2026-12-23).
 
-To add several rows or columns, enter the number before **+ Row** or **+ Column** at the
-bottom. **Open** shows your tables. Make folders for them and drag tables where they belong;
-the "…" button and the right mouse button rename, move and delete. Deleted tables stay in the
-trash. **New table…** there makes one in the selected folder. **•••** has import.
+## Help and contribute
 
-**Templates** in the toolbar shows all sets of columns for new tables. Change, copy, rename or
-delete any of them, also the ready-made ones, or start one from the columns of the open table.
-Changes to a template never touch existing tables.
+- **Something wrong or missing?** [Open an issue](https://github.com/geneograph-team/geneograph-voix/issues).
+  Please leave out recordings and personal data: issues are public.
+- **Want to work on the code?** Start with [running from source](docs/building.md), the
+  [architecture](docs/architecture.md) and the [source map](docs/source-map.md). Pull requests are welcome;
+  the maintainer decides on merging. The [contributor guidelines](AGENTS.md) apply to people and AI agents.
+- **Where is it going?** See the [product vision](docs/product-vision.md) and the
+  [release requirements](docs/release-requirements.md). All documents are listed in the
+  [documentation overview](docs/documentation-architecture.md#ownership-map).
 
-VoIx uses the internet only if you ask it to check for updates.
-
-Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`, on a Mac in
-`~/Library/Application Support/GeneoGraph/VoIx/voix.db`. One copy
-beside it, never much older than five minutes, is there for emergencies: if the file is ever
-damaged, VoIx offers to restore the copy when it starts. To keep records elsewhere, export
-them. Uninstalling keeps everything. If something fails, details are in `errors.log` in the
-same folder.
-
-## Development
-
-The app lives in `src/voix` and needs [uv](https://docs.astral.sh/uv/):
-
-```powershell
-uv sync --locked
-uv run voix
-```
-
-Without the installer, choose the folder with the speech models on the first F1. It must
-contain `gigaam-v4` and `silero-vad`. This downloads about 730 MB, on a Mac 260 MB, and checks
-every file:
-
-```powershell
-uv run --locked packaging/models.py <models folder>
-```
-
-Set `VOIX_DATA` to another folder to keep test records apart from real ones.
-
-Build the installer into `dist` with [Inno Setup 7](https://jrsoftware.org/isinfo.php) and
-those models:
-
-```powershell
-uv run --locked packaging/build.py --models <models folder> --inno <Inno Setup folder>
-```
-
-On a Mac with Apple Silicon, build the disk image into `dist`. It needs no paid certificate and
-leaves out the model for graphics cards:
-
-```sh
-uv run --locked packaging/build_mac.py --models <models folder>
-```
-
-On GitHub, **Actions**, **Test and build** does all of this for both systems, by hand or for a tag such
-as `voix-v0.2.0`. It also checks that the packed apps start and recognize speech made by the
-computer. The installers stay on the page of the run for 3 days; nothing is published.
-
-Checks:
-
-```powershell
-uv run ruff format --check
-uv run ruff check
-uv run pyright
-uv run pytest
-```
-
-They cover the new code only; the test build in `src/geneograph_voix` is kept as
-reference and is not checked.
-
-## Test build
-
-The build instructions below describe the existing test build. They are
-retained for reference; clean installations and packaged startup on each
-platform have not been verified as part of this documentation review.
-
-## Requirements
-
-- Python 3.10
-
-## Build
-
-### Windows
-
-Configure virtual environment:
-
-```powershell
-py -3.10 -m venv .venv
-.\.venv\Scripts\activate
-```
-
-Install dependencies:
-
-```powershell
-pip install -r requirements.txt --cache-dir .pip
-pip install -r src\geneograph_voix\requirements.txt --cache-dir .pip
-pip install -r src\geneograph_voix\requirements_cuda.txt --cache-dir .pip
-```
-
-Pack modules:
-
-```powershell
-pyinstaller --clean --noconfirm --distpath dist --workpath build src\geneograph_voix\geneograph_voix.spec
-```
-
-Deactivate virtual environment:
-
-```powershell
-deactivate
-```
-
-### macOS
-
-Configure virtual environment:
-
-```sh
-python3 -m venv .venv
-chmod +x .venv/bin/activate
-./.venv/bin/activate
-```
-
-Install dependencies:
-
-```sh
-python3 -m pip install -r requirements.txt --cache-dir .pip
-python3 -m pip install -r src/geneograph_voix/requirements.txt --cache-dir .pip
-```
-
-Pack modules:
-
-```sh
-pyinstaller src/geneograph_voix/geneograph_voix.spec
-```
-
-Deactivate virtual environment:
-
-```sh
-deactivate
-```
+VoIx is developed with AI assistance under human oversight.
+[How that works](docs/development-workflow.md).
 
 ## License
 
-Contents of this repository licensed under terms of the __GNU GPL 3 license__ unless otherwise specified. See [LICENSE.txt](./LICENSE.txt) file for details
+VoIx is free software under the [GNU General Public License, version 3](LICENSE.txt).
+
+It is built with [GigaAM v4](https://github.com/salute-developers/GigaAM) by Sber for speech recognition,
+[Silero VAD](https://github.com/snakers4/silero-vad) for finding speech, [ONNX Runtime](https://onnxruntime.ai/)
+and [Qt](https://www.qt.io/). Their licenses come with the installers.

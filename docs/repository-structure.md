@@ -26,7 +26,7 @@ geneograph-voix/
     geneograph_voix.pyproj   Visual Studio project
     requirements*.txt        Runtime and CUDA dependencies
   AGENTS.md
-  README.md
+  README.md, README.ru.md    Public front page
   LICENSE.txt
   requirements.txt           Build dependency
   prep_assets.py

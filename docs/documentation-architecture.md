@@ -20,7 +20,10 @@ not all at once.
 
 | Document | Owns |
 | --- | --- |
-| README.md | Public overview, setup and navigation |
+| README.md, README.ru.md | Public front page in English and Russian: what VoIx is, requirements, first steps. Change both together |
+| docs/user-guide.md | How to install and use the app |
+| docs/building.md | Running from source, building the installers, checks |
+| docs/images/ | Screenshots with invented records only |
 | AGENTS.md | Agent permissions, task reading map, binding constraints, verification gates and protected operations; not detailed procedures or examples |
 | docs/product-vision.md | Product purpose, approved direction, boundaries and open product decisions |
 | docs/current-features.md | Current behavior inventory, with verification limitations |
@@ -74,9 +77,10 @@ contradictory text into a third place.
 
 | Change | Update |
 | --- | --- |
-| Observable behavior or acceptance criteria | Issue or active OpenSpec change; canonical specs at closeout; docs/current-features.md |
+| Observable behavior or acceptance criteria | Issue or active OpenSpec change; canonical specs at closeout; docs/user-guide.md, and both README files if they mention it |
 | Stored records, identities, import/export or portability | docs/data-contract.md and affected specs |
 | Module boundaries, coordination or execution model | docs/architecture.md |
+| Build, packaging or checks | docs/building.md |
 | Source locations, owners or execution paths | docs/source-map.md and affected links |
 | Agent permissions, QA policy or protected workflow | AGENTS.md; repair conflicting references elsewhere |
 | Coding conventions | docs/coding-principles.md |
