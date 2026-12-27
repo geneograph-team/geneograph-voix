@@ -3,9 +3,9 @@
 The first full release must turn the functional test build into a reliable,
 free, open-source archival indexing desktop application. Product scope is
 defined in [product vision](product-vision.md). The gates below are proposed
-verification criteria for the approved direction; no gate has been passed by
-the preliminary research. Exact thresholds, supported versions and final
-implementation choices remain open. See [technical research](technical-research.md)
+verification criteria for the approved direction. All features named below are built
+and have automated tests; still open are founder sessions with a real microphone and
+clean Windows 10 and 11 computers. See [technical research](technical-research.md)
 for candidates and issue traceability.
 
 | Area | Acceptance gate to validate |

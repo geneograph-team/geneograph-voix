@@ -8,11 +8,10 @@ requirements apply.
 
 ## 1. Project and authoritative references
 
-VoIx is an offline desktop app for voice-driven archival indexing. **This
-repository holds a Python/Tkinter/Faster Whisper test build and the approved
-plan for a clean modular rewrite with selective reuse.** The rewrite's stack
-(PySide6, Sherpa-ONNX, SQLite) is a set of candidates, not verified
-implementation; GigaAM v4 is the chosen speech model. Check the source before asserting that a capability exists.
+VoIx is an offline desktop app for voice-driven archival indexing. **The app is
+in `src/voix`** (Python 3.12, PySide6, ONNX Runtime with GigaAM v4, SQLite) and its
+installer in `packaging`. The Python/Tkinter/Faster Whisper test build in
+`src/geneograph_voix` is kept as reference only; do not extend it. Check the source before asserting that a capability exists.
 
 Read this file first, then the related issue, any active OpenSpec change and
 the relevant rows below. Retrieve targeted sections, not every document;

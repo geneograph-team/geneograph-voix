@@ -12,7 +12,18 @@ for proposed future boundaries.
 The new app in `src/voix/` is mapped in
 [its design](../openspec/changes/build-first-working-version/design.md#modules); the scan
 viewer (`scans.py`, `ui/viewer.py`) in
-[its own](../openspec/changes/add-scan-viewer/design.md).
+[its own](../openspec/changes/add-scan-viewer/design.md). Added since:
+
+| Module | Owns |
+| --- | --- |
+| `numbers.py` | Spoken dates and numbers in digits |
+| `templates.py` | Ready-made templates |
+| `exchange.py` | Reading and writing CSV and Excel |
+| `learning.py` | Glossary lists of approved names |
+| `language.py`, `languages/` | Interface texts in Russian and Ukrainian; the English text is the key |
+| `runtime.py` | ONNX Runtime with its telemetry off |
+| `updates.py` | The optional look at the latest GitHub release |
+| `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, tables and projects, import, backups |
 
 ## Source owners and entry points
 
