@@ -30,7 +30,7 @@ mark less" if needed. Never show the score as a confidence percentage.
 which also caused needless marks. Its Latin pieces are removed before guesses are
 compared. Latin text can still be typed.
 
-**Learning.** Off by default. Only names the user typed, picked or accepted with Enter are
+**Learning.** On by default (decided by the founder on 2026-12-27); the settings turn it off. Only names the user typed, picked or accepted with Enter are
 learned, so an unnoticed mistake cannot reinforce itself. The words go into an ordinary
 list per name column, "Approved: ...", that the user can edit; the stored format does not
 change. A word is dropped again if its only cell is undone or corrected in the same

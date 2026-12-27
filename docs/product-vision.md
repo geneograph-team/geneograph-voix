@@ -98,7 +98,7 @@ transcription is deferred.
 Explore autocomplete and dynamic glossaries informed by prior user input. The
 glossary can learn names, together with the user's own lists or without them. It
 learns only names the user approved by typing, picking or accepting them, never
-every dictated value. Learning is optional and off by default.
+every dictated value. Learning is on by default and can be turned off.
 
 The [workspace mockup](mockups/workspace.html) is the founder-accepted working
 base for the main screen: one toolbar, the table with quick picking from the top

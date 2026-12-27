@@ -61,8 +61,9 @@ words you read there, and VoIx hears those words better. The arrow beside a list
 words, where you can find, add and remove them. **New list…** makes a list, turns it on for
 this column and opens it.
 
-Turn on **Learn names I approve** in the settings to let the app remember names you type, pick
-or accept with Enter. They appear in lists called "Approved: ...", where you can remove them.
+VoIx remembers names you type, pick or accept with Enter. They appear in lists called
+"Approved: ...", where you can remove them. To stop this, turn off **Learn names I approve** in
+the settings.
 
 ## Set up columns
 

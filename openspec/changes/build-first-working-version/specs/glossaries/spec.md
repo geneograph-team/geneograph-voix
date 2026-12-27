@@ -36,7 +36,7 @@ The user SHALL be able to choose between normal and strong influence of the glos
 
 ### Requirement: Learning approved names
 
-When the user turns learning on, the app SHALL add names the user typed, picked or accepted to a list for their column. It SHALL be off by default.
+Unless the user turns learning off, the app SHALL add names the user typed, picked or accepted to a list for their column. It SHALL be on by default.
 
 #### Scenario: Marked name accepted
 

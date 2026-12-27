@@ -656,7 +656,7 @@ class Window(QMainWindow):
         self.refresh()
 
     def _approved(self, key: Key) -> None:
-        if self._storage.setting("learn") == "yes":
+        if (self._storage.setting("learn") or DEFAULTS["learn"]) == "yes":
             self._attempt(lambda: self._learned(self._learning.approve(key)))
 
     def _learned(self, changed: bool) -> None:

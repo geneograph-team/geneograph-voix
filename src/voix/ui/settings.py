@@ -31,7 +31,7 @@ DEFAULTS = {
     "microphone": "",
     "device": "cpu",
     "hints": "normal",
-    "learn": "no",
+    "learn": "yes",
     "digits": "yes",
     "marks": "yes",
     "updates": "no",

@@ -287,9 +287,10 @@ def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) ->
         line.insert(text)
         app.press(Keys.Key_Return)
 
+    app.window.apply_settings({"learn": "no"})
     type_text(0, "Имя", "Анна")
-    assert not app.storage.glossaries()  # Off until the user turns it on.
-    app.window.apply_settings({"learn": "yes"})
+    assert not app.storage.glossaries()
+    app.storage.set_setting("learn", "")  # Never chosen: on.
     app.window.dictation.start()
     app.go(0, "Имя отца")
     app.say("демьян зимин", "демян зимин", lead=0.5)
@@ -683,8 +684,8 @@ def test_settings_apply_at_once_and_explain_what_cannot_be_used(
     assert window.dictation.microphone_name == "Desk"
     learn = dialog.controls["learn"]
     assert isinstance(learn, Switch)
-    learn.click()
-    assert app.storage.setting("learn") == "yes"
+    learn.click()  # On until the user turns it off.
+    assert app.storage.setting("learn") == "no"
 
     app.storage.set_setting("models", str(tmp_path))
     dialog.choose("device", "gpu")  # Its model is not in that folder.
