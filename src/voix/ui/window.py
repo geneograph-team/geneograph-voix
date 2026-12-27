@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from voix import numbers
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.learning import Learning
@@ -531,9 +532,12 @@ class Window(QMainWindow):
     def vocabulary(self, column: str) -> Vocabulary:
         if column not in self._vocabularies:
             used = self._storage.column_glossaries(column)
-            lists = [glossary.terms for glossary in self._storage.glossaries() if glossary.id in used]
+            words = [word for list in self._storage.glossaries() if list.id in used for word in list.terms]
+            table = self.dictation.table
+            if table.has_column(column):  # It may have been removed while its phrase waited.
+                words.extend(numbers.usual_words(table.column(column).kind))
             self._vocabularies[column] = Vocabulary(
-                (term for terms in lists for term in terms),
+                words,
                 STRONG_HINTS if self._storage.setting("hints") == "strong" else HINT_STRENGTH,
             )
         return self._vocabularies[column]

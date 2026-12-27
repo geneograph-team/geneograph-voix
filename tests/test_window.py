@@ -65,7 +65,7 @@ class App:
         session = dictation._session  # pyright: ignore[reportPrivateUsage]
         dictation.speech_started(session, False)
         dictation.speech_ended(session, np.zeros(1, np.float32))
-        self.recognizer.jobs.popleft()[1](Result(guesses, lead))
+        self.recognizer.jobs.popleft()[1](Result(guesses, tuple(lead * i for i in range(len(guesses)))))
 
     def choices(self) -> list[str]:
         """Full names, because the test font is wide and the buttons may cut them."""
@@ -195,7 +195,7 @@ def test_glossary_strength_applies_to_the_next_phrase_and_is_kept(app: App, tmp_
         app.window.dictation.speech_started(session, False)
         app.window.dictation.speech_ended(session, np.zeros(1, np.float32))
         vocabulary, answer = app.recognizer.jobs.popleft()
-        answer(Result((), 0.0))
+        answer(Result((), ()))
         return vocabulary.strength
 
     assert strength() == HINT_STRENGTH

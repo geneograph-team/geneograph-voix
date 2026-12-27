@@ -79,7 +79,7 @@ def test_silence_gives_no_guess() -> None:
 
 def test_marking_needs_close_guesses_and_an_unknown_word() -> None:
     known, unknown = Vocabulary(["Анна Вережникова"]), Vocabulary(["Анна"])
-    close, clear = Result(("анна вережникова", "анна бережникова"), 1.0), Result(("анна вережникова",), 9.0)
+    close, clear = Result(("анна вережникова", "анна бережникова"), (0.0, 1.0)), Result(("анна вережникова",), (0.0,))
     assert close.uncertain(unknown) and close.uncertain(Vocabulary())
     assert not close.uncertain(known) and not clear.uncertain(unknown)
 

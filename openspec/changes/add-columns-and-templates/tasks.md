@@ -17,9 +17,9 @@ columns from step 2, dates and numbers from step 3 and templates from step 4.
 
 ## 3. Dates and numbers
 
-- [ ] 3.1 Convert dates and numbers; tests for every day, month and number up to 9,999,
+- [x] 3.1 Convert dates and numbers; tests for every day, month and number up to 9,999,
   usual word forms, incomplete dates and words that must stay.
-- [ ] 3.2 Column types, hints, guesses in words and marking.
+- [x] 3.2 Column types, hints, guesses in words and marking.
 
 ## 4. Templates
 

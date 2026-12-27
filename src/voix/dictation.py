@@ -314,7 +314,7 @@ class Dictation:
             self.last = Heard(key, result.guesses[0], "Its row or column was deleted, so it was not entered.")
             return
         column = table.column(key[1])
-        guesses = [vocabulary.write(guess, column.kind) for guess in result.guesses[:3]]
+        guesses, marked = result.written(vocabulary, column.kind)
         if column.counter:
             self.last = Heard(key, guesses[0], "This column counts by itself, so nothing was entered.")
             return
@@ -322,7 +322,6 @@ class Dictation:
             self.last = Heard(key, guesses[0], "The cell was edited meanwhile, so it was not entered.")
             return
         old = table.cell(key)
-        marked = result.uncertain(vocabulary)
         if old and (column.append or (phrase.continues and flow.last == key)):
             guesses = [old.text + APPEND_SEPARATOR + guess for guess in guesses]
             marked = marked or old.marked

@@ -66,7 +66,7 @@ class Desk:
         self.end()
 
     def answer(self, *guesses: str, lead: float = 9.0) -> None:
-        self.recognizer.jobs.popleft()[1](Result(guesses, lead))
+        self.recognizer.jobs.popleft()[1](Result(guesses, tuple(lead * i for i in range(len(guesses)))))
 
     def texts(self, row: int = 0) -> list[str]:
         return [self.table.text((f"r{row}", column)) for column in ("name", "sur", "long")]

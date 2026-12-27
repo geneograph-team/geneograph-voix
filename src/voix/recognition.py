@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from voix import numbers
 from voix.tables import Kind
 
 type Samples = npt.NDArray[np.float32]
@@ -66,10 +67,27 @@ class Vocabulary:
 @dataclass(frozen=True, slots=True)
 class Result:
     guesses: tuple[str, ...]  # Best first, never the same words twice. Empty if nothing was said.
-    lead: float  # How far the first guess is ahead of the second. Not a probability.
+    behind: tuple[float, ...]  # How far each guess is behind the first. Not a probability.
+
+    @property
+    def lead(self) -> float:
+        return self.behind[1] if len(self.behind) > 1 else float("inf")
 
     def uncertain(self, vocabulary: Vocabulary) -> bool:
         return bool(self.guesses) and self.lead < CLOSE_LEAD and not vocabulary.knows(self.guesses[0])
+
+    def written(self, vocabulary: Vocabulary, kind: Kind) -> tuple[list[str], bool]:
+        """Up to three texts to choose from, and whether the first one should be checked."""
+        words = [vocabulary.write(guess, kind) for guess in self.guesses]
+        if kind not in ("date", "number"):
+            return words[:3], self.uncertain(vocabulary)
+        values = [numbers.write(text, kind) for text in words]
+        # All number words are known, so only a close guess with another value tells that this one is doubtful.
+        close = any(
+            value != values[0] and behind < CLOSE_LEAD for value, behind in zip(values, self.behind, strict=True)
+        )
+        different = list(dict.fromkeys(values))
+        return (different[:3] if values[0] == words[0] else [*different[:2], words[0]]), close
 
 
 class Hints:
@@ -198,6 +216,6 @@ class Engine:
             best.setdefault(key(text), (text, guess.score + hints.finish(guess.hint)))
         ranked = list(best.values())
         if not key(ranked[0][0]):
-            return Result((), 0.0)
-        lead = ranked[0][1] - ranked[1][1] if len(ranked) > 1 else float("inf")
-        return Result(tuple(text for text, _ in ranked if text), lead)
+            return Result((), ())
+        ranked = [(text, ranked[0][1] - score) for text, score in ranked if text]
+        return Result(tuple(text for text, _ in ranked), tuple(behind for _, behind in ranked))
