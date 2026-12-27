@@ -72,6 +72,9 @@ To read scans in the same window, choose a layout with the buttons beside **Glos
 **Open** an image or a folder (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
 remembers the last page on this computer. Scans in PDF are not supported yet.
 
+Under **•••**, **Glossary strength** sets how much your lists influence recognition. Try
+**Strong** if names from your lists are still often wrong.
+
 Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,
 pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
 them.

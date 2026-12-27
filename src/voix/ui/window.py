@@ -2,7 +2,7 @@
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.learning import Learning
-from voix.recognition import Samples, Vocabulary, missing_files
+from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage, export_csv, formula_like_cells
 from voix.tables import Key, default_columns
 from voix.ui.glossary import GlossaryPanel
@@ -339,15 +339,31 @@ class Window(QMainWindow):
         self._microphones.aboutToShow.connect(self._list_microphones)
         menu.addAction(self.tr("Speech models folder…"), self.choose_models)
         menu.addSeparator()
+        hints = menu.addMenu(self.tr("Glossary strength"))
+        self._add_choices(
+            hints,
+            (("normal", self.tr("Normal")), ("strong", self.tr("Strong: fixes more names, may change a correct one"))),
+            self._storage.setting("hints") or "normal",
+            self._choose_hints,
+        )
         themes = menu.addMenu(self.tr("Theme"))
+        self._add_choices(
+            themes,
+            (("system", self.tr("System")), ("light", self.tr("Light")), ("dark", self.tr("Dark"))),
+            self._storage.setting("theme") or "system",
+            self._choose_theme,
+        )
+        return menu
+
+    def _add_choices(
+        self, menu: QMenu, choices: Iterable[tuple[str, str]], chosen: str, choose: Callable[[str], None]
+    ) -> None:
         group = QActionGroup(self)
-        chosen = self._storage.setting("theme") or "system"
-        for value, label in (("system", self.tr("System")), ("light", self.tr("Light")), ("dark", self.tr("Dark"))):
-            action = themes.addAction(label, lambda v=value: self._choose_theme(v))
+        for value, label in choices:
+            action = menu.addAction(label, lambda v=value: choose(v))
             action.setCheckable(True)
             action.setChecked(value == chosen)
             group.addAction(action)
-        return menu
 
     # Showing
 
@@ -454,6 +470,10 @@ class Window(QMainWindow):
         self._attempt(lambda: self._storage.set_setting("theme", value))
         self._apply_theme()
 
+    def _choose_hints(self, value: str) -> None:
+        self._attempt(lambda: self._storage.set_setting("hints", value))
+        self._vocabularies.clear()  # Used from the next phrase on.
+
     # Tables
 
     def _create(self, name: str) -> str:
@@ -500,7 +520,10 @@ class Window(QMainWindow):
         if column not in self._vocabularies:
             used = self._storage.column_glossaries(column)
             lists = [glossary.terms for glossary in self._storage.glossaries() if glossary.id in used]
-            self._vocabularies[column] = Vocabulary(term for terms in lists for term in terms)
+            self._vocabularies[column] = Vocabulary(
+                (term for terms in lists for term in terms),
+                STRONG_HINTS if self._storage.setting("hints") == "strong" else HINT_STRENGTH,
+            )
         return self._vocabularies[column]
 
     def _attempt(self, action: Callable[[], object]) -> bool:

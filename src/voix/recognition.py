@@ -19,7 +19,8 @@ MODEL_FILES = [f"gigaam-v4/v4_rnnt_{part}.int8.onnx" for part in ("encoder", "de
 REQUIRED_FILES = [*MODEL_FILES, "gigaam-v4/v4_rnnt_vocab.txt", "gigaam-v4/config.json", "silero-vad/silero_vad.onnx"]
 
 # Measured in docs/technical-research.md. Confirm on new recordings before changing.
-HINT_STRENGTH = 0.5
+HINT_STRENGTH = 0.5  # The user can choose STRONG_HINTS instead.
+STRONG_HINTS = 1.0
 CLOSE_LEAD = 2.0
 BEAM = 8
 PER_FRAME = 3
@@ -37,7 +38,8 @@ def key(text: str) -> str:
 class Vocabulary:
     """The glossary words of one column, with the spelling the user gave them."""
 
-    def __init__(self, terms: Iterable[str] = ()) -> None:
+    def __init__(self, terms: Iterable[str] = (), strength: float = HINT_STRENGTH) -> None:
+        self.strength = strength
         self.spellings: dict[str, list[str]] = {}
         for term in terms:
             for word in re.findall(r"\w+", term):
@@ -142,7 +144,7 @@ class Engine:
     def recognize(self, samples: Samples, vocabulary: Vocabulary) -> Result:
         features = self._asr._preprocessor(samples[None], np.array([len(samples)], dtype=np.int64))
         encoded, lengths = self._asr._encode(*features)
-        return self._search(encoded[0, : lengths[0]], Hints(vocabulary.spellings, HINT_STRENGTH))
+        return self._search(encoded[0, : lengths[0]], Hints(vocabulary.spellings, vocabulary.strength))
 
     def _next(self, guesses: list[_Guess], frame: npt.NDArray[np.float32]) -> npt.NDArray[np.float64]:
         waiting = [guess for guess in guesses if len(guess.memory) == 2]

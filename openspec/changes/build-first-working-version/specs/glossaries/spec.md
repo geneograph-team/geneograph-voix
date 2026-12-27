@@ -20,6 +20,15 @@ The user SHALL be able to choose several lists for a column and add words to the
 - **WHEN** the user adds a word
 - **THEN** it is used from the next phrase on, without a restart
 
+### Requirement: Glossary strength
+
+The user SHALL be able to choose between normal and strong influence of the glossary. Normal SHALL be the default.
+
+#### Scenario: Change
+
+- **WHEN** the user changes the strength
+- **THEN** it applies from the next phrase on and stays after a restart
+
 ### Requirement: Loading existing lists
 
 The app SHALL load lists from the test build's `glossaries.json` without changing that file.

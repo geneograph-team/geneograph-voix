@@ -8,11 +8,11 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu
 from pytestqt.qtbot import QtBot
 
 from voix.dictation import Answer
-from voix.recognition import Result, Samples, Vocabulary
+from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
 from voix.tables import Cell, Key
 from voix.ui.window import Window
@@ -184,6 +184,28 @@ def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, tmp
     first = app.table.id
     app.window.open_table(app.window._create("Second"))  # pyright: ignore[reportPrivateUsage]
     assert app.table.id != first and app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
+
+
+def test_glossary_strength_applies_to_the_next_phrase_and_is_kept(app: App, tmp_path: Path) -> None:
+    def strength() -> float:
+        app.window.dictation.start()
+        app.go(0, "Имя")
+        session = app.window.dictation._session  # pyright: ignore[reportPrivateUsage]
+        app.window.dictation.speech_started(session, False)
+        app.window.dictation.speech_ended(session, np.zeros(1, np.float32))
+        vocabulary, answer = app.recognizer.jobs.popleft()
+        answer(Result((), 0.0))
+        return vocabulary.strength
+
+    assert strength() == HINT_STRENGTH
+    menu = next(m for m in app.window.findChildren(QMenu) if m.title() == "Glossary strength")
+    menu.actions()[1].trigger()
+    assert strength() == STRONG_HINTS
+    app.close()
+    again = App(tmp_path)
+    column = again.cell(0, "Имя")[1]
+    assert again.window.vocabulary(column).strength == STRONG_HINTS
+    again.close()
 
 
 def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) -> None:

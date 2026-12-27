@@ -36,7 +36,8 @@ list per name column, "Approved: ...", that the user can edit; the stored format
 change. A word is dropped again if its only cell is undone or corrected in the same
 session.
 
-**Hint strength 0.5**, as tested. 1.0 looked better but needs new recordings.
+**Hint strength 0.5**, as tested. The menu also offers 1.0 ("Strong"), which fixed more
+names in the test but broke one correct name.
 
 **Threads.** The microphone callback only copies samples into a bounded queue. One thread
 splits speech with Silero (0.6 s pause); a second recognizes phrases in order, so a slow
