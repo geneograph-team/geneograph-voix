@@ -1,8 +1,6 @@
-"""The database file: tables, glossaries, settings, backups, and reading or writing other files."""
+"""The database file: tables, glossaries, settings, backups, and the glossary lists of the test build."""
 
-import csv
 import json
-import os
 import sqlite3
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import closing, contextmanager, suppress
@@ -490,31 +488,3 @@ def read_test_build_glossaries(path: Path) -> list[tuple[str, list[str]]]:
         return [(name, [term.strip() for term in map(str, terms) if term.strip()]) for name, terms in lists]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise StorageError(tr("This file is not a readable VoIx glossary: %s") % error) from error
-
-
-def looks_like_formula(text: str) -> bool:
-    return text.startswith(("=", "+", "-", "@", "\t", "\r"))
-
-
-def formula_like_cells(table: Table) -> int:
-    return sum(looks_like_formula(cell.text) for row in table.rows for cell in row.cells.values())
-
-
-def export_csv(table: Table, path: Path, protect_formulas: bool) -> None:
-    """Write used rows for Excel with Russian settings: semicolons and a UTF-8 mark."""
-
-    def value(text: str) -> str:
-        return "'" + text if protect_formulas and looks_like_formula(text) else text
-
-    unfinished = path.with_name(path.name + ".part")
-    try:
-        with open(unfinished, "w", encoding="utf-8-sig", newline="") as file:
-            writer = csv.writer(file, delimiter=";")
-            writer.writerow([value(column.label) for column in table.columns])
-            for row in table.rows:
-                if row.cells:
-                    writer.writerow([value(table.text((row.id, column.id))) for column in table.columns])
-        os.replace(unfinished, path)
-    except OSError as error:
-        unfinished.unlink(missing_ok=True)
-        raise StorageError(tr("The file could not be written: %s") % error) from error

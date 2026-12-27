@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from voix.storage import Glossary, Storage, read_test_build_glossaries
 from voix.tables import Table
+from voix.ui.dialogs import confirm
 
 
 class GlossaryPanel(QWidget):
@@ -33,6 +34,7 @@ class GlossaryPanel(QWidget):
         self.setFixedWidth(310)
         self._storage = storage
         self._glossaries: list[Glossary] = []
+        self._project = ""
         title = QLabel(self.tr("Glossary"))
         title.setObjectName("title")
         close = QPushButton(self.tr("Close"))
@@ -55,6 +57,10 @@ class GlossaryPanel(QWidget):
         self.lists.setAccessibleName(self.tr("Lists"))
         self.lists.itemChanged.connect(self._ticked)
         self.lists.currentRowChanged.connect(self._show_words)
+        self.only_here = QCheckBox(self.tr("Only in this project"))
+        self.only_here.toggled.connect(self._limit)
+        self.remove_list = QPushButton(self.tr("Delete list"))
+        self.remove_list.clicked.connect(self._remove_list)
         self.words = QListWidget()
         self.words.setAccessibleName(self.tr("Words"))
         self.word = QLineEdit()
@@ -79,6 +85,7 @@ class GlossaryPanel(QWidget):
         layout.addWidget(self.column)
         layout.addWidget(self.lists, 2)
         layout.addLayout(self._row(self.new_list, create))
+        layout.addLayout(self._row(self.only_here, self.remove_list))
         layout.addWidget(self.words, 3)
         layout.addLayout(self._row(self.word, add))
         layout.addWidget(self.remove)
@@ -91,6 +98,7 @@ class GlossaryPanel(QWidget):
         return row
 
     def show_table(self, table: Table) -> None:
+        self._project = next(info.project for info in self._storage.tables() if info.id == table.id)
         self.column.blockSignals(True)
         self.column.clear()
         for column in table.columns:
@@ -112,7 +120,7 @@ class GlossaryPanel(QWidget):
 
     def _show_lists(self) -> None:
         chosen = self._current()
-        self._glossaries = self._storage.glossaries()
+        self._glossaries = [list for list in self._storage.glossaries() if list.project in (None, self._project)]
         used = self._storage.column_glossaries(self.column.currentData() or "")
         self.lists.blockSignals(True)
         self.lists.clear()
@@ -136,6 +144,23 @@ class GlossaryPanel(QWidget):
         self.words.addItems(glossary.terms if glossary else [])
         self.word.setEnabled(glossary is not None)
         self.remove.setEnabled(bool(glossary and glossary.terms))
+        self.remove_list.setEnabled(glossary is not None)
+        self.only_here.setEnabled(glossary is not None)
+        self.only_here.blockSignals(True)
+        self.only_here.setChecked(bool(glossary and glossary.project))
+        self.only_here.blockSignals(False)
+
+    def _limit(self, on: bool) -> None:
+        if glossary := self._current():
+            self._attempt(lambda: self._storage.limit_glossary(glossary.id, self._project if on else None))
+
+    def _remove_list(self) -> None:
+        glossary = self._current()
+        details = self.tr("Its words no longer help in any table. Your records stay as they are.")
+        if glossary and confirm(
+            self, self.tr('Delete the list "%s"?') % glossary.name, details, self.tr("Delete list")
+        ):
+            self._attempt(lambda: self._storage.remove_glossary(glossary.id))
 
     def _attempt(self, action: Callable[[], None]) -> None:
         try:

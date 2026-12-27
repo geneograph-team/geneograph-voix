@@ -1,4 +1,3 @@
-import csv
 import json
 import sqlite3
 import subprocess
@@ -10,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from voix.storage import Storage, StorageError, export_csv, formula_like_cells, read_test_build_glossaries
+from voix.storage import Storage, StorageError, read_test_build_glossaries
 from voix.tables import Cell, Column, Table, default_columns
 from voix.templates import fresh, ready_made
 
@@ -103,22 +102,6 @@ def test_unreadable_files_are_refused_and_left_alone(tmp_path: Path, newer: bool
     with pytest.raises(StorageError):
         Storage(path)
     assert path.read_bytes() == before
-
-
-def test_csv_export(tmp_path: Path) -> None:
-    storage, table = open_new(tmp_path)
-    name, sex = by_label(table, "Имя"), by_label(table, "Пол")
-    table.set_cell((table.rows[0].id, name), Cell('Анна; "Нюра"'))
-    table.set_cell((table.rows[2].id, name), Cell("=1+1"))
-    table.set_cell((table.rows[2].id, sex), Cell("Ж"))
-    assert formula_like_cells(table) == 1
-    for protect, expected in ((False, "=1+1"), (True, "'=1+1")):
-        export_csv(table, tmp_path / "out.csv", protect)
-        with open(tmp_path / "out.csv", encoding="utf-8-sig", newline="") as file:
-            header, *rows = csv.DictReader(file, delimiter=";").fieldnames or [], *csv.reader(file, delimiter=";")
-        assert header[0] == "№" and [row[header.index("Имя")] for row in rows] == ['Анна; "Нюра"', expected]
-        assert rows[1][header.index("№")] == "3" and rows[1][header.index("№ Ж")] == "1"
-    storage.close()
 
 
 def test_glossaries(tmp_path: Path) -> None:

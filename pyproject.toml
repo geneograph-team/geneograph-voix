@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.3",
     "onnx-asr==0.13.0", # The search uses its private parts, so the version is exact.
     "onnxruntime==1.26.*", # Matches the later GPU build, which needs CUDA 12 drivers.
+    "openpyxl==3.1.5",
     "pyside6-essentials==6.12.*",
     "sounddevice>=0.5.6",
 ]
@@ -17,7 +18,13 @@ dependencies = [
 voix = "voix.__main__:main"
 
 [dependency-groups]
-dev = ["pyright>=1.1.400", "pytest>=9", "pytest-qt>=4.5", "ruff>=0.14"]
+dev = [
+    "pyinstaller==6.22.3",
+    "pyright>=1.1.400",
+    "pytest>=9",
+    "pytest-qt>=4.5",
+    "ruff>=0.14",
+]
 
 [build-system]
 requires = ["uv_build>=0.9"]

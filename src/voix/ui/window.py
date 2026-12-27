@@ -3,6 +3,7 @@
 import json
 import time
 from collections.abc import Callable, Iterable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,11 +41,14 @@ from PySide6.QtWidgets import (
 from voix import numbers
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
+from voix.exchange import formula_like_cells, read, write_csv, write_excel
 from voix.learning import Learning
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
-from voix.storage import Storage, export_csv, formula_like_cells
+from voix.storage import Storage
 from voix.tables import Column, Key, default_columns, new_id
+from voix.templates import fresh, ready_made
 from voix.ui.columns import ColumnDialog
+from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
@@ -130,9 +134,7 @@ class Window(QMainWindow):
         self._build()
         self._apply_theme()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme)
-        tables = [table.id for table in storage.tables() if not table.deleted]
-        last = storage.setting("table")
-        self.open_table(last if last in tables else tables[0] if tables else self._create(self.tr("Table 1")))
+        self._open_last()
         self.resize(1366, 768)
         self._attempt(self._restore_scan)
         if (folder := storage.setting("models")) and self._engine:
@@ -343,8 +345,15 @@ class Window(QMainWindow):
         menu.addAction(self.tr("New table…"), self._new_table)
         self._tables = menu.addMenu(self.tr("Open table"))
         self._tables.aboutToShow.connect(self._list_tables)
+        menu.addAction(self.tr("Tables and projects…"), self._all_tables)
         menu.addAction(self.tr("Rename table…"), self._rename)
-        menu.addAction(self.tr("Export to CSV…"), self._export)
+        menu.addAction(self.tr("Save columns as template…"), self._save_template)
+        menu.addSeparator()
+        menu.addAction(self.tr("Import from Excel or CSV…"), self._import)
+        menu.addAction(self.tr("Export to Excel or CSV…"), self._export)
+        menu.addAction(self.tr("Export only the columns…"), lambda: self._export(records=False))
+        menu.addAction(self.tr("Back up everything…"), self._back_up)
+        menu.addAction(self.tr("Restore a backup…"), self._restore)
         menu.addSeparator()
         self._microphones = menu.addMenu(self.tr("Microphone"))
         self._microphones.aboutToShow.connect(self._list_microphones)
@@ -489,11 +498,16 @@ class Window(QMainWindow):
 
     # Tables
 
-    def _create(self, name: str) -> str:
-        id = self._storage.create_table(name, default_columns())
-        if hasattr(self, "dictation"):
-            self._storage.copy_glossary_choices(self.dictation.table.id, id)
-        return id
+    def _project(self) -> str:
+        """The project of the open table."""
+        return next(table.project for table in self._storage.tables() if table.id == self.dictation.table.id)
+
+    def _open_last(self) -> None:
+        tables = [table.id for table in self._storage.tables() if not table.deleted]
+        last = self._storage.setting("table")
+        if last not in tables:
+            last = tables[0] if tables else self._storage.create_table(self.tr("Table 1"), default_columns())
+        self.open_table(last)
 
     def open_table(self, id: str) -> None:
         table = self._storage.open_table(id)
@@ -532,7 +546,13 @@ class Window(QMainWindow):
     def vocabulary(self, column: str) -> Vocabulary:
         if column not in self._vocabularies:
             used = self._storage.column_glossaries(column)
-            words = [word for list in self._storage.glossaries() if list.id in used for word in list.terms]
+            project = self._project()
+            words = [
+                word
+                for list in self._storage.glossaries()
+                if list.id in used and list.project in (None, project)
+                for word in list.terms
+            ]
             table = self.dictation.table
             if table.has_column(column):  # It may have been removed while its phrase waited.
                 words.extend(numbers.usual_words(table.column(column).kind))
@@ -551,9 +571,94 @@ class Window(QMainWindow):
         return True
 
     def _new_table(self) -> None:
-        name, accepted = QInputDialog.getText(self, self.tr("New table"), self.tr("Name"))
-        if accepted and name.strip():
-            self._attempt(lambda: self.open_table(self._create(name.strip())))
+        dialog = NewTableDialog(self, self._storage, self._storage.setting("template") or "")
+        if not dialog.exec():
+            return
+        name, template = dialog.name.text().strip(), dialog.chosen()
+
+        def create() -> None:
+            id = self._storage.create_table(
+                name, fresh(template.columns), project=self._project(), lists=template.lists
+            )
+            if not any(template.lists):
+                self._storage.copy_glossary_choices(self.dictation.table.id, id)
+            self._storage.set_setting("template", template.name)
+            self.open_table(id)
+
+        self._attempt(create)
+
+    def _all_tables(self) -> None:
+        dialog = TablesDialog(self, self._storage, self.dictation.table.id)
+        dialog.exec()
+
+        def go_on() -> None:
+            kept = [table for table in self._storage.tables() if not table.deleted]
+            table = self.dictation.table
+            if dialog.chosen and dialog.chosen != table.id:
+                self.open_table(dialog.chosen)
+            elif same := next((info for info in kept if info.id == table.id), None):
+                table.name = same.name
+                self._vocabularies.clear()  # Its project may have other glossary lists.
+                self.glossary.show_table(table)
+            else:  # The open table went to the trash.
+                self.open_table(
+                    kept[0].id if kept else self._storage.create_table(self.tr("Table 1"), default_columns())
+                )
+            self.refresh()
+
+        self._attempt(go_on)
+
+    def _save_template(self) -> None:
+        table = self.dictation.table
+        name = ask_name(self, self.tr("Save columns as template"), self._storage.setting("template") or table.name)
+        if not name:
+            return
+        if name.casefold() in (template.name.casefold() for template in ready_made()):
+            self.show_problem(self.tr("A ready-made template has this name. Choose another one."))
+            return
+        same = any(template.name.casefold() == name.casefold() for template in self._storage.templates())
+        details = self.tr("Tables made from it stay as they are.")
+        if same and not confirm(self, self.tr('Replace the template "%s"?') % name, details, self.tr("Replace")):
+            return
+        if self._attempt(lambda: self._storage.save_template(name, table.columns)):
+            self._attempt(lambda: self._storage.set_setting("template", name))
+            self.status.setText(self.tr('Template "%s" saved') % name)
+
+    def _import(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(
+            self, self.tr("Import from Excel or CSV"), "", self.tr("Tables (*.xlsx *.xlsm *.csv *.tsv *.txt)")
+        )
+        if name:
+            self._attempt(lambda: self.import_file(Path(name)))
+
+    def import_file(self, path: Path) -> None:
+        known = [*self.dictation.table.columns, *(column for ready in ready_made() for column in ready.columns)]
+        dialog = ImportDialog(self, path, read(path), known)
+        if dialog.exec():
+            found = dialog.result_table
+            title = dialog.name.text().strip() or path.stem
+            id = self._storage.create_table(title, found.columns, project=self._project(), records=found.records)
+            self._storage.copy_glossary_choices(self.dictation.table.id, id)
+            self.open_table(id)
+
+    def _back_up(self) -> None:
+        proposed = f"VoIx {datetime.now():%Y-%m-%d}.db"
+        name, _ = QFileDialog.getSaveFileName(
+            self, self.tr("Back up everything"), proposed, self.tr("VoIx backups (*.db)")
+        )
+        if name and self._attempt(lambda: self._storage.back_up(Path(name))):
+            self.status.setText(self.tr("Backed up to %s") % name)
+
+    def _restore(self) -> None:
+        dialog = BackupsDialog(self, self._storage)
+        if dialog.exec() and dialog.chosen:
+            self.restore_backup(dialog.chosen)
+
+    def restore_backup(self, path: Path) -> None:
+        self._finish_dictation()  # What was said belongs to the present records, which are backed up.
+        if self._attempt(lambda: self._storage.restore(path)):
+            self._open_last()
+            self.status.setText(self.tr("The backup was restored"))
 
     def _list_tables(self) -> None:
         self._tables.clear()
@@ -570,14 +675,20 @@ class Window(QMainWindow):
             table.name = name.strip()
             self.refresh()
 
-    def _export(self) -> None:
+    def _export(self, records: bool = True) -> None:
         table = self.dictation.table
         safe = "".join("_" if letter in '<>:"/\\|?*' else letter for letter in table.name)
-        name, _ = QFileDialog.getSaveFileName(self, self.tr("Export to CSV"), f"{safe}.csv", "CSV (*.csv)")
+        name, _ = QFileDialog.getSaveFileName(
+            self, self.tr("Export to Excel or CSV"), f"{safe}.xlsx", "Excel (*.xlsx);;CSV (*.csv)"
+        )
         if not name:
             return
+        if Path(name).suffix.casefold() != ".csv":
+            if self._attempt(lambda: write_excel(table, Path(name), records)):
+                self.status.setText(self.tr("Exported to %s") % name)
+            return
         protect = False
-        if count := formula_like_cells(table):
+        if records and (count := formula_like_cells(table)):
             question = QMessageBox(self)
             question.setText(self.tr("%d cells begin like a spreadsheet formula, for example with = or -.") % count)
             question.setInformativeText(
@@ -592,7 +703,7 @@ class Window(QMainWindow):
             if question.clickedButton() not in (protected, exact):
                 return
             protect = question.clickedButton() is protected
-        if self._attempt(lambda: export_csv(table, Path(name), protect)):
+        if self._attempt(lambda: write_csv(table, Path(name), protect, records)):
             self.status.setText(self.tr("Exported to %s") % name)
 
     def _resized(self, index: int, _: int, width: int) -> None:
@@ -630,6 +741,11 @@ class Window(QMainWindow):
             self.tr("Move right"), lambda: self._attempt(lambda: table.move_column(column.id, index + 1))
         )
         right.setEnabled(index < len(table.columns) - 1)
+        menu.addSeparator()
+        menu.addAction(self.tr("Sort rows ascending"), lambda: self._attempt(lambda: table.sort(column.id)))
+        menu.addAction(self.tr("Sort rows descending"), lambda: self._attempt(lambda: table.sort(column.id, True)))
+        menu.addSeparator()
+        menu.addAction(self.tr("Usual width"), lambda: self.grid.setColumnWidth(index, Column("", "").width))
         menu.addAction(self.tr("Remove column"), lambda: self._remove_column(column))
 
     def _add_column(self, index: int) -> None:
@@ -644,15 +760,9 @@ class Window(QMainWindow):
     def _remove_column(self, column: Column) -> None:
         table = self.dictation.table
         if count := table.filled(column.id):
-            question = QMessageBox(self)
-            question.setText(self.tr('"%s" has values in %d rows.') % (column.label, count))
-            question.setInformativeText(
-                self.tr("They are removed with it. Ctrl+Z brings them back until you close VoIx.")
-            )
-            remove = question.addButton(self.tr("Remove column"), QMessageBox.ButtonRole.DestructiveRole)
-            question.addButton(QMessageBox.StandardButton.Cancel)
-            question.exec()
-            if question.clickedButton() is not remove:
+            text = self.tr('"%s" has values in %d rows.') % (column.label, count)
+            details = self.tr("They are removed with it. Ctrl+Z brings them back until you close VoIx.")
+            if not confirm(self, text, details, self.tr("Remove column")):
                 return
         self._attempt(lambda: table.remove_column(column.id, self._storage.column_glossaries(column.id)))
 

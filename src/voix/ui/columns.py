@@ -3,7 +3,17 @@
 from collections.abc import Callable
 from dataclasses import replace
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from voix.tables import Column, Kind
 
@@ -32,6 +42,9 @@ class ColumnDialog(QDialog):
         self._kinds = [kind for kind, _ in kinds]
         self.kind.addItems([text for _, text in kinds])
         self.kind.setCurrentIndex(self._kinds.index(column.kind))
+        self.start = QSpinBox()
+        self.start.setRange(0, 999_999)
+        self.start.setValue(column.start)
         self.append = QCheckBox(self.tr("Takes several phrases, until I press Enter"))
         self.append.setChecked(column.append)
         self.dictate = QCheckBox(self.tr("Dictation stops here"))
@@ -54,6 +67,7 @@ class ColumnDialog(QDialog):
         form.addRow(self.tr("Name"), self.label)
         form.addRow(self.tr("Type"), self.kind)
         form.addRow("", self.about)
+        form.addRow(self.tr("Counts from"), self.start)
         form.addRow("", self.append)
         form.addRow("", self.dictate)
         form.addRow("", self.problem)
@@ -67,6 +81,7 @@ class ColumnDialog(QDialog):
             self._column,
             label=self.label.text().strip(),
             kind=kind,
+            start=self.start.value() if self.start.isEnabled() else 1,
             append=self.append.isEnabled() and self.append.isChecked(),
             dictate=self.dictate.isEnabled() and self.dictate.isChecked(),
         )
@@ -76,6 +91,7 @@ class ColumnDialog(QDialog):
         counter = replace(self._column, kind=kind).counter
         self.append.setEnabled(kind in ("text", "name"))
         self.dictate.setEnabled(not counter)
+        self.start.setEnabled(counter)
         self.about.setText(
             {
                 "name": self.tr("Every word starts with a capital letter."),

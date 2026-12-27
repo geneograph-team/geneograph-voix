@@ -1,21 +1,22 @@
 from collections import deque
 from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from voix.dictation import Answer
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
-from voix.tables import Cell, Key
+from voix.tables import Cell, Key, default_columns
 from voix.ui.columns import ColumnDialog
+from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
 from voix.ui.window import Window
 
 Keys = Qt.Key
@@ -83,6 +84,12 @@ def app(qtbot: QtBot, tmp_path: Path) -> Generator[App]:
     app.window.grid.setFocus()
     yield app
     app.close()
+
+
+def second(app: App) -> str:
+    id = app.storage.create_table("Second", default_columns())
+    app.storage.copy_glossary_choices(app.table.id, id)
+    return id
 
 
 def editor(app: App) -> QLineEdit | None:
@@ -183,7 +190,7 @@ def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, tmp
     assert app.window.vocabulary(surname).knows("вережников")
 
     first = app.table.id
-    app.window.open_table(app.window._create("Second"))  # pyright: ignore[reportPrivateUsage]
+    app.window.open_table(second(app))
     assert app.table.id != first and app.window.vocabulary(app.cell(0, "Фамилия")[1]).knows("вережников")
 
 
@@ -328,3 +335,117 @@ def test_columns_are_changed_in_the_window(app: App, monkeypatch: pytest.MonkeyP
     assert window.grid.currentIndex().isValid() and window.dictation.current[1] != age[1]
     app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert labels()[0] == "Возраст" and app.table.text(age) == "45" and header.sectionSize(0) == 222
+
+
+def answer_boxes(monkeypatch: pytest.MonkeyPatch, wanted: str) -> list[str]:
+    """Press the button with this text in every question. Returns the questions."""
+    asked: list[str] = []
+
+    def press(box: QMessageBox) -> int:
+        asked.append(box.text())
+        next(button for button in box.buttons() if button.text() == wanted).click()
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", press)
+    return asked
+
+
+def test_new_table_from_own_and_ready_made_templates(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    window: Any = app.window
+    app.table.remove_column(app.cell(0, "Восприемники")[1])
+    app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
+    columns = [column.label for column in app.table.columns]
+    monkeypatch.setattr("voix.ui.window.ask_name", lambda *_: "births")  # pyright: ignore
+    window._save_template()
+    assert app.storage.templates() == [] and "ready-made" in window.status.text()
+    monkeypatch.setattr("voix.ui.window.ask_name", lambda *_: "Мои крещения")  # pyright: ignore
+    window._save_template()
+
+    def make(name: str, template: str) -> None:
+        def run(dialog: NewTableDialog) -> int:
+            assert dialog.template.currentText() == "Мои крещения"  # The one used last.
+            dialog.name.setText(name)
+            dialog.template.setCurrentIndex(dialog.template.findText(template))
+            assert dialog.remove.isEnabled() == (template == "Мои крещения")
+            return 1
+
+        monkeypatch.setattr(NewTableDialog, "exec", run)
+        window._new_table()
+
+    make("Приход", "Мои крещения")
+    assert app.table.name == "Приход" and [column.label for column in app.table.columns] == columns
+    assert app.table.used_rows() == 0
+    make("Браки", "Marriages")
+    assert "Невеста" in [column.label for column in app.table.columns]
+    app.press(Keys.Key_F1)
+    app.say("двенадцатое марта тысяча восемьсот сорок седьмого года")
+    app.say("иван", "и ван")
+    assert app.table.text(app.cell(0, "Дата")) == "12.03.1847" and app.table.text(app.cell(0, "Жених")) == "Иван"
+    app.go(0, "Дата")
+    app.window.dictation.select(app.cell(0, "Возраст жениха"))
+    app.say("сорок пять", "сорок шесть", lead=0.5)
+    assert app.choices() == ["45", "46", "сорок пять"] and app.table.cell(app.cell(0, "Возраст жениха")).marked
+    app.press(Keys.Key_3, Qt.KeyboardModifier.AltModifier)
+    assert app.table.text(app.cell(0, "Возраст жениха")) == "сорок пять"
+
+
+def test_tables_dialog_moves_deletes_and_restores(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = app.table.id
+    app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
+    window: Any = app.window
+    window.open_table(second(app))
+    dialog = TablesDialog(window, app.storage, first)
+    parts: Any = dialog
+    names = iter(["Приход", "Прихожане"])
+    monkeypatch.setattr("voix.ui.dialogs.ask_name", lambda *_: next(names))  # pyright: ignore
+    parts._new_project()
+    dialog.fill(first)
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *_: ("Приход", True))  # pyright: ignore
+    parts._move()
+    parts._rename()
+    info = next(table for table in app.storage.tables() if table.id == first)
+    assert info.name == "Прихожане" and info.project == app.storage.projects()[1][0]
+    dialog.fill(info.project)
+    parts._delete()
+    assert dialog.problem.text() and len(app.storage.projects()) == 2
+
+    dialog.fill(first)
+    parts._delete()
+    assert not dialog.open_button.isEnabled() and dialog.restore.isEnabled()
+    parts._restore()
+    parts._delete()
+    asked = answer_boxes(monkeypatch, "Delete for good")
+    parts._delete()
+    assert "1 records" in asked[0] and [table.name for table in app.storage.tables()] == ["Second"]
+
+    def trash_open(dialog: TablesDialog) -> int:
+        cast(Any, dialog)._delete()
+        return 0
+
+    monkeypatch.setattr(TablesDialog, "exec", trash_open)
+    window._all_tables()
+    assert app.table.name == "Table 1" and window.isVisible()
+
+
+def test_import_sort_and_restore_in_the_window(app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    window: Any = app.window
+    file = tmp_path / "Ревизия.csv"
+    file.write_text("№;Имя;Год\n1;Марфа;1850\n2;Анна;1795\n", "utf-8")
+    monkeypatch.setattr(ImportDialog, "exec", lambda _: 1)  # pyright: ignore
+    window.import_file(file)
+    assert app.table.name == "Ревизия" and [c.kind for c in app.table.columns] == ["row_number", "name", "text"]
+    app.go(0, "Имя")
+    here = window.dictation.current
+    app.table.sort(app.cell(0, "Имя")[1])
+    assert [app.table.text(app.cell(row, "Имя")) for row in (0, 1)] == ["Анна", "Марфа"]
+    assert window.dictation.current == here == app.cell(1, "Имя")
+    assert window.grid.currentIndex().row() == 1 and window.grid.grid_model.data(window.grid.currentIndex()) == "Марфа"
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert window.grid.currentIndex().row() == 0
+
+    app.storage.back_up(tmp_path / "mine.db")
+    app.table.set_cell(here, Cell("Лука"))
+    window.restore_backup(tmp_path / "mine.db")
+    assert app.table.name == "Ревизия" and app.table.text(app.cell(0, "Имя")) == "Марфа"
+    window.restore_backup(tmp_path / "missing.db")
+    assert "backup" in window.status.text() and app.table.text(app.cell(0, "Имя")) == "Марфа"
