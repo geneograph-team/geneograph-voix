@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from voix.language import tr
 from voix.storage import Glossary, Storage, read_test_build_glossaries
 from voix.tables import Table
 from voix.ui.dialogs import confirm
@@ -35,47 +36,47 @@ class GlossaryPanel(QWidget):
         self._storage = storage
         self._glossaries: list[Glossary] = []
         self._project = ""
-        title = QLabel(self.tr("Glossary"))
+        title = QLabel(tr("Glossary"))
         title.setObjectName("title")
-        close = QPushButton(self.tr("Close"))
+        close = QPushButton(tr("Close"))
         close.clicked.connect(self.hide)
         about = QLabel(
-            self.tr("Words from the ticked lists help the engine choose between similar names. Text is never replaced.")
+            tr("Words from the ticked lists help the engine choose between similar names. Text is never replaced.")
         )
         about.setObjectName("small")
         about.setWordWrap(True)
-        self.learn = QCheckBox(self.tr("Learn names I approve"))
+        self.learn = QCheckBox(tr("Learn names I approve"))
         self.learn.setToolTip(
-            self.tr("Names you type, pick from the guesses or accept with Enter are added to a list for their column.")
+            tr("Names you type, pick from the guesses or accept with Enter are added to a list for their column.")
         )
         self.learn.setChecked(storage.setting("learn") == "yes")
         self.learn.toggled.connect(self._switch_learning)
         self.column = QComboBox()
-        self.column.setAccessibleName(self.tr("Column"))
+        self.column.setAccessibleName(tr("Column"))
         self.column.currentIndexChanged.connect(self._show_lists)
         self.lists = QListWidget()
-        self.lists.setAccessibleName(self.tr("Lists"))
+        self.lists.setAccessibleName(tr("Lists"))
         self.lists.itemChanged.connect(self._ticked)
         self.lists.currentRowChanged.connect(self._show_words)
-        self.only_here = QCheckBox(self.tr("Only in this project"))
+        self.only_here = QCheckBox(tr("Only in this project"))
         self.only_here.toggled.connect(self._limit)
-        self.remove_list = QPushButton(self.tr("Delete list"))
+        self.remove_list = QPushButton(tr("Delete list"))
         self.remove_list.clicked.connect(self._remove_list)
         self.words = QListWidget()
-        self.words.setAccessibleName(self.tr("Words"))
+        self.words.setAccessibleName(tr("Words"))
         self.word = QLineEdit()
-        self.word.setPlaceholderText(self.tr("New word"))
+        self.word.setPlaceholderText(tr("New word"))
         self.word.returnPressed.connect(self._add_word)
-        add = QPushButton(self.tr("Add"))
+        add = QPushButton(tr("Add"))
         add.clicked.connect(self._add_word)
-        self.remove = QPushButton(self.tr("Remove word"))
+        self.remove = QPushButton(tr("Remove word"))
         self.remove.clicked.connect(self._remove_word)
         self.new_list = QLineEdit()
-        self.new_list.setPlaceholderText(self.tr("New list"))
+        self.new_list.setPlaceholderText(tr("New list"))
         self.new_list.returnPressed.connect(self._add_list)
-        create = QPushButton(self.tr("Create"))
+        create = QPushButton(tr("Create"))
         create.clicked.connect(self._add_list)
-        load = QPushButton(self.tr("Load lists from the earlier VoIx…"))
+        load = QPushButton(tr("Load lists from the earlier VoIx…"))
         load.clicked.connect(self._choose_file)
 
         layout = QVBoxLayout(self)
@@ -85,7 +86,8 @@ class GlossaryPanel(QWidget):
         layout.addWidget(self.column)
         layout.addWidget(self.lists, 2)
         layout.addLayout(self._row(self.new_list, create))
-        layout.addLayout(self._row(self.only_here, self.remove_list))
+        layout.addWidget(self.only_here)
+        layout.addWidget(self.remove_list)
         layout.addWidget(self.words, 3)
         layout.addLayout(self._row(self.word, add))
         layout.addWidget(self.remove)
@@ -103,7 +105,7 @@ class GlossaryPanel(QWidget):
         self.column.clear()
         for column in table.columns:
             if not column.counter:
-                self.column.addItem(self.tr("Column: %s") % column.label, column.id)
+                self.column.addItem(tr("Column: %s") % column.label, column.id)
         self.column.blockSignals(False)
         self._show_lists()
 
@@ -156,10 +158,8 @@ class GlossaryPanel(QWidget):
 
     def _remove_list(self) -> None:
         glossary = self._current()
-        details = self.tr("Its words no longer help in any table. Your records stay as they are.")
-        if glossary and confirm(
-            self, self.tr('Delete the list "%s"?') % glossary.name, details, self.tr("Delete list")
-        ):
+        details = tr("Its words no longer help in any table. Your records stay as they are.")
+        if glossary and confirm(self, tr('Delete the list "%s"?') % glossary.name, details, tr("Delete list")):
             self._attempt(lambda: self._storage.remove_glossary(glossary.id))
 
     def _attempt(self, action: Callable[[], None]) -> None:
@@ -192,7 +192,7 @@ class GlossaryPanel(QWidget):
             self.new_list.clear()
 
     def _choose_file(self) -> None:
-        name, _ = QFileDialog.getOpenFileName(self, self.tr("Choose glossaries.json"), "", "glossaries.json (*.json)")
+        name, _ = QFileDialog.getOpenFileName(self, tr("Choose glossaries.json"), "", "glossaries.json (*.json)")
         if name:
             self.load(Path(name))
 

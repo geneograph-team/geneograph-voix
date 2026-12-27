@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable
 
+from voix.language import variants
 from voix.recognition import Vocabulary
 from voix.storage import Storage
 from voix.tables import Key, Table
@@ -56,4 +57,7 @@ class Learning:
         return cell is None or cell.marked or word not in re.findall(r"\w+", cell.text)
 
     def _list(self, label: str) -> str:
-        return f"Approved: {label}"
+        """The list may have been made in another interface language."""
+        names = [name % label for name in variants("Approved: %s")]
+        known = {glossary.name for glossary in self._storage.glossaries()}
+        return next((name for name in names if name in known), names[0])

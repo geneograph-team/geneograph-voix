@@ -6,6 +6,8 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import uuid4
 
+from voix.language import tr
+
 type Kind = Literal["text", "name", "date", "number", "sex", "row_number", "male_number", "female_number"]
 type Key = tuple[str, str]  # Row ID and column ID.
 
@@ -162,14 +164,14 @@ def check_columns(columns: Sequence[Column]) -> None:
     """Raises with the reason if a table could not work with these columns."""
     labels = [column.label.strip().casefold() for column in columns]
     if not all(labels):
-        raise ValueError("A column needs a name.")
+        raise ValueError(tr("A column needs a name."))
     if len(set(labels)) < len(labels):
-        raise ValueError("Another column already has this name.")
+        raise ValueError(tr("Another column already has this name."))
     single = [column.kind for column in columns if column.kind == "sex" or column.counter]
     if len(set(single)) < len(single):
-        raise ValueError("A table can have only one sex column and one counter of each kind.")
+        raise ValueError(tr("A table can have only one sex column and one counter of each kind."))
     if not any(column.dictate and not column.counter for column in columns):
-        raise ValueError("At least one column must be filled by dictation.")
+        raise ValueError(tr("At least one column must be filled by dictation."))
 
 
 type SortKey = tuple[int, tuple[int, ...], str]
@@ -284,7 +286,7 @@ class Table:
         steps: list[Step] = []
         for key, after in cells.items():
             if self._columns[key[1]].counter or key[0] not in self._indexes:
-                raise ValueError("This cell cannot be edited")
+                raise ValueError(tr("This cell cannot be edited"))
             if after is not None and not after.text:
                 after = None
             before = self.cell(key)
@@ -338,7 +340,7 @@ class Table:
         before = self._columns[column.id]
         check_columns([column if other.id == column.id else other for other in self.columns])
         if column.counter and not before.counter and self.filled(column.id):
-            raise ValueError("This column has values, which a counter would hide.")
+            raise ValueError(tr("This column has values, which a counter would hide."))
         if before != column:
             self._do([ChangeColumn(before, column)], None)
 

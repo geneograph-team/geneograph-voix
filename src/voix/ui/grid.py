@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from voix.dictation import Dictation
+from voix.language import tr
 from voix.tables import Cell, InsertRow, Key, RemoveRow, SetCell, Step, Table
 from voix.ui.palette import LIGHT, Palette
 
@@ -71,7 +72,7 @@ class GridModel(QAbstractTableModel):
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         if role == Role.AccessibleTextRole:
             cell = self.table.cell(self.key(index))
-            return self.table.text(self.key(index)) + (self.tr(", not sure") if cell and cell.marked else "")
+            return self.table.text(self.key(index)) + (tr(", not sure") if cell and cell.marked else "")
         return None
 
     def headerData(self, section: int, orientation: Qt.Orientation, role: int = Role.DisplayRole) -> Any:
@@ -221,7 +222,7 @@ class Grid(QTableView):
         self.horizontalHeader().setSectionsMovable(True)
         self.horizontalHeader().sectionMoved.connect(self._dragged)
         self.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.setAccessibleName(self.tr("Table"))
+        self.setAccessibleName(tr("Table"))
 
     def show_table(self, dictation: Dictation) -> None:
         old = self.model()

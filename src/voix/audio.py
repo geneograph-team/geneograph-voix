@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from voix.language import tr
 from voix.recognition import RATE, Samples
 
 FRAME = 512  # The detector works on 32 ms at a time.
@@ -141,7 +142,7 @@ def _open_microphone(name: str | None, receive: Callable[[Samples], None]) -> An
             if d["name"] == name and d["hostapi"] == api and d["max_input_channels"] > 0
         ]
         if not found:
-            raise RuntimeError(f"“{name}” is not connected.")
+            raise RuntimeError(tr("“%s” is not connected.") % name)
         device = found[0]
     return sound.InputStream(
         samplerate=RATE, channels=1, dtype="float32", device=device, blocksize=FRAME, callback=callback
@@ -233,7 +234,7 @@ class Listener:
                     self._events.level(session, loudest)
                     loudest, count = 0.0, 0
         except Exception as error:
-            failure = f"Listening failed: {error}"
+            failure = tr("Listening failed: %s") % error
         finally:
             if stream is not None:
                 stream.close()

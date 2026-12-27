@@ -1,18 +1,20 @@
 """The main window: one toolbar, the scan, the table and the glossary panel."""
 
 import json
+import sys
 import time
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
     QCloseEvent,
     QColor,
+    QDesktopServices,
     QGuiApplication,
     QIcon,
     QKeySequence,
@@ -38,10 +40,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from voix import numbers
+from voix import language, numbers, updates
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.exchange import formula_like_cells, read, write_csv, write_excel
+from voix.language import LANGUAGES, tr
 from voix.learning import Learning
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
@@ -55,6 +58,7 @@ from voix.ui.palette import DARK, LIGHT, qt_palette, style
 from voix.ui.viewer import STEP, Viewer
 
 CLOSING_SECONDS = 5
+SIZES = {"large": 1.15, "very large": 1.3}
 TABLE, BESIDE, ABOVE = "table", "beside", "above"  # Where the scan is: nowhere, beside or above the table.
 
 
@@ -111,7 +115,7 @@ class NoMicrophone:
     """Stands in until the speech models are loaded."""
 
     def start(self, session: int, microphone: str | None) -> None:
-        raise RuntimeError("The speech models are not loaded.")
+        raise RuntimeError(tr("The speech models are not loaded."))
 
     def stop(self) -> None: ...
 
@@ -119,6 +123,7 @@ class NoMicrophone:
 
 
 class Window(QMainWindow):
+    rebuild = Signal()  # The language or text size changed. The owner replaces the window.
     dictation: Dictation
 
     def __init__(self, storage: Storage, recognizer: Recognizer | None = None) -> None:
@@ -131,33 +136,38 @@ class Window(QMainWindow):
         self._loading = False
         self._vocabularies: dict[str, Vocabulary] = {}
         self._message = ""
+        self._scale = SIZES.get(storage.setting("size") or "", 1.0)
         self._build()
         self._apply_theme()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme)
         self._open_last()
         self.resize(1366, 768)
+        if place := storage.setting("window"):
+            self.restoreGeometry(QByteArray.fromBase64(place.encode()))
         self._attempt(self._restore_scan)
-        if (folder := storage.setting("models")) and self._engine:
-            self.load_models(Path(folder))
+        if self._engine and (folder := self._models_folder()):
+            self.load_models(folder)
+        if storage.setting("updates") == "yes":
+            updates.check(self._post, lambda found: self._show_update(found, quiet=True))
 
     # Building
 
     def _build(self) -> None:
         self.listen = QPushButton()
         self.listen.setObjectName("listen")
-        self.listen.setFixedSize(150, 40)
+        self.listen.setFixedSize(round(150 * self._scale), round(40 * self._scale))
         self.listen.clicked.connect(self.toggle_listening)
         self.level = QProgressBar()
         self.level.setRange(0, 100)
         self.level.setTextVisible(False)
-        self.level.setFixedWidth(150)
-        self.level.setAccessibleName(self.tr("Sound level"))
+        self.level.setFixedWidth(round(150 * self._scale))
+        self.level.setAccessibleName(tr("Sound level"))
         listening = QVBoxLayout()
         listening.setSpacing(3)
         listening.addWidget(self.listen)
         listening.addWidget(self.level)
 
-        self.where_title, self.where = QLabel(self.tr("Current cell")), QLabel()
+        self.where_title, self.where = QLabel(tr("Current cell")), QLabel()
         self.where_title.setObjectName("small")
         self.where.setObjectName("title")
         self.where.setMinimumWidth(140)
@@ -193,16 +203,16 @@ class Window(QMainWindow):
         self.check.setObjectName("check")
         self.check.clicked.connect(self._check)
         self.undo = QPushButton("↶")
-        self.undo.setToolTip(self.tr("Undo (Ctrl+Z)"))
-        self.undo.setAccessibleName(self.tr("Undo"))
+        self.undo.setToolTip(tr("Undo (Ctrl+Z)"))
+        self.undo.setAccessibleName(tr("Undo"))
         self.undo.clicked.connect(self._undo)
         self.layouts: dict[str, QPushButton] = {}
         layouts = QHBoxLayout()
         layouts.setSpacing(3)
         for name, tip in (
-            (BESIDE, self.tr("Scan beside the table")),
-            (ABOVE, self.tr("Scan above the table")),
-            (TABLE, self.tr("Table only")),
+            (BESIDE, tr("Scan beside the table")),
+            (ABOVE, tr("Scan above the table")),
+            (TABLE, tr("Table only")),
         ):
             button = QPushButton()
             button.setObjectName("tool")
@@ -213,10 +223,10 @@ class Window(QMainWindow):
             button.clicked.connect(lambda _=False, n=name: self._choose_layout(n))
             self.layouts[name] = button
             layouts.addWidget(button)
-        self.glossary_button = QPushButton(self.tr("Glossary"))
+        self.glossary_button = QPushButton(tr("Glossary"))
         self.glossary_button.clicked.connect(self._toggle_glossary)
         more = QPushButton("•••")
-        more.setAccessibleName(self.tr("More"))
+        more.setAccessibleName(tr("More"))
         more.setMenu(self._menu())
 
         toolbar = QWidget()
@@ -245,6 +255,7 @@ class Window(QMainWindow):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
 
         self.grid = Grid()
+        self.grid.verticalHeader().setDefaultSectionSize(round(33 * self._scale))
         self.grid.problem.connect(self.show_problem)
         self.grid.editing.connect(self._editing)
         self.grid.approved.connect(self._approved)
@@ -257,6 +268,7 @@ class Window(QMainWindow):
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._row_menu)
         self.glossary = GlossaryPanel(self._storage)
+        self.glossary.setFixedWidth(round(310 * self._scale))
         self.glossary.problem.connect(self.show_problem)
         self.glossary.changed.connect(self._vocabularies.clear)
         self.glossary.hide()
@@ -285,13 +297,13 @@ class Window(QMainWindow):
         foot.setSpacing(20)
         foot.addWidget(self.records)
         foot.addWidget(self.to_check)
-        add = QPushButton(self.tr("+ Row"))
+        add = QPushButton(tr("+ Row"))
         add.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         add.clicked.connect(
             lambda: self._attempt(lambda: self.dictation.table.insert_rows(len(self.dictation.table.rows)))
         )
         foot.addWidget(add)
-        add_column = QPushButton(self.tr("+ Column"))
+        add_column = QPushButton(tr("+ Column"))
         add_column.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         add_column.clicked.connect(lambda: self._add_column(len(self.dictation.table.columns)))
         foot.addWidget(add_column)
@@ -342,37 +354,55 @@ class Window(QMainWindow):
 
     def _menu(self) -> QMenu:
         menu = QMenu(self)
-        menu.addAction(self.tr("New table…"), self._new_table)
-        self._tables = menu.addMenu(self.tr("Open table"))
+        menu.addAction(tr("New table…"), self._new_table)
+        self._tables = menu.addMenu(tr("Open table"))
         self._tables.aboutToShow.connect(self._list_tables)
-        menu.addAction(self.tr("Tables and projects…"), self._all_tables)
-        menu.addAction(self.tr("Rename table…"), self._rename)
-        menu.addAction(self.tr("Save columns as template…"), self._save_template)
+        menu.addAction(tr("Tables and projects…"), self._all_tables)
+        menu.addAction(tr("Rename table…"), self._rename)
+        menu.addAction(tr("Save columns as template…"), self._save_template)
         menu.addSeparator()
-        menu.addAction(self.tr("Import from Excel or CSV…"), self._import)
-        menu.addAction(self.tr("Export to Excel or CSV…"), self._export)
-        menu.addAction(self.tr("Export only the columns…"), lambda: self._export(records=False))
-        menu.addAction(self.tr("Back up everything…"), self._back_up)
-        menu.addAction(self.tr("Restore a backup…"), self._restore)
+        menu.addAction(tr("Import from Excel or CSV…"), self._import)
+        menu.addAction(tr("Export to Excel or CSV…"), self._export)
+        menu.addAction(tr("Export only the columns…"), lambda: self._export(records=False))
+        menu.addAction(tr("Back up everything…"), self._back_up)
+        menu.addAction(tr("Restore a backup…"), self._restore)
         menu.addSeparator()
-        self._microphones = menu.addMenu(self.tr("Microphone"))
+        self._microphones = menu.addMenu(tr("Microphone"))
         self._microphones.aboutToShow.connect(self._list_microphones)
-        menu.addAction(self.tr("Speech models folder…"), self.choose_models)
+        menu.addAction(tr("Speech models folder…"), self.choose_models)
         menu.addSeparator()
-        hints = menu.addMenu(self.tr("Glossary strength"))
+        hints = menu.addMenu(tr("Glossary strength"))
         self._add_choices(
             hints,
-            (("normal", self.tr("Normal")), ("strong", self.tr("Strong: fixes more names, may change a correct one"))),
+            (("normal", tr("Normal")), ("strong", tr("Strong: fixes more names, may change a correct one"))),
             self._storage.setting("hints") or "normal",
             self._choose_hints,
         )
-        themes = menu.addMenu(self.tr("Theme"))
+        languages = menu.addMenu(tr("Language"))
+        self._add_choices(
+            languages, LANGUAGES.items(), language.current(), lambda value: self._choose_and_rebuild("language", value)
+        )
+        sizes = menu.addMenu(tr("Text size"))
+        self._add_choices(
+            sizes,
+            (("usual", tr("Usual")), ("large", tr("Large")), ("very large", tr("Very large"))),
+            self._storage.setting("size") or "usual",
+            lambda value: self._choose_and_rebuild("size", value),
+        )
+        themes = menu.addMenu(tr("Theme"))
         self._add_choices(
             themes,
-            (("system", self.tr("System")), ("light", self.tr("Light")), ("dark", self.tr("Dark"))),
+            (("system", tr("System")), ("light", tr("Light")), ("dark", tr("Dark"))),
             self._storage.setting("theme") or "system",
             self._choose_theme,
         )
+        menu.addSeparator()
+        menu.addAction(tr("Check for updates now"), lambda: updates.check(self._post, self._show_update))
+        always = menu.addAction(tr("Check for updates at each start"))
+        always.setCheckable(True)
+        always.setChecked(self._storage.setting("updates") == "yes")
+        always.toggled.connect(self._switch_updates)
+        menu.addAction(tr("About VoIx"), self._about)
         return menu
 
     def _add_choices(
@@ -401,16 +431,16 @@ class Window(QMainWindow):
         dictation.keep_position()
         listening, checking = dictation.listening, dictation.checking is not None
         if self._loading:
-            text = self.tr("Loading speech…")
+            text = tr("Loading speech…")
         elif listening:
-            text = self.tr("Hearing you") if dictation.hearing else self.tr("Listening")
+            text = tr("Hearing you") if dictation.hearing else tr("Listening")
         elif checking:
-            text = self.tr("Checking")
+            text = tr("Checking")
         else:
-            text = self.tr("Start listening")
+            text = tr("Start listening")
         self.listen.setText(f"{text}  F1")
         self.listen.setEnabled(not self._loading)
-        self.listen.setToolTip(self.tr("Pause") if listening else self.tr("Go on") if checking else "")
+        self.listen.setToolTip(tr("Pause") if listening else tr("Go on") if checking else "")
         self._mark(self.listen, "start", not listening and not checking)
         if not listening:
             self.level.setValue(0)
@@ -418,15 +448,15 @@ class Window(QMainWindow):
         self.where.setText(self._place(dictation.current))
         key, last = dictation.fixing, dictation.last
         cell = table.cell(key) if key else None
-        note, choices, warning = self.tr("Last heard"), (), False
+        note, choices, warning = tr("Last heard"), (), False
         if last and last.problem:
             note = f"{self._place(last.key)}: {last.problem}"
             choices, warning = (last.text,) if last.text else (), True
         elif key and cell:
-            note = self.tr("Last heard: %s") % self._place(key)
+            note = tr("Last heard: %s") % self._place(key)
             choices, warning = cell.alternatives or (cell.text,), cell.marked
             if cell.marked:
-                note += self.tr(" · not sure, pick with Alt+number")
+                note += tr(" · not sure, pick with Alt+number")
         self.heard.setText(note)
         self._mark(self.heard, "warning", warning)
         measure = self.guesses[0].fontMetrics().horizontalAdvance
@@ -447,15 +477,13 @@ class Window(QMainWindow):
         marked = len(table.marked())
         self.check.setEnabled(marked > 0)
         self.check.setText(
-            (self.tr("Skip (%d left)  F8") if checking else self.tr("Check %d  F8")) % marked
-            if marked
-            else self.tr("All checked")
+            (tr("Skip (%d left)  F8") if checking else tr("Check %d  F8")) % marked if marked else tr("All checked")
         )
         self.undo.setEnabled(table.can_undo)
-        self.records.setText(self.tr("Records: %d of %d rows") % (table.used_rows(), len(table.rows)))
-        self.to_check.setText(self.tr("To check: %d") % marked)
+        self.records.setText(tr("Records: %d of %d rows") % (table.used_rows(), len(table.rows)))
+        self.to_check.setText(tr("To check: %d") % marked)
         problem = dictation.problem or self._message
-        self.status.setText(problem or self.tr("Saved on this computer"))
+        self.status.setText(problem or tr("Saved on this computer"))
         self._mark(self.status, "warning", bool(problem))
         self.setWindowTitle(f"{table.name} – GeneoGraph VoIx")
         self.grid.follow()
@@ -470,10 +498,10 @@ class Window(QMainWindow):
     def _place(self, key: Key) -> str:
         table = self.dictation.table
         if not table.has_column(key[1]):
-            return self.tr("Removed column")
+            return tr("Removed column")
         row = table.row_index(key[0])
         label = table.column(key[1]).label
-        return label if row is None else self.tr("%s, row %d") % (label, row + 1)
+        return label if row is None else tr("%s, row %d") % (label, row + 1)
 
     def _apply_theme(self, *_: Any) -> None:
         chosen = self._storage.setting("theme") or "system"
@@ -484,13 +512,49 @@ class Window(QMainWindow):
         )
         self.grid.colors = DARK if dark else LIGHT
         QApplication.setPalette(qt_palette(self.grid.colors))
-        self.setStyleSheet(style(self.grid.colors))
+        self.setStyleSheet(style(self.grid.colors, self._scale))
         for name, button in self.layouts.items():
             button.setIcon(layout_icon(name, self.grid.colors.text))
 
     def _choose_theme(self, value: str) -> None:
         self._attempt(lambda: self._storage.set_setting("theme", value))
         self._apply_theme()
+
+    def _choose_and_rebuild(self, setting: str, value: str) -> None:
+        if self._attempt(lambda: self._storage.set_setting(setting, value)):
+            self.rebuild.emit()
+
+    def _switch_updates(self, on: bool) -> None:
+        self._attempt(lambda: self._storage.set_setting("updates", "yes" if on else "no"))
+
+    def _show_update(self, found: str | Exception, quiet: bool = False) -> None:
+        if isinstance(found, Exception):
+            if not quiet:
+                self.show_problem(tr("Updates could not be checked: %s") % found)
+        elif updates.is_newer(found, updates.current_version()):
+            if confirm(
+                self,
+                tr("VoIx %s is available. Open its download page?") % found,
+                tr("Nothing is downloaded or installed by itself."),
+                tr("Open the page"),
+            ):
+                QDesktopServices.openUrl(QUrl(updates.PAGE))
+        elif not quiet:
+            self.status.setText(tr("This is the latest version"))
+
+    def _about(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle(tr("About VoIx"))
+        box.setText(f"<b>GeneoGraph VoIx</b><br>{tr('Version %s') % updates.current_version()}")
+        about = (
+            tr(
+                "Free and open-source software under the GPL-3.0 license. Your records and voice stay on this computer."
+            ),
+            tr("Speech recognition: GigaAM v4 by Sber. Speech detection: Silero VAD. Window: Qt."),
+        )
+        box.setInformativeText("\n\n".join(about))
+        box.addButton(tr("Close"), QMessageBox.ButtonRole.AcceptRole)
+        box.exec()
 
     def _choose_hints(self, value: str) -> None:
         self._attempt(lambda: self._storage.set_setting("hints", value))
@@ -506,7 +570,7 @@ class Window(QMainWindow):
         tables = [table.id for table in self._storage.tables() if not table.deleted]
         last = self._storage.setting("table")
         if last not in tables:
-            last = tables[0] if tables else self._storage.create_table(self.tr("Table 1"), default_columns())
+            last = tables[0] if tables else self._storage.create_table(tr("Table 1"), default_columns())
         self.open_table(last)
 
     def open_table(self, id: str) -> None:
@@ -601,32 +665,30 @@ class Window(QMainWindow):
                 self._vocabularies.clear()  # Its project may have other glossary lists.
                 self.glossary.show_table(table)
             else:  # The open table went to the trash.
-                self.open_table(
-                    kept[0].id if kept else self._storage.create_table(self.tr("Table 1"), default_columns())
-                )
+                self.open_table(kept[0].id if kept else self._storage.create_table(tr("Table 1"), default_columns()))
             self.refresh()
 
         self._attempt(go_on)
 
     def _save_template(self) -> None:
         table = self.dictation.table
-        name = ask_name(self, self.tr("Save columns as template"), self._storage.setting("template") or table.name)
+        name = ask_name(self, tr("Save columns as template"), self._storage.setting("template") or table.name)
         if not name:
             return
         if name.casefold() in (template.name.casefold() for template in ready_made()):
-            self.show_problem(self.tr("A ready-made template has this name. Choose another one."))
+            self.show_problem(tr("A ready-made template has this name. Choose another one."))
             return
         same = any(template.name.casefold() == name.casefold() for template in self._storage.templates())
-        details = self.tr("Tables made from it stay as they are.")
-        if same and not confirm(self, self.tr('Replace the template "%s"?') % name, details, self.tr("Replace")):
+        details = tr("Tables made from it stay as they are.")
+        if same and not confirm(self, tr('Replace the template "%s"?') % name, details, tr("Replace")):
             return
         if self._attempt(lambda: self._storage.save_template(name, table.columns)):
             self._attempt(lambda: self._storage.set_setting("template", name))
-            self.status.setText(self.tr('Template "%s" saved') % name)
+            self.status.setText(tr('Template "%s" saved') % name)
 
     def _import(self) -> None:
         name, _ = QFileDialog.getOpenFileName(
-            self, self.tr("Import from Excel or CSV"), "", self.tr("Tables (*.xlsx *.xlsm *.csv *.tsv *.txt)")
+            self, tr("Import from Excel or CSV"), "", tr("Tables (*.xlsx *.xlsm *.csv *.tsv *.txt)")
         )
         if name:
             self._attempt(lambda: self.import_file(Path(name)))
@@ -643,11 +705,9 @@ class Window(QMainWindow):
 
     def _back_up(self) -> None:
         proposed = f"VoIx {datetime.now():%Y-%m-%d}.db"
-        name, _ = QFileDialog.getSaveFileName(
-            self, self.tr("Back up everything"), proposed, self.tr("VoIx backups (*.db)")
-        )
+        name, _ = QFileDialog.getSaveFileName(self, tr("Back up everything"), proposed, tr("VoIx backups (*.db)"))
         if name and self._attempt(lambda: self._storage.back_up(Path(name))):
-            self.status.setText(self.tr("Backed up to %s") % name)
+            self.status.setText(tr("Backed up to %s") % name)
 
     def _restore(self) -> None:
         dialog = BackupsDialog(self, self._storage)
@@ -658,7 +718,7 @@ class Window(QMainWindow):
         self._finish_dictation()  # What was said belongs to the present records, which are backed up.
         if self._attempt(lambda: self._storage.restore(path)):
             self._open_last()
-            self.status.setText(self.tr("The backup was restored"))
+            self.status.setText(tr("The backup was restored"))
 
     def _list_tables(self) -> None:
         self._tables.clear()
@@ -670,7 +730,7 @@ class Window(QMainWindow):
 
     def _rename(self) -> None:
         table = self.dictation.table
-        name, accepted = QInputDialog.getText(self, self.tr("Rename table"), self.tr("Name"), text=table.name)
+        name, accepted = QInputDialog.getText(self, tr("Rename table"), tr("Name"), text=table.name)
         if accepted and name.strip() and self._attempt(lambda: self._storage.rename_table(table.id, name.strip())):
             table.name = name.strip()
             self.refresh()
@@ -679,32 +739,30 @@ class Window(QMainWindow):
         table = self.dictation.table
         safe = "".join("_" if letter in '<>:"/\\|?*' else letter for letter in table.name)
         name, _ = QFileDialog.getSaveFileName(
-            self, self.tr("Export to Excel or CSV"), f"{safe}.xlsx", "Excel (*.xlsx);;CSV (*.csv)"
+            self, tr("Export to Excel or CSV"), f"{safe}.xlsx", "Excel (*.xlsx);;CSV (*.csv)"
         )
         if not name:
             return
         if Path(name).suffix.casefold() != ".csv":
             if self._attempt(lambda: write_excel(table, Path(name), records)):
-                self.status.setText(self.tr("Exported to %s") % name)
+                self.status.setText(tr("Exported to %s") % name)
             return
         protect = False
         if records and (count := formula_like_cells(table)):
             question = QMessageBox(self)
-            question.setText(self.tr("%d cells begin like a spreadsheet formula, for example with = or -.") % count)
+            question.setText(tr("%d cells begin like a spreadsheet formula, for example with = or -.") % count)
             question.setInformativeText(
-                self.tr(
-                    "Excel may calculate them. Protected cells get an apostrophe in front; exact text stays as it is."
-                )
+                tr("Excel may calculate them. Protected cells get an apostrophe in front; exact text stays as it is.")
             )
-            protected = question.addButton(self.tr("Protect them"), QMessageBox.ButtonRole.AcceptRole)
-            exact = question.addButton(self.tr("Exact text"), QMessageBox.ButtonRole.AcceptRole)
+            protected = question.addButton(tr("Protect them"), QMessageBox.ButtonRole.AcceptRole)
+            exact = question.addButton(tr("Exact text"), QMessageBox.ButtonRole.AcceptRole)
             question.addButton(QMessageBox.StandardButton.Cancel)
             question.exec()
             if question.clickedButton() not in (protected, exact):
                 return
             protect = question.clickedButton() is protected
         if self._attempt(lambda: write_csv(table, Path(name), protect, records)):
-            self.status.setText(self.tr("Exported to %s") % name)
+            self.status.setText(tr("Exported to %s") % name)
 
     def _resized(self, index: int, _: int, width: int) -> None:
         table = self.dictation.table
@@ -730,39 +788,35 @@ class Window(QMainWindow):
     def _fill_column_menu(self, menu: QMenu, column: Column) -> None:
         table = self.dictation.table
         index = table.columns.index(column)
-        menu.addAction(self.tr("Change column…"), lambda: self._edit_column(column))
-        menu.addAction(self.tr("Add column to the left…"), lambda: self._add_column(index))
-        menu.addAction(self.tr("Add column to the right…"), lambda: self._add_column(index + 1))
-        left = menu.addAction(
-            self.tr("Move left"), lambda: self._attempt(lambda: table.move_column(column.id, index - 1))
-        )
+        menu.addAction(tr("Change column…"), lambda: self._edit_column(column))
+        menu.addAction(tr("Add column to the left…"), lambda: self._add_column(index))
+        menu.addAction(tr("Add column to the right…"), lambda: self._add_column(index + 1))
+        left = menu.addAction(tr("Move left"), lambda: self._attempt(lambda: table.move_column(column.id, index - 1)))
         left.setEnabled(index > 0)
-        right = menu.addAction(
-            self.tr("Move right"), lambda: self._attempt(lambda: table.move_column(column.id, index + 1))
-        )
+        right = menu.addAction(tr("Move right"), lambda: self._attempt(lambda: table.move_column(column.id, index + 1)))
         right.setEnabled(index < len(table.columns) - 1)
         menu.addSeparator()
-        menu.addAction(self.tr("Sort rows ascending"), lambda: self._attempt(lambda: table.sort(column.id)))
-        menu.addAction(self.tr("Sort rows descending"), lambda: self._attempt(lambda: table.sort(column.id, True)))
+        menu.addAction(tr("Sort rows ascending"), lambda: self._attempt(lambda: table.sort(column.id)))
+        menu.addAction(tr("Sort rows descending"), lambda: self._attempt(lambda: table.sort(column.id, True)))
         menu.addSeparator()
-        menu.addAction(self.tr("Usual width"), lambda: self.grid.setColumnWidth(index, Column("", "").width))
-        menu.addAction(self.tr("Remove column"), lambda: self._remove_column(column))
+        menu.addAction(tr("Usual width"), lambda: self.grid.setColumnWidth(index, Column("", "").width))
+        menu.addAction(tr("Remove column"), lambda: self._remove_column(column))
 
     def _add_column(self, index: int) -> None:
         def save(column: Column) -> None:
             self.dictation.table.insert_column(index, column)
 
-        ColumnDialog(self, self.tr("New column"), Column(new_id(), ""), save).exec()
+        ColumnDialog(self, tr("New column"), Column(new_id(), ""), save).exec()
 
     def _edit_column(self, column: Column) -> None:
-        ColumnDialog(self, self.tr("Change column"), column, self.dictation.table.change_column).exec()
+        ColumnDialog(self, tr("Change column"), column, self.dictation.table.change_column).exec()
 
     def _remove_column(self, column: Column) -> None:
         table = self.dictation.table
         if count := table.filled(column.id):
-            text = self.tr('"%s" has values in %d rows.') % (column.label, count)
-            details = self.tr("They are removed with it. Ctrl+Z brings them back until you close VoIx.")
-            if not confirm(self, text, details, self.tr("Remove column")):
+            text = tr('"%s" has values in %d rows.') % (column.label, count)
+            details = tr("They are removed with it. Ctrl+Z brings them back until you close VoIx.")
+            if not confirm(self, text, details, tr("Remove column")):
                 return
         self._attempt(lambda: table.remove_column(column.id, self._storage.column_glossaries(column.id)))
 
@@ -772,12 +826,12 @@ class Window(QMainWindow):
             return
         indexes = sorted(index for row in rows if (index := table.row_index(row)) is not None)
         menu = QMenu(self)
-        menu.addAction(self.tr("Insert row above"), lambda: self._attempt(lambda: table.insert_rows(indexes[0])))
-        menu.addAction(self.tr("Insert row below"), lambda: self._attempt(lambda: table.insert_rows(indexes[-1] + 1)))
-        menu.addAction(self.tr("Delete %d rows") % len(rows), lambda: self._attempt(lambda: table.remove_rows(rows)))
+        menu.addAction(tr("Insert row above"), lambda: self._attempt(lambda: table.insert_rows(indexes[0])))
+        menu.addAction(tr("Insert row below"), lambda: self._attempt(lambda: table.insert_rows(indexes[-1] + 1)))
+        menu.addAction(tr("Delete %d rows") % len(rows), lambda: self._attempt(lambda: table.remove_rows(rows)))
         menu.addSeparator()
         column = table.column(self.dictation.current[1])
-        self._fill_column_menu(menu.addMenu(self.tr("Column: %s") % column.label.replace("&", "&&")), column)
+        self._fill_column_menu(menu.addMenu(tr("Column: %s") % column.label.replace("&", "&&")), column)
         menu.exec(self.grid.viewport().mapToGlobal(position))
 
     # Editing
@@ -878,17 +932,22 @@ class Window(QMainWindow):
         else:
             self.dictation.start()
 
+    def _models_folder(self) -> Path | None:
+        """The folder the user chose, or the models that came with the installed app."""
+        chosen = self._storage.setting("models")
+        installed = Path(sys.executable).parent / "models"
+        folders = [*([Path(chosen)] if chosen else []), installed]
+        return next((folder for folder in folders if not missing_files(folder)), Path(chosen) if chosen else None)
+
     def choose_models(self) -> None:
-        folder = QFileDialog.getExistingDirectory(
-            self, self.tr("Choose the folder that contains gigaam-v4 and silero-vad")
-        )
+        folder = QFileDialog.getExistingDirectory(self, tr("Choose the folder that contains gigaam-v4 and silero-vad"))
         if folder:
             self.load_models(Path(folder))
 
     def load_models(self, folder: Path) -> None:
         missing = missing_files(folder)
         if missing:
-            self.show_problem(self.tr("Speech models not found: %s is missing.") % (folder / missing[0]))
+            self.show_problem(tr("Speech models not found: %s is missing.") % (folder / missing[0]))
             return
         assert self._engine
         if self.dictation.listening:
@@ -901,7 +960,7 @@ class Window(QMainWindow):
             if error is None and self._attempt(lambda: self._ready(folder)):
                 self._message = ""
             elif error:
-                self._message = self.tr("The speech models could not be loaded: %s") % error
+                self._message = tr("The speech models could not be loaded: %s") % error
             self.refresh()
 
         self._engine.load(folder, loaded)
@@ -921,7 +980,7 @@ class Window(QMainWindow):
         except Exception as error:
             self.show_problem(str(error))
             return
-        for name, label in [("", self.tr("Windows default")), *((name, name.replace("&", "&&")) for name in names)]:
+        for name, label in [("", tr("Windows default")), *((name, name.replace("&", "&&")) for name in names)]:
             action = self._microphones.addAction(label, lambda n=name: self._choose_microphone(n))
             action.setCheckable(True)
             action.setChecked(name == (self.dictation.microphone_name or ""))
@@ -946,7 +1005,7 @@ class Window(QMainWindow):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        self._place_box.setVisible(self.width() >= 1250)  # The table highlights the current cell anyway.
+        self._place_box.setVisible(self.width() >= 1250 * self._scale)  # The table highlights the current cell anyway.
         QTimer.singleShot(0, self, self.refresh)  # The guesses are cut to the new width.
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -954,6 +1013,8 @@ class Window(QMainWindow):
         self._finish_dictation()
         self._save_scan()
         self._save_layout()
+        place = bytes(self.saveGeometry().toBase64().data()).decode()
+        self._attempt(lambda: self._storage.set_setting("window", place))
         self.viewer.reader.close()
         if self._engine:
             self._engine.close()

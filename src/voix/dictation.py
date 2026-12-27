@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from voix.language import tr
 from voix.recognition import Engine, Result, Samples, Vocabulary
 from voix.tables import APPEND_SEPARATOR, Cell, Key, Table
 
@@ -55,7 +56,7 @@ class EngineThread:
             result: Result | Exception
             try:
                 if self._engine is None:
-                    raise RuntimeError("The speech engine is not loaded.")
+                    raise RuntimeError(tr("The speech engine is not loaded."))
                 result = self._engine.recognize(samples, vocabulary)
             except Exception as error:
                 result = error
@@ -180,7 +181,7 @@ class Dictation:
         try:
             self._microphone.start(self._session, self.microphone_name)
         except Exception as error:
-            self.problem = f"The microphone could not be opened: {error}"
+            self.problem = tr("The microphone could not be opened: %s") % error
         else:
             self.listening = True
         self.updated()
@@ -304,22 +305,22 @@ class Dictation:
 
     def _enter(self, phrase: Phrase, key: Key, vocabulary: Vocabulary, result: Result | Exception) -> None:
         if isinstance(result, Exception):
-            self.last = Heard(key, "", f"This phrase could not be recognized: {result}")
+            self.last = Heard(key, "", tr("This phrase could not be recognized: %s") % result)
             return
         if not result.guesses:
             return
         table, flow = self.table, phrase.flow
         revision = table.revision(key)
         if revision is None:
-            self.last = Heard(key, result.guesses[0], "Its row or column was deleted, so it was not entered.")
+            self.last = Heard(key, result.guesses[0], tr("Its row or column was deleted, so it was not entered."))
             return
         column = table.column(key[1])
         guesses, marked = result.written(vocabulary, column.kind)
         if column.counter:
-            self.last = Heard(key, guesses[0], "This column counts by itself, so nothing was entered.")
+            self.last = Heard(key, guesses[0], tr("This column counts by itself, so nothing was entered."))
             return
         if key == self.editing or (revision > phrase.clock and revision != flow.written.get(key)):
-            self.last = Heard(key, guesses[0], "The cell was edited meanwhile, so it was not entered.")
+            self.last = Heard(key, guesses[0], tr("The cell was edited meanwhile, so it was not entered."))
             return
         old = table.cell(key)
         if old and (column.append or (phrase.continues and flow.last == key)):
@@ -330,7 +331,7 @@ class Dictation:
         try:
             table.set_cells({key: Cell(guesses[0], marked, tuple(guesses))}, add_row=following is None)
         except Exception as error:
-            self.last = Heard(key, guesses[0], f"Not entered. {error}")
+            self.last = Heard(key, guesses[0], tr("Not entered. %s") % error)
             self.problem = str(error)
             if self.listening:
                 self.pause()  # Nothing can be saved, so more speech would only be lost.

@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from voix.exchange import Imported, Rows, arrange
 from voix.language import tr
 from voix.storage import Storage, TableInfo
-from voix.tables import Column
+from voix.tables import Column, Row, Table
 from voix.templates import Template, ready_made
 
 ID = Qt.ItemDataRole.UserRole
@@ -162,12 +162,12 @@ class TablesDialog(_Attempts):
     def __init__(self, parent: QWidget, storage: Storage, current: str) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Tables and projects"))
-        self.resize(680, 520)
+        self.resize(760, 520)
         self._storage, self._current = storage, current
         self.chosen = ""  # The table to open afterwards.
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels([tr("Name"), tr("Records"), tr("Created")])
-        self.tree.setColumnWidth(0, 380)
+        self.tree.setColumnWidth(0, 290)
         self.tree.currentItemChanged.connect(self._show)
         self.tree.itemActivated.connect(self._open)
         self.open_button = self._button(tr("Open"), self._open)
@@ -334,10 +334,12 @@ class ImportDialog(QDialog):
         self.preview.setColumnCount(len(columns))
         self.preview.setRowCount(len(shown))
         self.preview.setHorizontalHeaderLabels([column.label for column in columns])
-        for i, record in enumerate(shown):
+        table = Table(
+            "", "", columns, [Row(str(i), record) for i, record in enumerate(shown)], lambda table, steps: None
+        )
+        for i in range(len(shown)):
             for j, column in enumerate(columns):
-                if cell := record.get(column.id):
-                    self.preview.setItem(i, j, QTableWidgetItem(cell.text))
+                self.preview.setItem(i, j, QTableWidgetItem(table.text((str(i), column.id))))
         self.about.setText(
             tr("Columns: %d. Records: %d. The first %d are shown.") % (len(columns), len(records), len(shown))
         )

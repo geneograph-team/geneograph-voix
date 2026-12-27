@@ -9,6 +9,8 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage, QImageReader
 
+from voix.language import tr
+
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp")
 FORMATS = {"jpeg", "jpg", "png", "tiff", "tif", "bmp", "webp"}
 LARGEST = 1024  # MB for one page in memory. Qt's own limit of 256 refuses large archive scans.
@@ -61,12 +63,12 @@ def scans_in(folder: Path) -> tuple[Path, ...]:
 
 def _open(path: Path) -> QImageReader:
     if not path.exists():
-        raise ScanError("The file was not found.")
+        raise ScanError(tr("The file was not found."))
     reader = QImageReader(str(path))
     reader.setDecideFormatFromContent(True)  # Archives sometimes name a PNG ".jpg".
     reader.setAutoTransform(True)
     if not reader.canRead() or bytes(reader.format().data()).decode() not in FORMATS:
-        raise ScanError("The file is damaged or not a supported image.")
+        raise ScanError(tr("The file is damaged or not a supported image."))
     return reader
 
 
@@ -83,7 +85,7 @@ def _read(place: Place, limit: float) -> tuple[tuple[QImage, ...], bool] | None:
     """The page in several sizes and whether it was reduced. None if it is over the limit when reading ahead."""
     reader = _open(place.path)
     if place.page and not reader.jumpToImage(place.page):
-        raise ScanError("The page is damaged.")
+        raise ScanError(tr("The page is damaged."))
     needs = _megabytes(reader)
     if needs > limit:
         if limit < LARGEST:
@@ -91,8 +93,8 @@ def _read(place: Place, limit: float) -> tuple[tuple[QImage, ...], bool] | None:
         reader.setScaledSize(reader.size() * (LARGEST / needs / 4) ** 0.5)
     image = reader.read()
     if image.isNull():
-        reason = "too large to open" if needs > limit else "damaged"
-        raise ScanError(f"The page is {reason}: {reader.errorString()}")
+        reason = tr("The page is too large to open: %s") if needs > limit else tr("The page is damaged: %s")
+        raise ScanError(reason % reader.errorString())
     sizes = [image]
     while max(sizes[-1].width(), sizes[-1].height()) > 1500:
         half = QSize(max(1, sizes[-1].width() // 2), max(1, sizes[-1].height() // 2))
@@ -165,7 +167,7 @@ class ScanReader:
                 if place.path.is_dir():
                     files = scans_in(place.path)
                     if not files:
-                        raise ScanError("There are no supported images in this folder.")
+                        raise ScanError(tr("There are no supported images in this folder."))
                     place = Place(files[0])
                 elif place.path.exists():
                     files = scans_in(place.path.parent)

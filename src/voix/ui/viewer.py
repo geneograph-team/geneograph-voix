@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from voix.language import tr
 from voix.scans import EXTENSIONS, Scan, ScanReader
 
 SMALLEST, LARGEST, STEP = 0.02, 8.0, 1.25
@@ -59,7 +60,7 @@ class PageView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)  # Or fitting to width could flicker.
-        self.setAccessibleName(self.tr("Scan"))
+        self.setAccessibleName(tr("Scan"))
         self.fit = "width"  # "width", "page" or "" for a fixed zoom.
         self.zoom = 1.0
         self.rotation = 0
@@ -139,27 +140,25 @@ class Viewer(QWidget):
         self._moves = 0  # Pages asked for since the one on screen.
         self._corner: QPointF | None = None  # Where to continue on a page that is being reopened.
         self.view = PageView()
-        self.note = QLabel(self.tr("Open an image or a folder with scans."))
+        self.note = QLabel(tr("Open an image or a folder with scans."))
         self.note.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.note.setWordWrap(True)
         self.note.setMargin(20)
 
         menu = QMenu(self)
-        menu.addAction(self.tr("Image…"), self._choose_image)
-        menu.addAction(self.tr("Folder…"), self._choose_folder)
-        self.open_button = self._button(self.tr("Open"), self.tr("Open an image or a folder"), None)
+        menu.addAction(tr("Image…"), self._choose_image)
+        menu.addAction(tr("Folder…"), self._choose_folder)
+        self.open_button = self._button(tr("Open"), tr("Open an image or a folder"), None)
         self.open_button.setMenu(menu)
-        self.back = self._button("‹", self.tr("Previous page (Ctrl+Page Up)"), lambda: self.turn(-1))
-        self.forward = self._button("›", self.tr("Next page (Ctrl+Page Down)"), lambda: self.turn(1))
+        self.back = self._button("‹", tr("Previous page (Ctrl+Page Up)"), lambda: self.turn(-1))
+        self.forward = self._button("›", tr("Next page (Ctrl+Page Down)"), lambda: self.turn(1))
         self.label = QLabel()
         self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._view_buttons = [
-            self._button("−", self.tr("Zoom out (Ctrl+Minus)"), lambda: self.view.zoom_by(1 / STEP)),
-            self._button("+", self.tr("Zoom in (Ctrl+Plus)"), lambda: self.view.zoom_by(STEP)),
-            self._button(
-                self.tr("Fit"), self.tr("Fit to width, again for the whole page (Ctrl+0)"), self.view.next_fit
-            ),
-            self._button("⟳", self.tr("Rotate right (Ctrl+R), left (Ctrl+Shift+R)"), lambda: self.view.rotate_by(90)),
+            self._button("−", tr("Zoom out (Ctrl+Minus)"), lambda: self.view.zoom_by(1 / STEP)),
+            self._button("+", tr("Zoom in (Ctrl+Plus)"), lambda: self.view.zoom_by(STEP)),
+            self._button(tr("Fit"), tr("Fit to width, again for the whole page (Ctrl+0)"), self.view.next_fit),
+            self._button("⟳", tr("Rotate right (Ctrl+R), left (Ctrl+Shift+R)"), lambda: self.view.rotate_by(90)),
         ]
         tools = QHBoxLayout()
         tools.setContentsMargins(8, 6, 8, 6)
@@ -193,12 +192,12 @@ class Viewer(QWidget):
 
     def _choose_image(self) -> None:
         kinds = " ".join(f"*{extension}" for extension in EXTENSIONS)
-        name, _ = QFileDialog.getOpenFileName(self, self.tr("Open an image"), self._folder(), f"Images ({kinds})")
+        name, _ = QFileDialog.getOpenFileName(self, tr("Open an image"), self._folder(), f"Images ({kinds})")
         if name:
             self.open(Path(name))
 
     def _choose_folder(self) -> None:
-        if name := QFileDialog.getExistingDirectory(self, self.tr("Open a folder with scans"), self._folder()):
+        if name := QFileDialog.getExistingDirectory(self, tr("Open a folder with scans"), self._folder()):
             self.open(Path(name))
 
     def _folder(self) -> str:
@@ -206,14 +205,14 @@ class Viewer(QWidget):
 
     def open(self, path: Path, page: int = 0) -> None:
         self._moves, self._corner, self.started = 0, None, True
-        self.label.setText(self.tr("Opening…"))
+        self.label.setText(tr("Opening…"))
         self.reader.open(path, page, self._show)
 
     def turn(self, by: int) -> None:
         scan = self.scan
         if scan and scan.files and not (scan.last if self._moves + by > 0 else scan.first and self._moves + by < 0):
             self._moves += by
-            self.label.setText(self.tr("Opening…"))
+            self.label.setText(tr("Opening…"))
             self.reader.move(scan, self._moves, self._show)
 
     def _show(self, scan: Scan) -> None:
@@ -235,11 +234,11 @@ class Viewer(QWidget):
             button.setEnabled(bool(scan and scan.sizes))
         text = ""
         if scan and scan.files:
-            text = self.tr("%d of %d") % (scan.number + 1, len(scan.files))
+            text = tr("%d of %d") % (scan.number + 1, len(scan.files))
             if scan.pages > 1:
-                text += self.tr(" · page %d of %d") % (scan.place.page + 1, scan.pages)
+                text += tr(" · page %d of %d") % (scan.place.page + 1, scan.pages)
             if scan.reduced:
-                text += self.tr(" · reduced")
+                text += tr(" · reduced")
         self.label.setText(text)
         self.label.setToolTip(f"{text}\n{scan.place.path}" if scan else "")
 

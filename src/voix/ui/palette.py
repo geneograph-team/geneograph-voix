@@ -1,5 +1,6 @@
 """The only place with colors: GeneoGraph palette v3.3.0, by role."""
 
+import re
 from dataclasses import dataclass
 
 from PySide6.QtGui import QColor, QPalette
@@ -97,8 +98,8 @@ def qt_palette(p: Palette) -> QPalette:
     return palette
 
 
-def style(p: Palette) -> str:
-    return f"""
+def style(p: Palette, scale: float = 1.0) -> str:
+    text = f"""
 * {{ color: {p.text}; font-family: "Segoe UI"; font-size: 14px; }}
 QMainWindow, QDialog, QMessageBox {{ background: {p.background}; }}
 #toolbar {{ background: {p.raised}; border-bottom: 1px solid {p.border}; }}
@@ -159,3 +160,4 @@ QMenu::item:selected {{ background: {p.hover}; }}
 QMenu::item:disabled {{ color: {p.muted}; }}
 QToolTip {{ background: {p.raised}; color: {p.text}; border: 1px solid {p.control}; }}
 """
+    return re.sub(r"font-size: (\d+)px", lambda size: f"font-size: {round(int(size[1]) * scale)}px", text)

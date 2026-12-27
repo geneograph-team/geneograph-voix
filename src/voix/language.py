@@ -23,6 +23,11 @@ def current() -> str:
     return _current["language"]
 
 
+def variants(text: str) -> list[str]:
+    """The text in the current language first, then in all others."""
+    return list(dict.fromkeys([tr(text), text, *(_texts(language).get(text, text) for language in LANGUAGES)]))
+
+
 def tr(text: str) -> str:
     """The English text is the key. It is shown when a translation is missing."""
     return _texts(_current["language"]).get(text, text)
