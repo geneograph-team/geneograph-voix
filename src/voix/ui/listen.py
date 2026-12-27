@@ -11,7 +11,7 @@ from voix.ui.icons import draw
 from voix.ui.palette import LIGHT, Palette
 
 BAR, GAP, TICK = 2, 2, 64  # Pixels, pixels, milliseconds.
-QUIET, LOUD = -55.0, -15.0  # Decibels shown as an empty and as a full bar.
+QUIET, LOUD = -58.0, -22.0  # Decibels shown as an empty and as a full bar, from real dictation.
 
 
 def height(loudness: float) -> float:
