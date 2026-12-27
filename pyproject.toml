@@ -8,7 +8,7 @@ requires-python = "==3.12.*"
 dependencies = [
     "numpy>=2.3",
     "onnx-asr==0.13.0", # The search uses its private parts, so the version is exact.
-    "onnxruntime==1.26.*", # Matches the later GPU build, which needs CUDA 12 drivers.
+    "onnxruntime-directml==1.24.4", # Runs on the processor and, through Windows, on any graphics card.
     "openpyxl==3.1.5",
     "pyside6-essentials==6.12.*",
     "sounddevice>=0.5.6",

@@ -31,18 +31,21 @@ class Recognizer(Protocol):
 class EngineThread:
     """Loads the engine and recognizes one phrase after another, away from the window."""
 
-    def __init__(self, post: Callable[[Callable[[], None]], None], load: Callable[[Path], Engine] = Engine) -> None:
+    def __init__(
+        self, post: Callable[[Callable[[], None]], None], load: Callable[[Path, bool], Engine] = Engine
+    ) -> None:
         self._post = post
         self._load = load
         self._jobs: queue.Queue[Callable[[], None] | None] = queue.Queue()
         self._engine: Engine | None = None
+        self.gpu_failed: Callable[[str], None] = lambda reason: None
         self._thread = threading.Thread(target=self._run, name="recognition", daemon=True)
         self._thread.start()
 
-    def load(self, folder: Path, done: Callable[[Exception | None], None]) -> None:
+    def load(self, folder: Path, gpu: bool, done: Callable[[Exception | None], None]) -> None:
         def job() -> None:
             try:
-                self._engine = self._load(folder)
+                self._engine = self._load(folder, gpu)
             except Exception as error:
                 failure = error
                 self._post(lambda: done(failure))
@@ -71,6 +74,12 @@ class EngineThread:
     def _run(self) -> None:
         while job := self._jobs.get():
             job()
+            if self._engine and (reason := self._engine.gpu_failure):
+                self._engine.gpu_failure = ""
+                self._report(reason)
+
+    def _report(self, reason: str) -> None:
+        self._post(lambda: self.gpu_failed(reason))
 
 
 @dataclass(slots=True, eq=False)

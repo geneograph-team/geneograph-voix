@@ -46,7 +46,7 @@ from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.exchange import formula_like_cells, read, write_csv, write_excel
 from voix.language import LANGUAGES, tr
 from voix.learning import Learning
-from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
+from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
 from voix.tables import Column, Key, default_columns, new_id
 from voix.templates import fresh, ready_made
@@ -370,6 +370,13 @@ class Window(QMainWindow):
         self._microphones = menu.addMenu(tr("Microphone"))
         self._microphones.aboutToShow.connect(self._list_microphones)
         menu.addAction(tr("Speech models folder…"), self.choose_models)
+        devices = menu.addMenu(tr("Recognize speech with"))
+        self._add_choices(
+            devices,
+            (("cpu", tr("Processor")), ("gpu", tr("Graphics card"))),
+            self._storage.setting("device") or "cpu",
+            self._choose_device,
+        )
         menu.addSeparator()
         hints = menu.addMenu(tr("Glossary strength"))
         self._add_choices(
@@ -932,6 +939,14 @@ class Window(QMainWindow):
         else:
             self.dictation.start()
 
+    def _choose_device(self, value: str) -> None:
+        folder = self._models_folder()
+        if value == "gpu" and folder and not (folder / GPU_FILE).is_file():
+            self.show_problem(tr("The model for graphics cards is missing: %s") % (folder / GPU_FILE))
+            return
+        if self._attempt(lambda: self._storage.set_setting("device", value)) and folder and self._engine:
+            self.load_models(folder)
+
     def _models_folder(self) -> Path | None:
         """The folder the user chose, or the models that came with the installed app."""
         chosen = self._storage.setting("models")
@@ -963,7 +978,11 @@ class Window(QMainWindow):
                 self._message = tr("The speech models could not be loaded: %s") % error
             self.refresh()
 
-        self._engine.load(folder, loaded)
+        self._engine.gpu_failed = self._gpu_failed
+        self._engine.load(folder, self._storage.setting("device") == "gpu", loaded)
+
+    def _gpu_failed(self, reason: str) -> None:
+        self.show_problem(tr("The graphics card failed, so the processor is used until the next start: %s") % reason)
 
     def _ready(self, folder: Path) -> None:
         self.set_microphone(Listener(Detector(folder), PostedEvents(self._post, self)))

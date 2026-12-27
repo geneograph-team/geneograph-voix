@@ -17,6 +17,7 @@ type Samples = npt.NDArray[np.float32]
 
 RATE = 16_000
 MODEL_FILES = [f"gigaam-v4/v4_rnnt_{part}.int8.onnx" for part in ("encoder", "decoder", "joint")]
+GPU_FILE = "gigaam-v4/v4_rnnt_encoder.fp16.onnx"  # Optional.
 REQUIRED_FILES = [*MODEL_FILES, "gigaam-v4/v4_rnnt_vocab.txt", "gigaam-v4/config.json", "silero-vad/silero_vad.onnx"]
 
 # Measured in docs/technical-research.md. Confirm on new recordings before changing.
@@ -24,6 +25,7 @@ HINT_STRENGTH = 0.5  # The user can choose STRONG_HINTS instead.
 STRONG_HINTS = 1.0
 CLOSE_LEAD = 2.0
 BEAM = 8
+GPU_FRAMES = 1000  # Every new length makes a graphics card prepare again, so shorter phrases are filled up.
 PER_FRAME = 3
 
 
@@ -143,16 +145,50 @@ def _log_softmax(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
     return values - np.log(np.exp(values).sum(axis=-1, keepdims=True))
 
 
+def _gpu_encoder(path: Path) -> Any:
+    runtime: Any = import_module("onnxruntime")
+    # DirectML refuses steps that say how to treat empty data, even though this model never has any.
+    model = path.read_bytes().replace(b"\n\tallowzero\x18\x01", b"\n\tallowzero\x18\x00")
+    options = runtime.SessionOptions()
+    options.enable_mem_pattern = False  # Required by DirectML.
+    best = {"performance_preference": "high_performance"}  # Not the weak one of a laptop with two.
+    return runtime.InferenceSession(model, options, providers=[("DmlExecutionProvider", best)])
+
+
 class Engine:
     """Beam search over GigaAM v4. onnx-asr loads the model but offers neither hints nor alternatives."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, gpu: bool = False) -> None:
         import_module("onnxruntime").set_default_logger_severity(3)  # Errors only.
         load = import_module("onnx_asr").load_model
         model = load("gigaam-v4-rnnt", folder / "gigaam-v4", quantization="int8", providers=["CPUExecutionProvider"])
         self._asr: Any = model.asr
         self._blank: int = self._asr._blank_idx
         self._use_pieces([self._asr._vocab[i].replace("▁", " ") for i in range(self._blank)])
+        self._gpu: Any = None
+        self.gpu_failure = ""
+        if gpu:
+            try:
+                self._gpu = _gpu_encoder(folder / GPU_FILE)
+                self._encode_on_gpu(np.zeros((1, 64, GPU_FRAMES), np.float32), np.array([GPU_FRAMES], np.int64))
+            except Exception as error:
+                self._gpu, self.gpu_failure = None, str(error)
+
+    def _encode(self, features: Any, lengths: Any) -> tuple[Any, Any]:
+        """The same model on the graphics card or the processor. A failing card costs no phrase."""
+        if self._gpu:
+            try:
+                return self._encode_on_gpu(features, lengths)
+            except Exception as error:
+                self._gpu, self.gpu_failure = None, str(error)
+        return self._asr._encode(features, lengths)
+
+    def _encode_on_gpu(self, features: Any, lengths: Any) -> tuple[Any, Any]:
+        frames = features.shape[2]
+        filled = np.zeros((1, features.shape[1], -(-frames // GPU_FRAMES) * GPU_FRAMES), np.float32)
+        filled[:, :, :frames] = features
+        encoded, encoded_lengths = self._gpu.run(None, {"audio_signal": filled, "length": lengths.astype(np.int64)})
+        return encoded.transpose(0, 2, 1), encoded_lengths
 
     def _use_pieces(self, pieces: list[str]) -> None:
         self._pieces = pieces
@@ -161,7 +197,7 @@ class Engine:
 
     def recognize(self, samples: Samples, vocabulary: Vocabulary) -> Result:
         features = self._asr._preprocessor(samples[None], np.array([len(samples)], dtype=np.int64))
-        encoded, lengths = self._asr._encode(*features)
+        encoded, lengths = self._encode(*features)
         return self._search(encoded[0, : lengths[0]], Hints(vocabulary.spellings, vocabulary.strength))
 
     def _next(self, guesses: list[_Guess], frame: npt.NDArray[np.float32]) -> npt.NDArray[np.float64]:

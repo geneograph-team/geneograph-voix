@@ -44,7 +44,7 @@ class Model:
 def recognize(scores: list[list[float]], terms: list[str]) -> Result:
     engine = Engine.__new__(Engine)
     parts = cast(Any, engine)
-    parts._asr, parts._blank = Model(scores), BLANK
+    parts._asr, parts._blank, parts._gpu = Model(scores), BLANK, None
     parts._use_pieces(PIECES[:BLANK])
     return engine.recognize(np.zeros(1, np.float32), Vocabulary(terms))
 
@@ -90,3 +90,23 @@ def test_writing_changes_only_case_and_yo() -> None:
     assert vocabulary.write("федор петров-водкин", "name") == "Фёдор Петров-Водкин"
     assert vocabulary.write("семенов", "name") == "Семенов" and vocabulary.write("семёнов", "name") == "Семёнов"
     assert key("Фёдор  Петров-Водкин.") == "федор петров водкин"
+
+
+def test_a_failing_graphics_card_costs_no_phrase_and_is_reported() -> None:
+    class Card:
+        works = True
+
+        def run(self, _: Any, inputs: dict[str, Any]) -> list[Any]:
+            if not self.works:
+                raise RuntimeError("device removed")
+            assert inputs["audio_signal"].shape == (1, 64, 2000)
+            return [np.ones((1, 768, 500), np.float32), np.array([300])]
+
+    engine = Engine.__new__(Engine)
+    parts = cast(Any, engine)
+    parts._asr, parts._gpu, parts.gpu_failure = Model(CLOSE), Card(), ""
+    features, lengths = np.ones((1, 64, 1200), np.float32), np.array([1200])
+    assert parts._encode(features, lengths)[0].shape == (1, 500, 768) and not parts.gpu_failure
+    parts._gpu.works = False
+    assert parts._encode(features, lengths)[0] is parts._asr.frames
+    assert parts._gpu is None and parts.gpu_failure == "device removed"
