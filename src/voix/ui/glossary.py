@@ -58,6 +58,7 @@ class ListLine(QWidget):
 class GlossaryPanel(QWidget):
     changed = Signal()
     problem = Signal(str)
+    edit_column = Signal(object)
 
     def __init__(self, storage: Storage) -> None:
         super().__init__()
@@ -101,6 +102,9 @@ class GlossaryPanel(QWidget):
         layout.addSpacing(4)
         layout.addWidget(self._lists, 1)
         layout.addWidget(self.new_list)
+        self.settings = QPushButton(tr("Column settings…"))
+        self.settings.clicked.connect(self._edit_column)
+        layout.addWidget(self.settings)
         return page
 
     def _build_words(self) -> QWidget:
@@ -167,6 +171,10 @@ class GlossaryPanel(QWidget):
     def _current(self) -> Column | None:
         return self._table.column(self._column) if self._table and self._table.has_column(self._column) else None
 
+    def _edit_column(self) -> None:
+        if column := self._current():
+            self.edit_column.emit(column)
+
     def _fill_lists(self) -> None:
         column = self._current()
         if column is None:
@@ -174,7 +182,7 @@ class GlossaryPanel(QWidget):
         self.heading.setText(column.label)
         lists = self._storage.glossaries() if column.takes_lists else []
         if not column.takes_lists:
-            about = tr("Word lists help only with names and text. This column needs none.")
+            about = tr("This column counts by itself. To dictate or type here, change its type.")
         elif lists:
             about = tr("Turn on the lists with words you read in this column. VoIx then hears those words better.")
         else:

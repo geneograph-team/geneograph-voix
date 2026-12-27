@@ -1,5 +1,6 @@
 """Writes spoken Russian dates and numbers in digits. Leaves all other words as they were said."""
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import groupby
@@ -227,6 +228,14 @@ def write_date(text: str) -> str:
         case _:
             date = None
     return date or write_number(text)
+
+
+def add_year(text: str, year: int) -> str:
+    """Complete a day and month in digits. Anything else stays."""
+    match = re.fullmatch(r"\s*(\d{1,2})\.(\d{1,2})\.?\s*", text)
+    if not year or not match or not 1 <= int(match[2]) <= 12:
+        return text
+    return _date(int(match[1]), int(match[2]), year) or text
 
 
 def write_text(text: str) -> str:

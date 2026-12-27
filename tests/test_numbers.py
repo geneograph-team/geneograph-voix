@@ -4,7 +4,7 @@ import calendar
 
 import pytest
 
-from voix.numbers import number, write_date, write_number, write_text
+from voix.numbers import add_year, number, write_date, write_number, write_text
 from voix.recognition import Result, Vocabulary
 
 UNITS = ["один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"]
@@ -224,3 +224,22 @@ def test_text_columns_write_digits_and_marks_if_wanted() -> None:
     guesses, _ = Result(("анна дефис мария",), (0.0,)).written(both, "name")
     assert guesses == ["Анна-Мария", "Анна Дефис Мария"]
     assert Result(("пять",), (0.0,)).written(both, "name")[0] == ["Пять"]
+
+
+@pytest.mark.parametrize(
+    ("text", "year", "completed"),
+    [
+        ("12.03", 1847, "12.03.1847"),
+        ("5.6", 1847, "05.06.1847"),
+        ("29.02", 1848, "29.02.1848"),
+        ("29.02", 1847, "29.02"),
+        ("12.03", 0, "12.03"),
+        ("12.03.1846", 1847, "12.03.1846"),
+        ("03.1846", 1847, "03.1846"),
+        ("12.13", 1847, "12.13"),
+        ("12", 1847, "12"),
+        ("того же числа", 1847, "того же числа"),
+    ],
+)
+def test_a_missing_year_is_added(text: str, year: int, completed: str) -> None:
+    assert add_year(text, year) == completed

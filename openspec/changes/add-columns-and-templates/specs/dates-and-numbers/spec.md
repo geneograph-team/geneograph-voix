@@ -24,12 +24,22 @@ In columns of these types the app SHALL enter spoken dates as day.month.year and
 
 ### Requirement: Nothing is invented
 
-The app SHALL NOT add a missing part of a date, convert between calendars or change typed text.
+The app SHALL NOT add a missing part of a date, convert between calendars or change typed text, except for a year that the user chose for the column.
 
 #### Scenario: No year
 
-- **WHEN** the user says only a day and a month
+- **WHEN** the user says only a day and a month and the column has no chosen year
 - **THEN** only the day and the month are entered
+
+#### Scenario: Chosen year
+
+- **WHEN** the column has a chosen year and the user says or types only a valid day and month
+- **THEN** the date is entered with that year, and existing values do not change
+
+#### Scenario: Said year
+
+- **WHEN** the user gives another year with the date or in the next phrase of a column that adds phrases
+- **THEN** the date has the year that the user gave
 
 #### Scenario: Not a date
 

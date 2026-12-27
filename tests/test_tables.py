@@ -125,3 +125,15 @@ def test_a_new_width_survives_undo_of_another_change() -> None:
     table.set_width("name", 333)
     table.undo()
     assert (table.column("name").label, table.column("name").width) == ("Имя", 333)
+
+
+def test_the_numbers_of_a_counter_stay_when_it_becomes_editable() -> None:
+    columns = [Column("n", "№", "row_number", dictate=False, start=5), Column("name", "Имя", "name")]
+    table = Table("t", "Test", columns, [Row(f"r{i}") for i in range(3)], lambda table, steps: None)
+    table.set_cells({("r0", "name"): Cell("Анна"), ("r1", "name"): Cell("Иван")})
+    table.change_column(replace(columns[0], kind="number"))
+    assert [table.text((f"r{i}", "n")) for i in range(3)] == ["5", "6", ""]
+    table.set_cell(("r1", "n"), Cell("7"))
+    table.undo()
+    table.undo()
+    assert table.column("n").counter and table.text(("r1", "n")) == "6"

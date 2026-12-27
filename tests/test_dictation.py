@@ -310,3 +310,15 @@ def test_a_date_said_in_two_parts_becomes_one() -> None:
         desk.say()
         desk.answer(said)
     assert desk.table.text(("r0", "date")) == "12.03.1847"
+
+
+def test_a_said_year_wins_over_the_usual_one() -> None:
+    desk = Desk()
+    desk.table.insert_columns(1, Column("date", "Дата", "date", append=True, year=1847))
+    desk.dictation.select(("r0", "date"))
+    desk.say()
+    desk.answer("двенадцатое марта")
+    assert desk.table.text(("r0", "date")) == "12.03.1847"
+    desk.say()
+    desk.answer("тысяча восемьсот сорок восьмого года")
+    assert desk.table.text(("r0", "date")) == "12.03.1848"

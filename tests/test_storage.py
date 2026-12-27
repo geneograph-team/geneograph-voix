@@ -218,6 +218,7 @@ def test_projects_of_version_2_become_folders(tmp_path: Path) -> None:
     db = sqlite3.connect(tmp_path / "voix.db")
     db.executescript(old)
     before = {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED}
+    before["columns"] = [(*column, 0, 0) for column in before["columns"]]  # Neither wrapped nor with a year.
     db.close()
 
     storage = Storage(tmp_path / "voix.db")
@@ -337,4 +338,24 @@ def test_columns_of_version_3_get_their_types(tmp_path: Path) -> None:
         "Комментарий": "text",
     }
     assert table.text((table.rows[0].id, by_label(table, "Дата"))) == "пятое марта"
+    storage.close()
+
+
+def test_version_4_gets_wrapping_and_years(tmp_path: Path) -> None:
+    old = (Path(__file__).parent / "data" / "records-v4.sql").read_text("utf-8")
+    with closing(sqlite3.connect(tmp_path / "voix.db")) as db:
+        db.executescript(old)
+    storage = Storage(tmp_path / "voix.db")
+    table = storage.open_table(storage.tables()[0].id)
+    date, note = by_label(table, "Дата"), by_label(table, "Комментарий")
+    assert table.text((table.rows[0].id, date)) == "12.03" and not table.column(note).wrap
+    template = storage.templates()[0].columns[0]
+    assert (template.label, template.wrap, template.year) == ("Имя", False, 0)
+    table.change_column(replace(table.column(note), wrap=True))
+    table.change_column(replace(table.column(date), year=1847))
+    storage.save_template("Книга", table.columns)
+    again = storage.open_table(table.id)
+    assert again.columns == table.columns and again.column(date).year == 1847 and again.column(note).wrap
+    saved = next(template for template in storage.templates() if template.name == "Книга")
+    assert [(column.wrap, column.year) for column in saved.columns] == [(False, 0), (True, 0)]
     storage.close()

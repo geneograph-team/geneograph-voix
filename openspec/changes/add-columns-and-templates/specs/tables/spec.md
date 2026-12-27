@@ -16,6 +16,19 @@ The user SHALL be able to add, rename, move and remove columns and change their 
 - **WHEN** the user changes the type of a column that has values
 - **THEN** the existing text is unchanged
 
+#### Scenario: Counter becomes a typed column
+
+- **WHEN** the user gives a counter another type
+- **THEN** its numbers stay as values that can be edited, and undo restores the counter
+
+### Requirement: No column is closed for good
+
+Every column except a counter SHALL accept typing, dictation and glossary lists. The app SHALL say that a counter counts by itself and offer to change its type when the user tries to type there.
+
+### Requirement: Long text can be read
+
+The user SHALL be able to choose for each column whether long text wraps. Rows SHALL then be as high as their text needs.
+
 ### Requirement: Removed columns can be restored
 
 The app SHALL ask before removing a column with values and SHALL restore it completely on undo during the session.

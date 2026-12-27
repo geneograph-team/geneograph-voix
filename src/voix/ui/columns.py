@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QHBoxLayout,
     QLineEdit,
     QSpinBox,
     QVBoxLayout,
@@ -50,6 +51,22 @@ class ColumnDialog(QDialog):
         self.append.setChecked(column.append)
         self.dictate = QCheckBox(tr("Fill this column by dictation"))
         self.dictate.setChecked(column.dictate or column.counter)
+        self.wrap = QCheckBox(tr("Wrap long text"))
+        self.wrap.setChecked(column.wrap)
+        self.complete = QCheckBox(tr("Add this year if only day and month are given:"))
+        self.complete.setChecked(column.year > 0)
+        self.year = QSpinBox()
+        self.year.setRange(1000, 2100)
+        self.year.setValue(column.year or 1850)
+        self.year.setAccessibleName(tr("Year"))
+        self.year.setEnabled(column.year > 0)
+        self.complete.toggled.connect(self.year.setEnabled)
+        self._year_line = QWidget()
+        line = QHBoxLayout(self._year_line)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(self.complete)
+        line.addWidget(self.year)
+        line.addStretch()
         self.about = label("", "small")
         self.problem = Problem()
         buttons = QDialogButtonBox()
@@ -65,6 +82,8 @@ class ColumnDialog(QDialog):
         form.addRow(tr("Type"), self.kind)
         form.addRow("", self.about)
         form.addRow(tr("Counts from"), self.start)
+        form.addRow("", self._year_line)
+        form.addRow("", self.wrap)
         form.addRow("", self.append)
         form.addRow("", self.dictate)
         layout = QVBoxLayout(self)
@@ -73,7 +92,7 @@ class ColumnDialog(QDialog):
         layout.addWidget(self.problem)
         layout.addStretch()
         layout.addWidget(buttons)
-        self.setMinimumHeight(330)  # The rows change with the type, the window does not.
+        self.setMinimumHeight(390)  # The rows change with the type, the window does not.
         self.kind.currentIndexChanged.connect(self._explain)
         self._explain()
 
@@ -84,6 +103,8 @@ class ColumnDialog(QDialog):
             label=self.label.text().strip(),
             kind=kind,
             start=self.start.value() if self.start.isEnabled() else 1,
+            wrap=self.wrap.isEnabled() and self.wrap.isChecked(),
+            year=self.year.value() if kind == "date" and self.complete.isChecked() else 0,
             append=self.append.isEnabled() and self.append.isChecked(),
             dictate=self.dictate.isEnabled() and self.dictate.isChecked(),
         )
@@ -94,7 +115,9 @@ class ColumnDialog(QDialog):
         self.append.setEnabled(replace(self._column, kind=kind).can_append)
         self.dictate.setEnabled(not counter)
         self.start.setEnabled(counter)
-        for control in (self.append, self.dictate, self.start):
+        self.wrap.setEnabled(not counter)
+        self._form.setRowVisible(self._year_line, kind == "date")
+        for control in (self.append, self.dictate, self.start, self.wrap):
             self._form.setRowVisible(control, control.isEnabled())
         self.about.setText(
             {
@@ -102,9 +125,9 @@ class ColumnDialog(QDialog):
                 "date": tr("A spoken date is written as 12.03.1847. The words stay among the guesses."),
                 "number": tr("A spoken number is written in digits. The words stay among the guesses."),
                 "sex": tr("The counters for men and women count by this column."),
-                "row_number": tr("Counts the rows by itself."),
-                "male_number": tr("Counts by the column of the type Sex and stays empty without it."),
-                "female_number": tr("Counts by the column of the type Sex and stays empty without it."),
+                "row_number": tr("Counts the rows by itself. To type or dictate here, choose Number."),
+                "male_number": tr("Counts by the column of the type Sex. To type or dictate here, choose Number."),
+                "female_number": tr("Counts by the column of the type Sex. To type or dictate here, choose Number."),
             }.get(kind, "")
         )
 

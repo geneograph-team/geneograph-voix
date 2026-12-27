@@ -16,7 +16,7 @@ class Template:
 
 
 def _column(label: str, kind: Kind = "text", append: bool = False, dictate: bool = True, width: int = 120) -> Column:
-    return Column(new_id(), label, kind, append, dictate, width)
+    return Column(new_id(), label, kind, append, dictate, width, wrap=append)
 
 
 def _counter() -> Column:

@@ -43,12 +43,15 @@ navigation are P0; PDF/DjVu deferred.
 - Create a global template independently, create an empty table by applying
   one, or create a global template from table configuration only. No data
   entry in template editor. Copy configuration (columns, order, field types,
-  append/replace, navigation, counters, widths and permitted glossary mappings),
+  append/replace, wrapping, navigation, counters, widths and permitted glossary mappings),
   not data. Table and template IDs/column IDs remain distinct. Existing table
   schemas do not synchronize automatically with later template edits.
 - Glossary lists are available to every table. A column can use several lists,
-  and one list may serve several columns. Lists help only in columns for names
-  and text. Learned names go into ordinary lists.
+  and one list may serve several columns. Every column except a counter can use
+  lists. Learned names go into ordinary lists.
+- A date column may hold a year that completes dates with only a day and a month.
+  It belongs to the table: templates leave it out, because the next book has
+  another year.
 - Global defaults and only useful explicit overrides (for example, append
   mode or column correction) rather than a generic inheritance framework.
   Theme/UI language/device preferences remain machine/application-level;

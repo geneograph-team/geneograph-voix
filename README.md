@@ -82,7 +82,17 @@ Turn on **Learn names I approve** in the settings to let the app remember names 
 or accept with Enter. They appear in lists called "Approved: ...", where you can remove them.
 
 Right-click a row to insert or delete rows, and a column's name to change, move, sort or
-remove it. In columns of the type Date or Number, spoken words are written in digits.
+remove it. In columns of the type Date or Number, spoken words are written in digits. Every
+column's type and options can be changed at any time, also with **Column settings…** in the
+glossary panel. Counters number the records by themselves. To type or dictate in one,
+double-click its cell and choose another type; the numbers so far stay.
+
+For a book of one year, open the settings of the date column and turn on **Add this year if only
+day and month are given**. A year you say or type yourself always wins. Templates do not keep the
+year.
+
+To read long text in full, right-click the column's name and choose **Wrap long text**.
+
 Text columns do the same inside a sentence, but keep words like "первый" and "один". They also
 write spoken punctuation, such as "запятая" or "точка", as marks. Both can be turned off in the
 settings, and the words as spoken stay among the guesses.

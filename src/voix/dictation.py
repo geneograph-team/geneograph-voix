@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from voix import numbers
 from voix.language import tr
 from voix.punctuation import join
 from voix.recognition import Engine, Result, Samples, Vocabulary
@@ -330,7 +331,9 @@ class Dictation:
         column = table.column(key[1])
         guesses, marked = result.written(vocabulary, column.kind)
         if column.counter:
-            self.last = Heard(key, guesses[0], tr("This column counts by itself, so nothing was entered."))
+            self.last = Heard(
+                key, guesses[0], tr("This column counts by itself. Double-click the cell to change that.")
+            )
             return
         if key == self.editing or (revision > phrase.clock and revision != flow.written.get(key)):
             self.last = Heard(key, guesses[0], tr("The cell was edited meanwhile, so it was not entered."))
@@ -339,8 +342,11 @@ class Dictation:
         if old and (column.append or (phrase.continues and flow.last == key)):
             guesses = [join(old.text, guess) for guess in guesses]
             if column.kind == "date":  # Day and month, a pause, and then the year.
-                guesses = [re.sub(r"^(\d\d\.\d\d) (\d{4})$", r"\1.\2", guess) for guess in guesses]
+                completed = rf"^(\d\d\.\d\d)(?:\.{column.year})? (\d{{4}})$"
+                guesses = [re.sub(completed, r"\1.\2", guess) for guess in guesses]
             marked = marked or old.marked
+        if column.kind == "date":
+            guesses = [numbers.add_year(guess, column.year) for guess in guesses]
         moved_on = phrase.continues and flow.position != key  # By an earlier part of the phrase.
         advance = not column.append and not moved_on
         following = table.next_field(key) if advance else flow.position

@@ -161,7 +161,7 @@ QDialog QPushButton:focus {{ padding: 4px 13px; }}
 #sections::item:hover {{ background: {p.hover}; }}
 #sections::item:selected {{ background: {p.selected}; color: {p.on_selected}; }}
 QTableView {{ background: {p.panel}; border: 0; gridline-color: {p.border}; }}
-QTableView QLineEdit {{
+QTableView QLineEdit, QTableView QPlainTextEdit {{
     background: {p.raised}; border: 2px solid {p.selected_border}; padding: 0 5px; min-height: 0; border-radius: 0;
 }}
 QHeaderView {{ background: {p.sidebar}; }}

@@ -203,7 +203,7 @@ def write_excel(table: Table, path: Path) -> None:
                 if text:
                     cell.data_type = "s"  # Also text that begins like a formula.
                 cell.number_format = "@"
-                cell.alignment = Alignment(vertical="top", wrap_text=column.append)
+                cell.alignment = Alignment(vertical="top", wrap_text=column.append or column.wrap)
                 cell.font = Font(bold=number == 0)
                 cells.append(cell)
             sheet.append(cells)

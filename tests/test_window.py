@@ -1,5 +1,6 @@
 from collections import deque
 from collections.abc import Callable, Generator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
+    QPlainTextEdit,
     QTreeWidget,
     QTreeWidgetItem,
 )
@@ -193,7 +195,7 @@ def test_glossary_words_apply_to_the_next_phrase_and_to_new_tables(app: App, mon
     monkeypatch.setattr("voix.ui.glossary.ask_name", lambda *_: next(names))  # pyright: ignore
     app.go(0, "Дата")
     app.window.glossary_button.click()
-    assert panel.heading.text() == "Дата" and panel.new_list.isHidden()
+    assert panel.heading.text() == "Дата" and not panel.new_list.isHidden()
     app.go(0, "Фамилия")
     assert panel.heading.text() == "Фамилия" and not panel.new_list.isHidden() and not panel.lines
     surname, first_name = (app.cell(0, label)[1] for label in ("Фамилия", "Имя"))
@@ -726,3 +728,83 @@ def test_a_column_can_add_phrases_from_its_menu(app: App) -> None:
     app.go(1, "Комментарий")
     app.say("запятая сорок пять")
     assert app.table.text(app.cell(1, "Комментарий")) == "запятая сорок пять"
+
+
+def test_long_text_wraps_and_is_edited_in_several_lines(app: App) -> None:
+    grid = app.window.grid
+    note = app.cell(1, "Комментарий")
+    usual = grid.rowHeight(0)
+    app.table.set_cell(note, Cell("крестьянин деревни Новой " * 12))
+    assert grid.rowHeight(1) == usual
+    app.table.change_column(replace(app.table.column(note[1]), wrap=True))
+    high = grid.rowHeight(1)
+    assert high > 3 * usual and grid.rowHeight(0) == usual
+    place = [column.id for column in app.table.columns].index(note[1])
+    grid.setColumnWidth(place, 600)
+    assert usual < grid.rowHeight(1) < high
+    app.go(1, "Комментарий")
+    app.press(Keys.Key_F2)
+    text = QApplication.focusWidget()
+    assert isinstance(text, QPlainTextEdit) and text.textCursor().hasSelection()
+    text.insertPlainText("вдова")
+    app.press(Keys.Key_Return)
+    assert app.table.text(note) == "вдова" and grid.rowHeight(1) == usual
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert grid.rowHeight(1) > usual
+
+
+def test_a_counter_explains_itself_and_can_be_changed(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
+    app.go(0, "№")
+    changed: list[str] = []
+
+    def number(dialog: ColumnDialog) -> int:
+        changed.append(dialog.label.text())
+        dialog.kind.setCurrentIndex(3)
+        dialog.accept()
+        return 1
+
+    monkeypatch.setattr(ColumnDialog, "exec", number)
+    asked = answer_boxes(monkeypatch, "Change column…")
+    app.press(Keys.Key_7, text="7")
+    assert asked == ['"№" counts by itself.'] and changed == ["№"]
+    assert app.table.text(app.cell(0, "№")) == "1"
+    app.go(0, "№")
+    app.press(Keys.Key_7, text="7")
+    line = editor(app)
+    assert line
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(0, "№")) == "7"
+
+
+def test_every_column_but_counters_can_use_lists(app: App) -> None:
+    app.storage.add_glossaries([("Возрасты", ["младенец"])])
+    app.window.glossary.show()
+    for label in ("Пол", "Дата", "Имя", "Страница"):
+        app.go(0, label)
+        app.window.glossary.lines["Возрасты"].switch.click()
+        assert app.window.vocabulary(app.cell(0, label)[1]).knows("младенец")
+
+
+def test_the_year_of_a_date_column_completes_dates(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    def choose(dialog: ColumnDialog) -> int:
+        assert not dialog.year.isEnabled()
+        dialog.complete.setChecked(True)
+        dialog.year.setValue(1847)
+        dialog.accept()
+        return 1
+
+    monkeypatch.setattr(ColumnDialog, "exec", choose)
+    app.go(0, "Дата")
+    app.window.glossary.show()
+    app.window.glossary.settings.click()
+    app.window.dictation.start()
+    app.say("двенадцатое марта")
+    assert app.table.text(app.cell(0, "Дата")) == "12.03.1847"
+    app.go(1, "Дата")
+    app.press(Keys.Key_1, text="1")
+    line = editor(app)
+    assert line
+    line.insert("3.03")
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(1, "Дата")) == "13.03.1847"

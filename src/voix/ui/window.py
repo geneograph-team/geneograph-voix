@@ -226,6 +226,11 @@ class Window(QMainWindow):
         bar.setContentsMargins(12, 7, 12, 7)
         bar.setSpacing(12)
         bar.addWidget(self.listen)
+        divider = QWidget()
+        divider.setObjectName("rule")
+        divider.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        divider.setFixedSize(1, round(40 * self._scale))
+        bar.addWidget(divider)
         bar.addWidget(self._heard_box, 1)
         bar.addWidget(self.check)
         for group in ((self.undo, self.redo), (self.new_button, self.open_button, self.export_button)):
@@ -249,6 +254,7 @@ class Window(QMainWindow):
         self.grid.editing.connect(self._editing)
         self.grid.approved.connect(self._approved)
         self.grid.columns_changed.connect(self._columns_changed)
+        self.grid.counter_edited.connect(self._explain_counter)
         header = self.grid.horizontalHeader()
         header.sectionResized.connect(self._resized)
         header.sectionDoubleClicked.connect(self._header_double_clicked)
@@ -260,6 +266,7 @@ class Window(QMainWindow):
         self.glossary.setFixedWidth(round(310 * self._scale))
         self.glossary.problem.connect(self.show_problem)
         self.glossary.changed.connect(self._vocabularies.clear)
+        self.glossary.edit_column.connect(self._edit_column)
         self.glossary.hide()
         self._connect_levels()
         self.grid.setMinimumSize(460, 170)
@@ -807,6 +814,11 @@ class Window(QMainWindow):
             )
             joining.setCheckable(True)
             joining.setChecked(column.append)
+        if not column.counter:
+            other = replace(column, wrap=not column.wrap)
+            wrapping = menu.addAction(tr("Wrap long text"), lambda: self._attempt(lambda: table.change_column(other)))
+            wrapping.setCheckable(True)
+            wrapping.setChecked(column.wrap)
         menu.addAction(tr("Add column to the left…"), lambda: self._add_column(index))
         menu.addAction(tr("Add column to the right…"), lambda: self._add_column(index + 1))
         left = menu.addAction(tr("Move left"), lambda: self._attempt(lambda: table.move_column(column.id, index - 1)))
@@ -846,6 +858,12 @@ class Window(QMainWindow):
 
     def _edit_column(self, column: Column) -> None:
         ColumnDialog(self, tr("Change column"), column, self.dictation.table.change_column).exec()
+
+    def _explain_counter(self, column: Column) -> None:
+        text = tr('"%s" counts by itself.') % column.label
+        details = tr("To type or dictate here, choose another type, such as Number. The numbers so far stay.")
+        if confirm(self, text, details, tr("Change column…")):
+            self._edit_column(column)
 
     def _remove_column(self, column: Column) -> None:
         table = self.dictation.table

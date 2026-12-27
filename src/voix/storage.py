@@ -29,7 +29,7 @@ from voix.tables import (
 )
 from voix.templates import Template
 
-VERSION = 4
+VERSION = 5
 SCHEMA = """
 CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE tables (
@@ -39,7 +39,7 @@ CREATE TABLE tables (
 CREATE TABLE columns (
     id TEXT PRIMARY KEY, table_id TEXT NOT NULL REFERENCES tables(id), position INTEGER NOT NULL, label TEXT NOT NULL,
     kind TEXT NOT NULL, append INTEGER NOT NULL, dictate INTEGER NOT NULL, width INTEGER NOT NULL,
-    start INTEGER NOT NULL DEFAULT 1
+    start INTEGER NOT NULL DEFAULT 1, wrap INTEGER NOT NULL DEFAULT 0, year INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE rows (id TEXT PRIMARY KEY, table_id TEXT NOT NULL REFERENCES tables(id), position INTEGER NOT NULL);
 CREATE INDEX rows_by_table ON rows(table_id, position);
@@ -79,6 +79,10 @@ DROP TABLE projects;
     3: """
 UPDATE columns SET kind = 'date' WHERE label = 'Дата' AND kind = 'text';
 UPDATE columns SET kind = 'number' WHERE label = 'Страница' AND kind = 'text';
+""",
+    4: """
+ALTER TABLE columns ADD COLUMN wrap INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE columns ADD COLUMN year INTEGER NOT NULL DEFAULT 0;
 """,
 }
 
@@ -300,9 +304,9 @@ class Storage:
         if found is None:
             raise StorageError(tr("This table no longer exists."))
         columns = [
-            Column(id, label, kind, bool(append), bool(dictate), width, start)
-            for id, label, kind, append, dictate, width, start in self._db.execute(
-                """SELECT id, label, kind, append, dictate, width, start FROM columns
+            Column(id, label, kind, bool(append), bool(dictate), width, start, bool(wrap), year)
+            for id, label, kind, append, dictate, width, start, wrap, year in self._db.execute(
+                """SELECT id, label, kind, append, dictate, width, start, wrap, year FROM columns
                 WHERE table_id = ? ORDER BY position""",
                 (id,),
             )
@@ -364,8 +368,18 @@ class Storage:
                         self._db.execute("UPDATE columns SET position = ? WHERE id = ?", (after, column))
                     case ChangeColumn(_, after):
                         self._db.execute(
-                            "UPDATE columns SET label = ?, kind = ?, append = ?, dictate = ?, start = ? WHERE id = ?",
-                            (after.label, after.kind, after.append, after.dictate, after.start, after.id),
+                            """UPDATE columns SET label = ?, kind = ?, append = ?, dictate = ?, start = ?, wrap = ?,
+                            year = ? WHERE id = ?""",
+                            (
+                                after.label,
+                                after.kind,
+                                after.append,
+                                after.dictate,
+                                after.start,
+                                after.wrap,
+                                after.year,
+                                after.id,
+                            ),
                         )
                     case OrderRows(_, after):
                         self._db.executemany(
@@ -381,8 +395,8 @@ class Storage:
 
     def _put_column(self, table: str, index: int, c: Column) -> None:
         self._db.execute(
-            "INSERT INTO columns VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.id, table, index, c.label, c.kind, c.append, c.dictate, c.width, c.start),
+            "INSERT INTO columns VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.id, table, index, c.label, c.kind, c.append, c.dictate, c.width, c.start, c.wrap, c.year),
         )
 
     def _shift_columns(self, table: str, start: int, by: int, but: str = "") -> None:
@@ -415,7 +429,7 @@ class Storage:
         entries: list[dict[str, Any]] = []
         for column in columns:
             entry = asdict(column)
-            del entry["id"]
+            del entry["id"], entry["year"]  # The next book has another year.
             entries.append({**entry, "lists": sorted(self.column_glossaries(column.id))})
         same = [template.id for template in self.templates() if template.name.casefold() == name.casefold()]
         with self._transaction():

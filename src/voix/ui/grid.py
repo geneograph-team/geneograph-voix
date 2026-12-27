@@ -1,6 +1,7 @@
 """The table on screen."""
 
 from collections.abc import Callable, Sequence
+from math import ceil
 from typing import Any
 
 from PySide6.QtCore import (
@@ -17,12 +18,13 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen, QResizeEvent
+from PySide6.QtGui import QColor, QFont, QKeyEvent, QPainter, QPen, QResizeEvent, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
     QAbstractItemView,
     QHeaderView,
     QLineEdit,
+    QPlainTextEdit,
     QStyledItemDelegate,
     QStyleOptionViewItem,
     QTableView,
@@ -31,13 +33,31 @@ from PySide6.QtWidgets import (
 
 from voix.dictation import Dictation
 from voix.language import tr
+from voix.numbers import add_year
 from voix.tables import Cell, InsertRow, Key, RemoveRow, SetCell, Step, Table
 from voix.ui.listen import draw_wave
 from voix.ui.palette import LIGHT, Palette
 
+SIDE, MARK, WAVE = 7, 14, 34  # Pixels beside the text, for the question mark and for the sound.
 type Index = QModelIndex | QPersistentModelIndex
 NONE = QModelIndex()
 Role = Qt.ItemDataRole
+
+
+def in_lines(text: str, font: QFont, width: int) -> QTextLayout:
+    """Lay the text out in lines. Words stay whole unless one is longer than the line."""
+    layout = QTextLayout(text.replace("\n", "\u2028"), font)
+    option = QTextOption()
+    option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+    layout.setTextOption(option)
+    height = 0.0
+    layout.beginLayout()
+    while (line := layout.createLine()).isValid():
+        line.setLineWidth(max(20, width))
+        line.setPosition(QPointF(0, height))
+        height += line.height()
+    layout.endLayout()
+    return layout
 
 
 class GridModel(QAbstractTableModel):
@@ -93,7 +113,8 @@ class GridModel(QAbstractTableModel):
         if value == self.table.text(key):
             return True
         try:
-            self.table.set_cell(key, Cell(value))
+            column = self.table.column(key[1])
+            self.table.set_cell(key, Cell(add_year(value, column.year) if column.kind == "date" else value))
         except Exception as error:
             self.failed.emit(str(error))
             return False
@@ -145,17 +166,29 @@ class CellDelegate(QStyledItemDelegate):
         rect: QRect = option.rect  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
         painter.save()
         painter.fillRect(rect, QColor(back))
-        inside = rect.adjusted(7, 0, -7, 0)
+        inside = rect.adjusted(SIDE, 0, -SIDE, 0)
+        wrap = model.table.columns[index.column()].wrap
         if marked:
             painter.setPen(QColor(colors.warning))
             painter.drawText(inside, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "?")
-            inside = inside.adjusted(0, 0, -14, 0)
+            inside = inside.adjusted(0, 0, -MARK, 0)
+        painter.setPen(QColor(front))
+        if wrap:
+            inside.setRight(rect.right() - SIDE - MARK)  # As the height of the row was measured.
+            lines = in_lines(str(index.data()), self._grid.font(), inside.width())
+            above = max(0.0, (inside.height() - lines.boundingRect().height()) / 2)
+            lines.draw(painter, QPointF(inside.left(), inside.top() + above))
         if receiving:
+            if wrap:  # In the corner, over the end of the text.
+                line = self._grid.verticalHeader().defaultSectionSize()
+                corner = QRect(rect.right() - WAVE - SIDE, rect.bottom() - line, WAVE + SIDE, line)
+                painter.fillRect(corner, QColor(back))
+                inside = corner.adjusted(0, 0, -SIDE, 0)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             if self._grid.wave:
                 place = QRectF(inside.right() - 28, inside.top() + 7, 28, inside.height() - 14)
                 draw_wave(painter, place, self._grid.wave, QColor(colors.primary))
-                inside = inside.adjusted(0, 0, -34, 0)
+                inside = inside.adjusted(0, 0, -WAVE, 0)
             else:
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(colors.primary))
@@ -163,10 +196,11 @@ class CellDelegate(QStyledItemDelegate):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 inside = inside.adjusted(0, 0, -16, 0)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.setPen(QColor(front))
-        align = index.data(Role.TextAlignmentRole) or Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        text = painter.fontMetrics().elidedText(str(index.data()), Qt.TextElideMode.ElideRight, inside.width())
-        painter.drawText(inside, align, text.replace("\n", " "))
+        if not wrap:
+            painter.setPen(QColor(front))
+            align = index.data(Role.TextAlignmentRole) or Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+            text = painter.fontMetrics().elidedText(str(index.data()), Qt.TextElideMode.ElideRight, inside.width())
+            painter.drawText(inside, align, text.replace("\n", " "))
         if current:
             painter.setPen(QPen(QColor(colors.selected_border), 2))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
@@ -174,14 +208,30 @@ class CellDelegate(QStyledItemDelegate):
 
     def createEditor(self, parent: QWidget, option: QStyleOptionViewItem, index: Index) -> QWidget:
         self._grid.editing.emit(self._grid.grid_model.key(index))
+        if self._grid.grid_model.table.columns[index.column()].wrap:
+            editor = QPlainTextEdit(parent)
+            editor.setTabChangesFocus(True)
+            return editor
         return QLineEdit(parent)
+
+    def updateEditorGeometry(self, editor: QWidget, option: QStyleOptionViewItem, index: Index) -> None:
+        super().updateEditorGeometry(editor, option, index)
+        if isinstance(editor, QPlainTextEdit):  # Room for some lines, also in a row that is still low.
+            place = self._grid.visualRect(self._grid.grid_model.index(index.row(), index.column()))
+            place.setHeight(max(place.height(), 3 * self._grid.verticalHeader().defaultSectionSize()))
+            place.moveBottom(min(place.bottom(), max(place.height(), self._grid.viewport().height()) - 1))
+            editor.setGeometry(place)
 
     def destroyEditor(self, editor: QWidget, index: Index) -> None:
         self._grid.editing.emit(None)
         super().destroyEditor(editor, index)
 
     def setEditorData(self, editor: QWidget, index: Index) -> None:
-        if not (isinstance(editor, QLineEdit) and editor.isModified()):  # Keep what the user is typing.
+        if isinstance(editor, QPlainTextEdit):
+            if not editor.document().isModified():
+                editor.setPlainText(str(index.data(Role.EditRole)))
+                editor.selectAll()
+        elif not (isinstance(editor, QLineEdit) and editor.isModified()):  # Keep what the user is typing.
             super().setEditorData(editor, index)
 
     def finish(self, editor: QWidget) -> None:
@@ -191,6 +241,8 @@ class CellDelegate(QStyledItemDelegate):
     def setModelData(self, editor: QWidget, model: QAbstractItemModel, index: Index) -> None:
         if isinstance(editor, QLineEdit) and editor.isModified():
             model.setData(index, editor.text())
+        elif isinstance(editor, QPlainTextEdit) and editor.document().isModified():
+            model.setData(index, editor.toPlainText())
 
     def eventFilter(self, editor: QObject, event: QEvent) -> bool:
         if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.ShortcutOverride:
@@ -215,6 +267,7 @@ class Grid(QTableView):
     problem = Signal(str)
     approved = Signal(object)  # The key of a cell the user typed or accepted.
     columns_changed = Signal()
+    counter_edited = Signal(object)  # The column that counts by itself, though the user wants to type there.
 
     def __init__(self) -> None:
         super().__init__()
@@ -224,12 +277,16 @@ class Grid(QTableView):
         self.grid_model: GridModel
         self.dictation: Dictation
         self._moving = False
+        self._heights: dict[tuple[str, int], int] = {}  # Measured before, by text and width.
         self._delegate = CellDelegate(self)
         self._delegate.leave.connect(self._leave)
         self.setItemDelegate(self._delegate)
         self.setTabKeyNavigation(False)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)  # Rows can be tall.
+        self.horizontalHeader().sectionResized.connect(self.fit_rows)
+        self.doubleClicked.connect(self._double_clicked)
         self.setEditTriggers(
             QAbstractItemView.EditTrigger.DoubleClicked
             | QAbstractItemView.EditTrigger.EditKeyPressed
@@ -253,15 +310,43 @@ class Grid(QTableView):
         if old:  # pyright: ignore[reportUnnecessaryComparison]
             old.deleteLater()
         self.grid_model.modelReset.connect(self._show_columns)
+        self.grid_model.dataChanged.connect(self.fit_rows)
         self._show_widths()
+        self.fit_rows()
         self.selectionModel().currentChanged.connect(self._current_changed)
         self.follow()
 
     def finish_editing(self) -> None:
         """Save the text of an open editor. Call it before anything that shows the table anew."""
-        for editor in self.viewport().findChildren(QLineEdit):
+        for editor in (*self.viewport().findChildren(QLineEdit), *self.viewport().findChildren(QPlainTextEdit)):
             if self.dictation.editing:
                 self._delegate.finish(editor)
+
+    def fit_rows(self, *_: object) -> None:
+        """Make every row as high as its wrapped texts need."""
+        usual, header = self.verticalHeader().defaultSectionSize(), self.verticalHeader()
+        wrapped = [
+            (column.id, self.columnWidth(index) - 2 * SIDE - MARK)
+            for index, column in enumerate(self.dictation.table.columns)
+            if column.wrap
+        ]
+        for number, row in enumerate(self.dictation.table.rows):
+            texts = [(row.cells[id].text, width) for id, width in wrapped if id in row.cells]
+            height = max((self._height(text, width) for text, width in texts), default=0) + 12
+            if header.sectionSize(number) != max(usual, height):
+                header.resizeSection(number, max(usual, height))
+
+    def _height(self, text: str, width: int) -> int:
+        if (text, width) not in self._heights:
+            if len(self._heights) > 20_000:
+                self._heights.clear()
+            self._heights[text, width] = ceil(in_lines(text, self.font(), width).boundingRect().height())
+        return self._heights[text, width]
+
+    def _double_clicked(self, index: QModelIndex) -> None:
+        column = self.dictation.table.columns[index.column()]
+        if column.counter:
+            self.counter_edited.emit(column)
 
     def _show_widths(self) -> None:
         header = self.horizontalHeader()
@@ -272,6 +357,7 @@ class Grid(QTableView):
 
     def _show_columns(self) -> None:
         self._show_widths()
+        self.fit_rows()
         self.columns_changed.emit()
 
     def _dragged(self, _: int, before: int, after: int) -> None:
@@ -357,4 +443,9 @@ class Grid(QTableView):
             case Qt.Key.Key_Delete:
                 self.attempt(lambda: table.set_cells(dict.fromkeys(self.selected_keys())))
             case _:
-                super().keyPressEvent(event)
+                column = table.column(dictation.current[1])
+                typed = event.text().isprintable() and event.text().strip()
+                if column.counter and (typed or event.key() == Qt.Key.Key_F2):
+                    self.counter_edited.emit(column)
+                else:
+                    super().keyPressEvent(event)

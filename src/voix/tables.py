@@ -30,6 +30,8 @@ class Column:
     dictate: bool = True  # Automatic advance stops here.
     width: int = 120
     start: int = 1  # The first number of a counter.
+    wrap: bool = False  # Long text takes several lines.
+    year: int = 0  # Completes dates with only a day and a month. 0 leaves them as they are.
 
     @property
     def counter(self) -> bool:
@@ -41,8 +43,8 @@ class Column:
 
     @property
     def takes_lists(self) -> bool:
-        """Whether glossary lists help here. The words for dates, numbers and sex are built in."""
-        return self.kind in ("name", "text")
+        """Whether glossary lists can help here."""
+        return not self.counter
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +132,7 @@ def default_columns() -> list[Column]:
     """Church birth records, following the columns of the earlier test build."""
 
     def column(label: str, kind: Kind = "text", append: bool = False, dictate: bool = True, width: int = 120) -> Column:
-        return Column(new_id(), label, kind, append, dictate, width)
+        return Column(new_id(), label, kind, append, dictate, width, wrap=append)
 
     return [
         column("№", "row_number", dictate=False, width=45),
@@ -348,8 +350,13 @@ class Table:
         check_columns([column if other.id == column.id else other for other in self.columns])
         if column.counter and not before.counter and self.filled(column.id):
             raise ValueError(tr("This column has values, which a counter would hide."))
-        if before != column:
-            self._do([ChangeColumn(before, column)], None)
+        if before == column:
+            return
+        steps: list[Step] = [ChangeColumn(before, column)]
+        if before.counter and not column.counter:  # Its numbers stay, as values that can be edited.
+            numbers = ((row.id, self.text((row.id, column.id))) for row in self.rows)
+            steps += [SetCell(row, column.id, None, Cell(text)) for row, text in numbers if text]
+        self._do(steps, None)
 
     def sort(self, column: str, descending: bool = False) -> None:
         """Whole records move. Rows without a value in this column stay last, in their order."""

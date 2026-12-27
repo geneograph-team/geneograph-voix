@@ -9,7 +9,7 @@ The user SHALL be able to save the columns of a table as a template, which SHALL
 #### Scenario: Save
 
 - **WHEN** the user saves a table with records as a template
-- **THEN** the template has its columns, options, widths and glossary lists and no cell values
+- **THEN** the template has its columns, options, widths and glossary lists, but no cell values and no year for dates
 
 ### Requirement: Tables from templates
 
