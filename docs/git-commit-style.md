@@ -1,6 +1,6 @@
 ---
 title: git commit style
-version: v0.1.3
+version: v0.1.4
 ---
 
 <!-- markdownlint-disable MD025 -->
@@ -9,7 +9,7 @@ version: v0.1.3
 
 <!-- markdownlint-enable MD025 -->
 
-This document defines commit standards for all contributors and agents. Local agents commit on `default` without pushing; connected GitHub agents use pull requests, as set out in [AGENTS.md](../AGENTS.md#2-agent-workflows-and-permissions).
+This document defines commit standards for all contributors and agents. Agents commit on `default` and push only when there is a reason, as set out in [AGENTS.md](../AGENTS.md#local-workspace-agents).
 
 ## Purpose
 
@@ -26,22 +26,14 @@ The described commit message format is necessary for:
   that same commit. File boundaries, directories, and the number of changed
   files do **not** define commit boundaries. Never create one commit per
   edited file.
-- For a focused issue or pull request, aim for **one complete commit** after
+- For a focused issue, aim for **one complete commit** after
   implementation and verification, rather than a stream of per-file or
   intermediate fixup commits.
 - Split commits only when the work contains genuinely independent,
   reviewable logical changes or when a later review requires a follow-up.
-  In a pull request, squash incidental fixups before merging when the workflow
-  permits it; do not force-push or rewrite shared history without approval.
-- In a local checkout, other agents may have changes in the same folder. Name
-  the files of your change when committing and leave the rest uncommitted.
-  Do not amend or squash existing commits without approval.
-- With connected GitHub tools, put **all files for one logical change**
-  into one Git tree, create **one commit** from that tree, and advance
-  the branch reference once. Repeated per-file Contents API writes each
-  create a commit and must not be used as a multi-file change workflow.
-  If atomic multi-file updates are unavailable, report the limitation
-  rather than creating one commit per file.
+  Do not rewrite existing commits without approval.
+- Other agents may have changes in the same folder. Name the files of your
+  change when committing and leave the rest uncommitted.
 
 **Example:** A glossary correction bug fix modifies the engine, a regression test,
 localization, and documentation. Those files belong to **one fix
@@ -90,7 +82,7 @@ Optimize database query performance
 - Co-authors (e.g., `Co-authored-by: Name <email>`).
 
 For material AI assistance, record an honest attribution in the commit footer
-(e.g., `Assisted-by: ChatGPT`) or the PR description. Do not fabricate tool,
+(e.g., `Assisted-by: ChatGPT`). Do not fabricate tool,
 model, co-author identity or human review. See [development workflow](development-workflow.md).
 
 ## Common mistakes

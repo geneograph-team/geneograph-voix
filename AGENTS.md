@@ -63,11 +63,10 @@ model or tool.
 - Confirm you are in the VoIx checkout first and work only there. Other
   GeneoGraph repositories may be read for reference, never edited from a VoIx
   task. Preserve all pre-existing files, staged and unstaged edits.
-- **Local commits only, on `default`.** If the checkout is on a different
-  branch, report it instead of switching. Make **one commit per logical
+- **Commit on `default` only.** It is the only branch; if the checkout is on a
+  different one, report it instead of switching. Make **one commit per logical
   change** (code, tests, localization, docs and specs together), following
-  [commit style](docs/git-commit-style.md). Never push; the founder reviews
-  and pushes.
+  [commit style](docs/git-commit-style.md).
 - **Other agents may be working in this folder at the same time.** Edit only
   the files your task needs and re-read a file right before editing it.
   Commit by naming your files (`git commit -- <paths>`, after `git add` for
@@ -78,25 +77,39 @@ model or tool.
   `git diff`, `git log`, `git show`, `git branch --list`, `git rev-parse`.
   Fetch only from the existing remote into remote-tracking refs:
   `git fetch --no-prune --no-tags --no-recurse-submodules --no-auto-maintenance <remote>`.
+  Never add or reconfigure remotes.
 - **No other Git mutations:** amend, branch/tag creation or deletion,
   checkout/switch, reset/restore, stash, clean, cherry-pick, merge, rebase,
-  pull, push, worktree or configuration changes, or PRs. Do not bypass this
-  via APIs, scripts or connected tools. Obey narrower assignment limits.
+  pull, force-push, worktree or configuration changes, or PRs. Do not bypass
+  this via APIs, scripts or connected tools. The exceptions are staging for
+  the logical commit, the fetch above and the push below. Obey narrower
+  assignment limits.
+- **Push `default` when there is a reason, without asking.** Reasons are a
+  finished piece of work, a check on GitHub or a founder request. Do not push
+  after every commit. Before a push, the relevant checks pass; fetch, and look
+  at every commit that would go out, because other agents commit in the same
+  folder. Push only `default`, without force: `git push origin default`. If
+  GitHub has commits that are missing here, stop and report it. Tags stay
+  with the founder.
+- **A push here is publication.** This repository is public, and older commits
+  go out with the newest one. If any outgoing commit contains something
+  [section 6](#6-protected-operations) forbids, even if a later commit removes
+  it, do not push; report it.
 - For explicitly assigned issues, update the description, checklist or
   progress only. Read the issue first, preserve scope and decisions, and mark
   only checked or explicitly accepted tasks complete. Creating, closing or
   reopening issues and changing labels, assignees or milestones needs
   specific authorization. If access fails, provide an issue-ready summary.
 
-### Connected GitHub agents
+### Cloud agents
 
-Agents without the local workspace (e.g. ChatGPT with connected GitHub) see
-only pushed work. Inspect pushed `default` and related issues/PRs, create a
-focused `feature/` or `fix/` branch and open a PR targeting `default`. Use one
-batched tree, commit and ref update per logical change, not one commit per
-edited file. Inspect the final diff, report limitations and leave the PR
-unmerged. Never commit to `default`, force-push or merge without explicit
-authorization.
+Agents do not use pull requests in this repository. An agent without the local
+workspace (e.g. ChatGPT with connected GitHub) may review and report on pushed
+`default`, where unpushed local work is invisible. It does not create branches,
+commits or pull requests unless the founder explicitly assigns that.
+
+Outside contributors may open pull requests. Only the founder decides on
+merging them.
 
 ### Issue scoping and token efficiency
 
@@ -226,13 +239,15 @@ agent's work.
 
 - **Every CI, build/publish pipeline, signing or release automation change
   requires separate, specific founder approval**, even with implementation
-  authorization. Never alter CI just to run checks.
+  authorization. Never alter CI just to run checks. A push that changes `src/`
+  starts the existing build workflow; start no other runs unless asked.
 - Do not merge, publish a release, change licenses or repository settings,
   rewrite history or change agreed product scope without authorization.
 - **This repository is public.** Never commit private recordings, archival
-  records, user glossaries, credentials, databases, generated artifacts or
-  private local paths and planning documents. Do not copy code or content
-  from private GeneoGraph repositories without founder approval.
+  records or names quoted from them, user glossaries, credentials,
+  databases, generated artifacts or private local paths and planning
+  documents. Do not copy code or content from private GeneoGraph
+  repositories without founder approval.
 - Preserve GPL-3.0 compatibility. Verify license and redistribution terms for
   bundled models, libraries and assets; open-source inference code does not
   make model weights redistributable.

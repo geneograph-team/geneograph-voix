@@ -53,7 +53,7 @@ not reword requirements just to silence warnings.
 ## Completion and automatic archive
 
 For each approved substantive change, complete this closeout in the same
-work item/PR without requiring a separate user request. A pending check does
+work item without requiring a separate user request. A pending check does
 not interrupt independent authorized work:
 
 1. Verify acceptance criteria and record the exact checks actually run.
@@ -64,13 +64,13 @@ not interrupt independent authorized work:
    superseded behavior and removing obsolete requirements. Do not publish
    aspirational features as verified current behavior.
 3. Complete checklist items only for work done or explicitly accepted,
-   with any limitations recorded in the change and PR.
+   with any limitations recorded in the change.
 4. Archive using OpenSpec's archive operation if available and appropriate,
    or move the change intact to changes/archive/YYYY-MM-DD-<change-name>/.
    Remove the original active paths. Preserve historical evidence.
 5. Include updated specs, archived change, code, tests and affected docs
-   in the same logical commit or PR. Do not merge or change CI/release automation
-   without separate authorization. Local commits and pull requests follow
+   in the same logical commit. Do not change CI/release automation
+   without separate authorization. Commits and pushes follow
    [AGENTS.md](../AGENTS.md#2-agent-workflows-and-permissions).
 
 ## Initial adoption
