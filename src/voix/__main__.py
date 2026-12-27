@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from voix import language
 from voix.language import tr
 from voix.storage import Storage, StorageError
+from voix.tables import Table
 from voix.ui.window import Window
 
 
@@ -70,6 +71,7 @@ def main() -> int:
         QMessageBox.critical(None, "GeneoGraph VoIx", str(error))
         return 1
     windows: list[Window] = []
+    opened: dict[str, Table] = {}
     qt_texts = QTranslator()  # Buttons and menus that Qt itself provides.
 
     def show() -> None:
@@ -82,7 +84,7 @@ def main() -> int:
         for old in windows:
             old.close()
             old.deleteLater()
-        windows[:] = [Window(storage)]
+        windows[:] = [Window(storage, opened=opened)]
         windows[0].rebuild.connect(lambda: QTimer.singleShot(0, show))
         windows[0].show()
         app.setQuitOnLastWindowClosed(True)

@@ -2,6 +2,8 @@ import csv
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
+from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -103,3 +105,21 @@ def test_unreadable_and_unwritable_files_are_reported(tmp_path: Path) -> None:
     assert (tmp_path / "out.xlsx").read_text() == "mine" and not list(tmp_path.glob("*.part"))
     with pytest.raises(StorageError):
         write_csv(odd, tmp_path / "missing" / "out.csv")
+
+
+def test_csv_with_commas_in_the_column_names(tmp_path: Path) -> None:
+    file = tmp_path / "a.csv"
+    file.write_text("Имя, отчество, фамилия;Дата\nИван;1847\n", "utf-8")
+    assert list(read(file).values()) == [[["Имя, отчество, фамилия", "Дата"], ["Иван", "1847"]]]
+
+
+def test_excel_with_a_wrong_sheet_size(tmp_path: Path) -> None:
+    book = Workbook()
+    sheet: Any = book.active
+    for row in (["Имя", "Дата"], ["Иван", "1847"]):
+        sheet.append(row)
+    book.save(tmp_path / "good.xlsx")
+    with ZipFile(tmp_path / "good.xlsx") as good, ZipFile(tmp_path / "bad.xlsx", "w") as bad:
+        for name in good.namelist():
+            bad.writestr(name, good.read(name).replace(b'ref="A1:B2"', b'ref="A1"'))
+    assert list(read(tmp_path / "bad.xlsx").values()) == [[["Имя", "Дата"], ["Иван", "1847"]]]

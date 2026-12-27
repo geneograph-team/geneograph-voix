@@ -169,6 +169,14 @@ class CellDelegate(QStyledItemDelegate):
         self._grid.editing.emit(None)
         super().destroyEditor(editor, index)
 
+    def setEditorData(self, editor: QWidget, index: Index) -> None:
+        if not (isinstance(editor, QLineEdit) and editor.isModified()):  # Keep what the user is typing.
+            super().setEditorData(editor, index)
+
+    def finish(self, editor: QWidget) -> None:
+        self.commitData.emit(editor)
+        self.closeEditor.emit(editor, QAbstractItemDelegate.EndEditHint.NoHint)
+
     def setModelData(self, editor: QWidget, model: QAbstractItemModel, index: Index) -> None:
         if isinstance(editor, QLineEdit) and editor.isModified():
             model.setData(index, editor.text())
@@ -182,8 +190,7 @@ class CellDelegate(QStyledItemDelegate):
         if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress and isinstance(editor, QWidget):
             key = event.key()
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
-                self.commitData.emit(editor)
-                self.closeEditor.emit(editor, QAbstractItemDelegate.EndEditHint.NoHint)
+                self.finish(editor)
                 back = key == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
                 self.leave.emit(-1 if back else 1)
                 return True
@@ -238,6 +245,12 @@ class Grid(QTableView):
         self.selectionModel().currentChanged.connect(self._current_changed)
         self.follow()
 
+    def finish_editing(self) -> None:
+        """Save the text of an open editor. Call it before anything that shows the table anew."""
+        for editor in self.viewport().findChildren(QLineEdit):
+            if self.dictation.editing:
+                self._delegate.finish(editor)
+
     def _show_widths(self) -> None:
         header = self.horizontalHeader()
         header.blockSignals(True)
@@ -251,6 +264,7 @@ class Grid(QTableView):
 
     def _dragged(self, _: int, before: int, after: int) -> None:
         """The table owns the order. Put the header back and move the column there."""
+        self.finish_editing()
         header = self.horizontalHeader()
         header.blockSignals(True)
         header.moveSection(after, before)

@@ -311,3 +311,14 @@ def test_sorting_is_saved_and_undone(tmp_path: Path) -> None:
     assert order(age) == "13024" and order(age, True) == "01324"
     assert order(name) == "21034"
     storage.close()
+
+
+def test_a_list_of_another_project_is_left_alone(tmp_path: Path) -> None:
+    storage = Storage(tmp_path / "voix.db")
+    first, other = storage.projects()[0][0], storage.create_project("Другой")
+    storage.add_glossaries([("Имена", ["Анна"])])
+    storage.limit_glossary(storage.glossaries()[0].id, first)
+    storage.add_glossaries([("Имена", ["Лука"])], other)
+    assert sorted((list.project, list.terms) for list in storage.glossaries() if list.project) == [(first, ("Анна",))]
+    assert [list.terms for list in storage.glossaries() if not list.project] == [("Лука",)]
+    storage.close()

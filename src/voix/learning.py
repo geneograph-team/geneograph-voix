@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from voix.language import variants
 from voix.recognition import Vocabulary
-from voix.storage import Storage
+from voix.storage import Glossary, Storage
 from voix.tables import Key, Table
 
 
@@ -30,8 +30,8 @@ class Learning:
         if not new:
             return False
         name = self._list(column.label)
-        self._storage.add_glossaries([(name, new)])
-        glossary = next(glossary for glossary in self._storage.glossaries() if glossary.name == name)
+        self._storage.add_glossaries([(name, new)], self._project())
+        glossary = next(glossary for glossary in self._lists() if glossary.name == name)
         self._storage.use_glossary(column.id, glossary.id, True)
         for word in new:
             self._taught[column.label, word] = {key}
@@ -44,7 +44,7 @@ class Learning:
             cells -= {key for key in cells if self._withdrawn(key, word)}
             if not cells:
                 del self._taught[label, word]
-                for glossary in self._storage.glossaries():
+                for glossary in self._lists():
                     if glossary.name == self._list(label):
                         self._storage.remove_term(glossary.id, word)
                         dropped = True
@@ -56,8 +56,15 @@ class Learning:
         cell = self._table.cell(key)
         return cell is None or cell.marked or word not in re.findall(r"\w+", cell.text)
 
+    def _project(self) -> str | None:
+        return next((table.project for table in self._storage.tables() if table.id == self._table.id), None)
+
+    def _lists(self) -> list[Glossary]:
+        project = self._project()
+        return [glossary for glossary in self._storage.glossaries() if glossary.project in (None, project)]
+
     def _list(self, label: str) -> str:
         """The list may have been made in another interface language."""
         names = [name % label for name in variants("Approved: %s")]
-        known = {glossary.name for glossary in self._storage.glossaries()}
+        known = {glossary.name for glossary in self._lists()}
         return next((name for name in names if name in known), names[0])

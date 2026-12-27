@@ -88,6 +88,7 @@ class Flow:
 
     position: Key
     last: Key | None = None
+    target: Key | None = None  # Where the latest phrase was to go, entered or not.
     written: dict[Key, int] = field(default_factory=dict[Key, int])  # Our own edits, which are no conflict.
 
 
@@ -130,6 +131,7 @@ class Dictation:
         self._recognizer = recognizer
         self._session = 0
         self._speaking: Phrase | None = None
+        self._latest: Phrase | None = None  # A long phrase comes in parts. The next part belongs to this one.
         self._phrases: deque[Phrase] = deque()
         self._flow = Flow(self._first())
 
@@ -206,7 +208,7 @@ class Dictation:
         self._session += 1
         self._microphone.change_session(self._session)
         self._phrases.clear()
-        self._speaking = None
+        self._speaking = self._latest = None
         self.updated()
 
     def choose(self, number: int) -> None:
@@ -267,9 +269,9 @@ class Dictation:
     def speech_started(self, session: int, continues: bool) -> None:
         if session == self._session:
             phrase = Phrase(self._flow, self.table.clock, continues)
-            if continues and self._phrases:
-                phrase.flow = self._phrases[-1].flow
-            self._speaking = phrase
+            if continues and self._latest:
+                phrase.flow, phrase.clock = self._latest.flow, self._latest.clock
+            self._speaking = self._latest = phrase
             self._phrases.append(phrase)
             self.updated()
 
@@ -296,7 +298,7 @@ class Dictation:
             return
         phrase = self._phrases[0]
         phrase.sent = True
-        key = self._target(phrase)
+        key = phrase.flow.target = self._target(phrase)
         vocabulary = self.vocabulary(key[1])
 
         def answer(result: Result | Exception) -> None:
@@ -310,7 +312,7 @@ class Dictation:
         self._recognizer.recognize(phrase.samples, vocabulary, answer)
 
     def _target(self, phrase: Phrase) -> Key:
-        return phrase.flow.last if phrase.continues and phrase.flow.last else phrase.flow.position
+        return phrase.flow.target if phrase.continues and phrase.flow.target else phrase.flow.position
 
     def _enter(self, phrase: Phrase, key: Key, vocabulary: Vocabulary, result: Result | Exception) -> None:
         if isinstance(result, Exception):
@@ -335,7 +337,8 @@ class Dictation:
         if old and (column.append or (phrase.continues and flow.last == key)):
             guesses = [old.text + APPEND_SEPARATOR + guess for guess in guesses]
             marked = marked or old.marked
-        advance = not column.append and not phrase.continues
+        moved_on = phrase.continues and flow.position != key  # By an earlier part of the phrase.
+        advance = not column.append and not moved_on
         following = table.next_field(key) if advance else flow.position
         try:
             table.set_cells({key: Cell(guesses[0], marked, tuple(guesses))}, add_row=following is None)

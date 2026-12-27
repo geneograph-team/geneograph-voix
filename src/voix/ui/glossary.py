@@ -178,7 +178,7 @@ class GlossaryPanel(QWidget):
     def _add_word(self) -> None:
         glossary, word = self._current(), self.word.text().strip()
         if glossary and word:
-            self._attempt(lambda: self._storage.add_glossaries([(glossary.name, [word])]))
+            self._attempt(lambda: self._storage.add_terms(glossary.id, [word]))
             self.word.clear()
 
     def _remove_word(self) -> None:
@@ -188,7 +188,7 @@ class GlossaryPanel(QWidget):
 
     def _add_list(self) -> None:
         if name := self.new_list.text().strip():
-            self._attempt(lambda: self._storage.add_glossaries([(name, [])]))
+            self._attempt(lambda: self._storage.add_glossaries([(name, [])], self._project))
             self.new_list.clear()
 
     def _choose_file(self) -> None:
@@ -197,4 +197,4 @@ class GlossaryPanel(QWidget):
             self.load(Path(name))
 
     def load(self, path: Path) -> None:
-        self._attempt(lambda: self._storage.add_glossaries(read_test_build_glossaries(path)))
+        self._attempt(lambda: self._storage.add_glossaries(read_test_build_glossaries(path), self._project))

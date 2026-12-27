@@ -430,11 +430,18 @@ class Storage:
         with self._transaction():
             self._db.execute("UPDATE glossaries SET project_id = ? WHERE id = ?", (project, id))
 
-    def add_glossaries(self, lists: Iterable[tuple[str, Iterable[str]]]) -> None:
-        """Add new lists, or add words to lists that already have the same name."""
+    def add_terms(self, glossary: str, terms: Iterable[str]) -> None:
+        with self._transaction():
+            self._db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?)", [(glossary, term) for term in terms])
+
+    def add_glossaries(self, lists: Iterable[tuple[str, Iterable[str]]], project: str | None = None) -> None:
+        """Add new lists, or add words to lists with the same name that the project can use."""
         with self._transaction():
             for name, terms in lists:
-                found = self._db.execute("SELECT id FROM glossaries WHERE name = ?", (name,)).fetchone()
+                found = self._db.execute(
+                    "SELECT id FROM glossaries WHERE name = ? AND (project_id IS NULL OR project_id = ?)",
+                    (name, project),
+                ).fetchone()
                 id = found[0] if found else new_id()
                 if not found:
                     self._db.execute("INSERT INTO glossaries VALUES (?, NULL, ?)", (id, name))

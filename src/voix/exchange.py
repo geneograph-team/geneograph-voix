@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time
+from itertools import islice
 from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile
@@ -61,14 +62,25 @@ def _read_csv(path: Path) -> Rows:
             text = data.decode("cp1251")  # What Excel writes on a Russian Windows.
     if "\0" in text:
         raise ValueError(tr("this is not a text file"))
-    first = next(iter(csv.reader(io.StringIO(text), delimiter="\n")), [""])
-    delimiter = max(";\t,", key=(first[0] if first else "").count)
-    return _tidy(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter))
+    return _tidy(csv.reader(io.StringIO(text, newline=""), delimiter=_delimiter(text)))
+
+
+def _delimiter(text: str) -> str:
+    """The one that splits the first rows into equally many parts, or else the most frequent one."""
+
+    def judge(delimiter: str) -> tuple[bool, int]:
+        rows = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+        widths = list(islice((len(row) for row in rows if row), 20)) or [1]
+        return min(widths) == max(widths) > 1, 0 if min(widths) == max(widths) else widths[0]
+
+    return max(";\t,", key=judge)
 
 
 def _read_excel(path: Path) -> dict[str, Rows]:
     with open(path, "rb") as file:
         book = load_workbook(file, read_only=True, data_only=True)  # Results of formulas, never the formulas.
+        for sheet in book.worksheets:
+            sheet.reset_dimensions()  # Some programs write a wrong size, which would cut the sheet.
         return {
             sheet.title: _tidy([_text(value) for value in row] for row in sheet.iter_rows(values_only=True))
             for sheet in book.worksheets

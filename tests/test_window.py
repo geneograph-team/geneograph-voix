@@ -449,3 +449,51 @@ def test_import_sort_and_restore_in_the_window(app: App, tmp_path: Path, monkeyp
     assert app.table.name == "Ревизия" and app.table.text(app.cell(0, "Имя")) == "Марфа"
     window.restore_backup(tmp_path / "missing.db")
     assert "backup" in window.status.text() and app.table.text(app.cell(0, "Имя")) == "Марфа"
+
+
+def typing(app: App, row: int) -> QLineEdit:
+    app.go(row, "Имя")
+    app.press(Keys.Key_A, text="Л")
+    line = editor(app)
+    assert line
+    line.insert("ука")
+    return line
+
+
+def test_dictation_into_another_cell_keeps_the_text_being_typed(app: App) -> None:
+    app.window.dictation.start()
+    app.go(0, "Имя")
+    dictation = app.window.dictation
+    dictation.speech_started(1, False)
+    line = typing(app, 3)
+    dictation.speech_ended(1, np.zeros(1, np.float32))
+    app.recognizer.jobs.popleft()[1](Result(("анна",), (0.0,)))
+    assert app.table.text(app.cell(0, "Имя")) == "Анна" and line.text() == "Лука"
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(3, "Имя")) == "Лука"
+
+
+def test_text_being_typed_is_saved_before_the_table_is_shown_anew(app: App) -> None:
+    first, other = app.table.id, second(app)
+    typing(app, 0)
+    app.window.open_table(other)
+    app.window.open_table(first)
+    assert app.table.text(app.cell(0, "Имя")) == "Лука"
+    typing(app, 1)
+    app.window.grid.finish_editing()
+    app.table.sort(app.cell(0, "Имя")[1])
+    assert app.table.text(app.cell(1, "Имя")) == "Лука" and editor(app) is None
+
+
+def test_undo_survives_opening_another_table_and_a_new_window(app: App) -> None:
+    key, first = app.cell(0, "Имя"), app.table.id
+    app.table.set_cell(key, Cell("Анна"))
+    app.table.remove_column(key[1])
+    app.window.open_table(second(app))
+    opened = app.window._opened  # pyright: ignore[reportPrivateUsage]
+    app.window.close()
+    app.window = Window(app.storage, app.recognizer, opened)
+    app.window.open_table(first)
+    app.table.undo()
+    assert app.table.text(key) == "Анна"
+    assert app.storage.open_table(first).text(key) == "Анна"

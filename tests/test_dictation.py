@@ -276,3 +276,27 @@ def test_column_changes_never_redirect_a_phrase() -> None:
     desk.say()
     desk.answer("пять")
     assert desk.dictation.last and desk.dictation.last.problem and desk.dictation.listening
+
+
+def test_the_rest_of_a_long_phrase_stays_with_its_cell_when_the_first_part_was_not_entered() -> None:
+    desk = Desk()
+    desk.say()
+    desk.answer("анна")
+    desk.say()
+    desk.begin(continues=True)
+    desk.answer()  # Nothing was understood.
+    desk.end()
+    desk.answer("зимина")
+    assert desk.texts() == ["Анна", "Зимина", ""] and desk.dictation.current == ("r0", "long")
+
+
+def test_the_rest_of_a_long_phrase_does_not_overwrite_an_edit_made_meanwhile() -> None:
+    desk = Desk()
+    desk.begin()
+    desk.table.set_cell(("r0", "name"), Cell("Вера"))
+    desk.end()
+    desk.begin(continues=True)
+    desk.answer("анна")
+    desk.end()
+    desk.answer("мария")
+    assert desk.texts() == ["Вера", "", ""]

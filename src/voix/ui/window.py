@@ -48,7 +48,7 @@ from voix.language import LANGUAGES, tr
 from voix.learning import Learning
 from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
-from voix.tables import Column, Key, default_columns, new_id
+from voix.tables import Column, Key, Table, default_columns, new_id
 from voix.templates import fresh, ready_made
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
@@ -126,8 +126,11 @@ class Window(QMainWindow):
     rebuild = Signal()  # The language or text size changed. The owner replaces the window.
     dictation: Dictation
 
-    def __init__(self, storage: Storage, recognizer: Recognizer | None = None) -> None:
+    def __init__(
+        self, storage: Storage, recognizer: Recognizer | None = None, opened: dict[str, Table] | None = None
+    ) -> None:
         super().__init__()
+        self._opened = {} if opened is None else opened  # With their undo steps, until VoIx closes.
         self._storage = storage
         self._post = Post()
         self._engine = None if recognizer else EngineThread(self._post)
@@ -581,9 +584,12 @@ class Window(QMainWindow):
         self.open_table(last)
 
     def open_table(self, id: str) -> None:
-        table = self._storage.open_table(id)
         if hasattr(self, "dictation"):
+            self.grid.finish_editing()
             self._finish_dictation()
+        table = self._opened.get(id) or self._storage.open_table(id)
+        table.name = next(info.name for info in self._storage.tables() if info.id == id)
+        self._opened[id] = table
         microphone = (
             self.dictation.microphone_name if hasattr(self, "dictation") else self._storage.setting("microphone")
         )
@@ -722,8 +728,10 @@ class Window(QMainWindow):
             self.restore_backup(dialog.chosen)
 
     def restore_backup(self, path: Path) -> None:
+        self.grid.finish_editing()
         self._finish_dictation()  # What was said belongs to the present records, which are backed up.
         if self._attempt(lambda: self._storage.restore(path)):
+            self._opened.clear()
             self._open_last()
             self.status.setText(tr("The backup was restored"))
 
@@ -743,6 +751,7 @@ class Window(QMainWindow):
             self.refresh()
 
     def _export(self, records: bool = True) -> None:
+        self.grid.finish_editing()
         table = self.dictation.table
         safe = "".join("_" if letter in '<>:"/\\|?*' else letter for letter in table.name)
         name, _ = QFileDialog.getSaveFileName(
@@ -785,6 +794,7 @@ class Window(QMainWindow):
         self._edit_column(self.dictation.table.columns[index])
 
     def _header_menu(self, position: QPoint) -> None:
+        self.grid.finish_editing()
         header = self.grid.horizontalHeader()
         index = header.logicalIndexAt(position)
         if index >= 0:
@@ -810,6 +820,8 @@ class Window(QMainWindow):
         menu.addAction(tr("Remove column"), lambda: self._remove_column(column))
 
     def _add_column(self, index: int) -> None:
+        self.grid.finish_editing()
+
         def save(column: Column) -> None:
             self.dictation.table.insert_column(index, column)
 
@@ -828,6 +840,7 @@ class Window(QMainWindow):
         self._attempt(lambda: table.remove_column(column.id, self._storage.column_glossaries(column.id)))
 
     def _row_menu(self, position: QPoint) -> None:
+        self.grid.finish_editing()
         table, rows = self.dictation.table, self.grid.selected_rows()
         if not rows:
             return
@@ -853,6 +866,8 @@ class Window(QMainWindow):
         self._move(self.dictation.table.redo)
 
     def _move(self, move: Callable[[], Any]) -> None:
+        self.grid.finish_editing()
+
         def action() -> None:
             change = move()
             if change and change.focus and self.dictation.table.row_index(change.focus[0]) is not None:
@@ -1028,7 +1043,7 @@ class Window(QMainWindow):
         QTimer.singleShot(0, self, self.refresh)  # The guesses are cut to the new width.
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        self.grid.setFocus()  # An open editor saves its text when it loses the focus.
+        self.grid.finish_editing()
         self._finish_dictation()
         self._save_scan()
         self._save_layout()
