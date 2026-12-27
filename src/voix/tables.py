@@ -1,5 +1,6 @@
 """Tables in memory: every edit, typed or dictated, goes through the same saved and undoable commands."""
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -27,6 +28,7 @@ class Column:
     append: bool = False  # Phrases are added to the cell until the user moves on.
     dictate: bool = True  # Automatic advance stops here.
     width: int = 120
+    start: int = 1  # The first number of a counter.
 
     @property
     def counter(self) -> bool:
@@ -98,8 +100,14 @@ class ChangeColumn:
     after: Column
 
 
+@dataclass(frozen=True, slots=True)
+class OrderRows:
+    before: tuple[str, ...]
+    after: tuple[str, ...]
+
+
 type ColumnStep = InsertColumn | RemoveColumn | MoveColumn | ChangeColumn
-type Step = SetCell | InsertRow | RemoveRow | ColumnStep
+type Step = SetCell | InsertRow | RemoveRow | OrderRows | ColumnStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,13 +127,13 @@ def default_columns() -> list[Column]:
         column("Пол", "sex", width=50),
         column("№ М", "male_number", dictate=False, width=50),
         column("№ Ж", "female_number", dictate=False, width=50),
-        column("Дата", width=100),
+        column("Дата", "date", width=100),
         column("Имя", "name"),
         column("Фамилия", "name", width=130),
         column("Имя отца", "name", width=160),
         column("Имя матери", "name", width=160),
         column("Восприемники", append=True, width=300),
-        column("Страница", dictate=False, width=80),
+        column("Страница", "number", dictate=False, width=80),
         column("Комментарий", dictate=False, width=200),
     ]
 
@@ -146,6 +154,8 @@ def _inverse(step: Step) -> Step:
             return MoveColumn(column, after, before)
         case ChangeColumn(before, after):
             return ChangeColumn(after, before)
+        case OrderRows(before, after):
+            return OrderRows(after, before)
 
 
 def check_columns(columns: Sequence[Column]) -> None:
@@ -160,6 +170,20 @@ def check_columns(columns: Sequence[Column]) -> None:
         raise ValueError("A table can have only one sex column and one counter of each kind.")
     if not any(column.dictate and not column.counter for column in columns):
         raise ValueError("At least one column must be filled by dictation.")
+
+
+type SortKey = tuple[int, tuple[int, ...], str]
+
+
+def _sort_key(text: str, kind: Kind) -> SortKey:
+    """Dates by year, month and day; numbers by value; everything else by letters."""
+    plain = text.strip().casefold().replace("ё", "е")
+    if kind == "date" and (parts := re.fullmatch(r"(?:(?:(\d{1,2})\.)?(\d{1,2})\.)?(\d{4})", plain)):
+        day, month, year = (int(part or 0) for part in parts.groups())
+        return 0, (year, month, day), plain
+    if kind == "number" and (digits := re.match(r"\d+", plain)):
+        return 0, (int(digits[0]),), plain
+    return 1, (), plain
 
 
 class Table:
@@ -318,6 +342,19 @@ class Table:
         if before != column:
             self._do([ChangeColumn(before, column)], None)
 
+    def sort(self, column: str, descending: bool = False) -> None:
+        """Whole records move. Rows without a value in this column stay last, in their order."""
+        kind = self._columns[column].kind
+        groups: dict[SortKey, list[Row]] = {}
+        for row in self.rows:
+            if column in row.cells:
+                groups.setdefault(_sort_key(row.cells[column].text, kind), []).append(row)
+        filled = [row for value in sorted(groups, reverse=descending) for row in groups[value]]
+        rest = [row for row in self.rows if column not in row.cells]
+        before, after = tuple(row.id for row in self.rows), tuple(row.id for row in (*filled, *rest))
+        if before != after:
+            self._do([OrderRows(before, after)], None)
+
     def set_width(self, id: str, width: int) -> None:
         """Not a change to undo. The owner saves it."""
         self._replace(replace(self._columns[id], width=width))
@@ -391,6 +428,9 @@ class Table:
                     self.columns = tuple(columns)
                 case ChangeColumn(_, after):
                     self._replace(replace(after, width=self._columns[after.id].width))
+                case OrderRows(_, after):
+                    rows = {row.id: row for row in self.rows}
+                    self.rows = [rows[id] for id in after]
         self._columns = {column.id: column for column in self.columns}
         self._refresh()
         self.changed(steps)
@@ -399,13 +439,14 @@ class Table:
         """Counters use only the row order and the sex column, never names."""
         self._indexes = {row.id: index for index, row in enumerate(self.rows)}
         columns = {column.kind: column.id for column in self.columns}
-        sex, men, women = columns.get("sex"), 0, 0
+        before = {column.kind: column.start - 1 for column in self.columns}
+        sex, men, women = columns.get("sex"), before.get("male_number", 0), before.get("female_number", 0)
         self._counters = {}
         for index, row in enumerate(self.rows, 1):
             if not row.cells:
                 continue
             if id := columns.get("row_number"):
-                self._counters[row.id, id] = index
+                self._counters[row.id, id] = before["row_number"] + index
             cell = row.cells.get(sex) if sex else None
             value = cell.text.strip(" .").casefold() if cell else ""
             if value in MALE:

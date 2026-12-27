@@ -109,8 +109,9 @@ class GridModel(QAbstractTableModel):
                     self.endRemoveRows()
                 case SetCell():
                     pass
-                case _:  # The columns changed.
+                case _:  # The columns or the order of rows changed.
                     self.beginResetModel()
+                    self._rows = [row.id for row in self.table.rows]
                     self.endResetModel()
         # Counters of any row may have changed too. The view repaints only what is visible.
         if self._rows:

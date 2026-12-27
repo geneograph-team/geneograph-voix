@@ -130,7 +130,7 @@ class Window(QMainWindow):
         self._build()
         self._apply_theme()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme)
-        tables = [id for id, _ in storage.tables()]
+        tables = [table.id for table in storage.tables() if not table.deleted]
         last = storage.setting("table")
         self.open_table(last if last in tables else tables[0] if tables else self._create(self.tr("Table 1")))
         self.resize(1366, 768)
@@ -557,7 +557,7 @@ class Window(QMainWindow):
 
     def _list_tables(self) -> None:
         self._tables.clear()
-        for id, name in self._storage.tables():
+        for id, name in ((table.id, table.name) for table in self._storage.tables() if not table.deleted):
             action = self._tables.addAction(
                 name.replace("&", "&&"), lambda i=id: self._attempt(lambda: self.open_table(i))
             )
