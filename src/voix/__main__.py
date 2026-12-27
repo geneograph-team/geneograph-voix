@@ -8,14 +8,14 @@ from datetime import datetime
 from pathlib import Path
 from types import TracebackType
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QStandardPaths, QTimer, QTranslator
+from PySide6.QtCore import QLocale, QLockFile, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from voix import language
+from voix.audio import check_microphone, microphones
 from voix.language import tr
 from voix.storage import Storage, StorageError
-from voix.tables import Table
 from voix.ui.window import Window
 
 
@@ -30,6 +30,16 @@ def _check(recording: str, answer: str, device: str) -> int:
     engine = Engine(Path(sys.executable).parent / "models", device == "gpu")
     guesses = engine.recognize(samples, Vocabulary([])).guesses
     Path(answer).write_text("\n".join([engine.gpu_failure, *guesses]), encoding="utf-8")
+    return 0
+
+
+def _check_microphones() -> int:
+    """Whether the packed app can reach the sound system. Does not turn a microphone on."""
+    try:
+        if microphones():
+            check_microphone()
+    except Exception:
+        return 1
     return 0
 
 
@@ -50,6 +60,8 @@ def _log_errors(path: Path) -> None:
 def main() -> int:
     if sys.argv[1:2] == ["--check"]:
         return _check(*sys.argv[2:5])
+    if sys.argv[1:] == ["--check-microphones"]:
+        return _check_microphones()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(Path(__file__).with_name("assets") / "app.ico")))
     app.setStyle("Fusion")  # The Windows style ignores parts of the palette.
@@ -70,26 +82,9 @@ def main() -> int:
     except (OSError, StorageError) as error:
         QMessageBox.critical(None, "GeneoGraph VoIx", str(error))
         return 1
-    windows: list[Window] = []
-    opened: dict[str, Table] = {}
-    qt_texts = QTranslator()  # Buttons and menus that Qt itself provides.
-
-    def show() -> None:
-        """Also replaces the window after a change of language or text size."""
-        language.use(storage.setting("language") or QLocale.system().name()[:2])
-        app.removeTranslator(qt_texts)
-        if qt_texts.load(f"qtbase_{language.current()}", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
-            app.installTranslator(qt_texts)
-        app.setQuitOnLastWindowClosed(False)
-        for old in windows:
-            old.close()
-            old.deleteLater()
-        windows[:] = [Window(storage, opened=opened)]
-        windows[0].rebuild.connect(lambda: QTimer.singleShot(0, show))
-        windows[0].show()
-        app.setQuitOnLastWindowClosed(True)
-
-    show()
+    language.use(storage.setting("language") or language.current())
+    window = Window(storage)
+    window.show()
     try:
         return app.exec()
     finally:

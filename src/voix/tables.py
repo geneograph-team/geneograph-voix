@@ -320,10 +320,9 @@ class Table:
             steps.append(InsertRow(0, new_id(), {}))
         self._do(steps, None)
 
-    def insert_column(self, index: int, column: Column) -> None:
-        columns = [*self.columns[:index], column, *self.columns[index:]]
-        check_columns(columns)
-        self._do([InsertColumn(index, column, {})], None)
+    def insert_columns(self, index: int, *new: Column) -> None:
+        check_columns([*self.columns[:index], *new, *self.columns[index:]])
+        self._do([InsertColumn(index + i, column, {}) for i, column in enumerate(new)], None)
 
     def remove_column(self, id: str, glossaries: Iterable[str] = ()) -> None:
         """The glossary lists are kept only so that undo can restore them."""

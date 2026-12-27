@@ -1,22 +1,37 @@
 """The main window: one toolbar, the scan, the table and the glossary panel."""
 
+import itertools
 import json
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QByteArray, QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import (
+    QByteArray,
+    QCoreApplication,
+    QLibraryInfo,
+    QObject,
+    QPoint,
+    QRect,
+    QSize,
+    Qt,
+    QTimer,
+    QTranslator,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
-    QActionGroup,
     QCloseEvent,
     QColor,
     QDesktopServices,
+    QFont,
     QGuiApplication,
     QIcon,
+    QIntValidator,
     QKeySequence,
     QPainter,
     QPen,
@@ -29,10 +44,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
-    QProgressBar,
     QPushButton,
     QSizePolicy,
     QSplitter,
@@ -44,7 +59,7 @@ from voix import language, numbers, updates
 from voix.audio import Detector, Listener, microphones
 from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.exchange import formula_like_cells, read, write_csv, write_excel
-from voix.language import LANGUAGES, tr
+from voix.language import tr
 from voix.learning import Learning
 from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
@@ -55,6 +70,7 @@ from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesD
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
+from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.viewer import STEP, Viewer
 
 CLOSING_SECONDS = 5
@@ -72,6 +88,33 @@ def layout_icon(layout: str, color: str) -> QIcon:
     painter.drawRect(QRect(2, 3, 14, 12))
     if layout != TABLE:
         painter.fillRect(QRect(2, 3, 6, 12) if layout == BESIDE else QRect(2, 3, 14, 6), QColor(color))
+    painter.end()
+    return QIcon(picture)
+
+
+# Symbols of the font that comes with Windows 10 and 11.
+SYMBOLS = {
+    "undo": "\ue7a7",
+    "redo": "\ue7a6",
+    "new": "\ue710",
+    "open": "\ue8e5",
+    "export": "\uede1",
+    "glossary": "\ue82d",
+    "settings": "\ue713",
+    "more": "\ue712",
+}
+
+
+def symbol_icon(symbol: str, color: str) -> QIcon:
+    picture = QPixmap(36, 36)
+    picture.setDevicePixelRatio(2)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    font = QFont("Segoe MDL2 Assets")
+    font.setPixelSize(16)
+    painter.setFont(font)
+    painter.setPen(QColor(color))
+    painter.drawText(QRect(0, 0, 18, 18), Qt.AlignmentFlag.AlignCenter, SYMBOLS[symbol])
     painter.end()
     return QIcon(picture)
 
@@ -104,9 +147,6 @@ class PostedEvents:
     def speech_ended(self, session: int, samples: Samples) -> None:
         self._post(lambda: self._window.dictation.speech_ended(session, samples))
 
-    def level(self, session: int, level: float) -> None:
-        self._post(lambda: self._window.show_level(level))
-
     def microphone_failed(self, session: int, reason: str) -> None:
         self._post(lambda: self._window.dictation.microphone_failed(session, reason))
 
@@ -123,14 +163,11 @@ class NoMicrophone:
 
 
 class Window(QMainWindow):
-    rebuild = Signal()  # The language or text size changed. The owner replaces the window.
     dictation: Dictation
 
-    def __init__(
-        self, storage: Storage, recognizer: Recognizer | None = None, opened: dict[str, Table] | None = None
-    ) -> None:
+    def __init__(self, storage: Storage, recognizer: Recognizer | None = None) -> None:
         super().__init__()
-        self._opened = {} if opened is None else opened  # With their undo steps, until VoIx closes.
+        self._opened: dict[str, Table] = {}  # With their undo steps, until VoIx closes.
         self._storage = storage
         self._post = Post()
         self._engine = None if recognizer else EngineThread(self._post)
@@ -140,6 +177,11 @@ class Window(QMainWindow):
         self._vocabularies: dict[str, Vocabulary] = {}
         self._message = ""
         self._scale = SIZES.get(storage.setting("size") or "", 1.0)
+        self._qt_texts = QTranslator(self)  # Buttons and menus that Qt itself provides.
+        self._load_qt_texts()
+        self.viewer = Viewer(self._post)
+        self.viewer.setMinimumSize(260, 160)
+        self.viewer.turned.connect(self._save_scan)
         self._build()
         self._apply_theme()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme)
@@ -151,7 +193,7 @@ class Window(QMainWindow):
         if self._engine and (folder := self._models_folder()):
             self.load_models(folder)
         if storage.setting("updates") == "yes":
-            updates.check(self._post, lambda found: self._show_update(found, quiet=True))
+            updates.check(self._post, self._show_update)
 
     # Building
 
@@ -160,27 +202,6 @@ class Window(QMainWindow):
         self.listen.setObjectName("listen")
         self.listen.setFixedSize(round(150 * self._scale), round(40 * self._scale))
         self.listen.clicked.connect(self.toggle_listening)
-        self.level = QProgressBar()
-        self.level.setRange(0, 100)
-        self.level.setTextVisible(False)
-        self.level.setFixedWidth(round(150 * self._scale))
-        self.level.setAccessibleName(tr("Sound level"))
-        listening = QVBoxLayout()
-        listening.setSpacing(3)
-        listening.addWidget(self.listen)
-        listening.addWidget(self.level)
-
-        self.where_title, self.where = QLabel(tr("Current cell")), QLabel()
-        self.where_title.setObjectName("small")
-        self.where.setObjectName("title")
-        self.where.setMinimumWidth(140)
-        self._place_box = QWidget()
-        where = QVBoxLayout(self._place_box)
-        where.setContentsMargins(0, 0, 0, 0)
-        where.setSpacing(2)
-        where.addWidget(self.where_title)
-        where.addWidget(self.where)
-
         self.heard = QLabel()
         self.heard.setObjectName("small")
         self.guesses: list[QPushButton] = []
@@ -205,10 +226,16 @@ class Window(QMainWindow):
         self.check = QPushButton()
         self.check.setObjectName("check")
         self.check.clicked.connect(self._check)
-        self.undo = QPushButton("↶")
-        self.undo.setToolTip(tr("Undo (Ctrl+Z)"))
-        self.undo.setAccessibleName(tr("Undo"))
-        self.undo.clicked.connect(self._undo)
+        self.undo = self._tool("undo", tr("Undo"), "Ctrl+Z", self._undo)
+        self.redo = self._tool("redo", tr("Redo"), "Ctrl+Y", self._redo)
+        self.new_button = self._tool("new", tr("New table"), "", self._new_table)
+        self.open_button = self._tool("open", tr("Open table"), "", None)
+        self._tables = QMenu(self.open_button)
+        self._tables.aboutToShow.connect(self._list_tables)
+        self.open_button.setMenu(self._tables)
+        self.export_button = self._tool("export", tr("Export to Excel or CSV"), "", self._export)
+        # Labels that are shown when the window is wide enough.
+        self._labels = {self.new_button: tr("New"), self.open_button: tr("Open"), self.export_button: tr("Export")}
         self.layouts: dict[str, QPushButton] = {}
         layouts = QHBoxLayout()
         layouts.setSpacing(3)
@@ -226,11 +253,11 @@ class Window(QMainWindow):
             button.clicked.connect(lambda _=False, n=name: self._choose_layout(n))
             self.layouts[name] = button
             layouts.addWidget(button)
-        self.glossary_button = QPushButton(tr("Glossary"))
-        self.glossary_button.clicked.connect(self._toggle_glossary)
-        more = QPushButton("•••")
-        more.setAccessibleName(tr("More"))
-        more.setMenu(self._menu())
+        self.glossary_button = self._tool("glossary", tr("Glossary"), "", self._toggle_glossary)
+        self._labels[self.glossary_button] = tr("Glossary")
+        self.settings_button = self._tool("settings", tr("Settings"), "", self._settings)
+        more = self._tool("more", tr("More"), "", None)
+        more.setMenu(self._menu(more))
 
         toolbar = QWidget()
         toolbar.setObjectName("toolbar")
@@ -238,23 +265,22 @@ class Window(QMainWindow):
         bar = QHBoxLayout(toolbar)
         bar.setContentsMargins(12, 7, 12, 7)
         bar.setSpacing(12)
-        bar.addLayout(listening)
-        bar.addWidget(self._place_box)
+        bar.addWidget(self.listen)
         bar.addWidget(self._heard_box, 1)
         bar.addWidget(self.check)
-        bar.addWidget(self.undo)
+        for group in ((self.undo, self.redo), (self.new_button, self.open_button, self.export_button)):
+            buttons = QHBoxLayout()
+            buttons.setSpacing(3)
+            for button in group:
+                buttons.addWidget(button)
+            bar.addLayout(buttons)
         bar.addLayout(layouts)
-        bar.addWidget(self.glossary_button)
-        bar.addWidget(more)
-        for button in (
-            self.listen,
-            self.check,
-            self.undo,
-            self.glossary_button,
-            more,
-            *self.guesses,
-            *self.layouts.values(),
-        ):
+        last = QHBoxLayout()
+        last.setSpacing(3)
+        for button in (self.glossary_button, self.settings_button, more):
+            last.addWidget(button)
+        bar.addLayout(last)
+        for button in (self.listen, self.check, *self.guesses, *self.layouts.values()):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
 
         self.grid = Grid()
@@ -275,10 +301,7 @@ class Window(QMainWindow):
         self.glossary.problem.connect(self.show_problem)
         self.glossary.changed.connect(self._vocabularies.clear)
         self.glossary.hide()
-        self.viewer = Viewer(self._post)
-        self.viewer.setMinimumSize(260, 160)
         self.grid.setMinimumSize(460, 170)
-        self.viewer.turned.connect(self._save_scan)
         self.splitter = QSplitter()
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(5)
@@ -294,22 +317,16 @@ class Window(QMainWindow):
         footer = QWidget()
         footer.setObjectName("footer")
         footer.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.records, self.to_check, self.status = QLabel(), QLabel(), QLabel()
+        self.records, self.status = QLabel(), QLabel()
+        self.records.setToolTip(tr("Rows that have at least one value. The others are still empty."))
         foot = QHBoxLayout(footer)
         foot.setContentsMargins(14, 4, 14, 4)
-        foot.setSpacing(20)
+        foot.setSpacing(6)
         foot.addWidget(self.records)
-        foot.addWidget(self.to_check)
-        add = QPushButton(tr("+ Row"))
-        add.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        add.clicked.connect(
-            lambda: self._attempt(lambda: self.dictation.table.insert_rows(len(self.dictation.table.rows)))
-        )
-        foot.addWidget(add)
-        add_column = QPushButton(tr("+ Column"))
-        add_column.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        add_column.clicked.connect(lambda: self._add_column(len(self.dictation.table.columns)))
-        foot.addWidget(add_column)
+        foot.addSpacing(18)
+        self.more_rows = self._count(foot, tr("How many rows to add"), 1000, tr("+ Row"), self._add_rows)
+        foot.addSpacing(12)
+        self.more_columns = self._count(foot, tr("How many columns to add"), 50, tr("+ Column"), self._add_columns)
         foot.addStretch()
         foot.addWidget(self.status)
 
@@ -321,6 +338,7 @@ class Window(QMainWindow):
         layout.addLayout(middle, 1)
         layout.addWidget(footer)
         self.setCentralWidget(everything)
+        everything.show()  # At once, also when it replaces another one.
 
         for keys, action in (
             ("F1", self.toggle_listening),
@@ -348,6 +366,43 @@ class Window(QMainWindow):
         self._shortcut("Ctrl+Y", self._redo)
         self._shortcut("Ctrl+Shift+Z", self._redo)
 
+    def _tool(self, symbol: str, name: str, keys: str, action: Callable[[], None] | None) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName("tool")
+        button.setProperty("symbol", symbol)
+        button.setIconSize(QSize(18, 18))
+        button.setToolTip(f"{name} ({keys})" if keys else name)
+        button.setAccessibleName(name)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # A click leaves the keyboard in the table.
+        if action:
+            button.clicked.connect(lambda: action())
+        return button
+
+    def _count(self, bar: QHBoxLayout, name: str, most: int, label: str, add: Callable[[int], None]) -> QLineEdit:
+        """A number, one if left empty, and the button that adds as many."""
+        number = QLineEdit()
+        number.setPlaceholderText("1")
+        number.setValidator(QIntValidator(1, most, number))
+        number.setFixedWidth(round(48 * self._scale))
+        number.setAlignment(Qt.AlignmentFlag.AlignRight)
+        number.setToolTip(name)
+        number.setAccessibleName(name)
+
+        def run() -> None:
+            count = min(most, max(1, int(number.text() or 1)))
+            number.clear()
+            self.grid.finish_editing()
+            self._attempt(lambda: add(count))
+            self.grid.setFocus()
+
+        button = QPushButton(label)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        button.clicked.connect(lambda: run())
+        number.returnPressed.connect(run)
+        bar.addWidget(number)
+        bar.addWidget(button)
+        return number
+
     def _shortcut(self, keys: str | QKeySequence, action: Callable[[], None]) -> None:
         shortcut = QAction(self)
         shortcut.setShortcut(keys)
@@ -355,85 +410,24 @@ class Window(QMainWindow):
         shortcut.triggered.connect(lambda: action())
         self.addAction(shortcut)
 
-    def _menu(self) -> QMenu:
-        menu = QMenu(self)
-        menu.addAction(tr("New table…"), self._new_table)
-        self._tables = menu.addMenu(tr("Open table"))
-        self._tables.aboutToShow.connect(self._list_tables)
+    def _menu(self, button: QWidget) -> QMenu:
+        menu = QMenu(button)
         menu.addAction(tr("Tables and projects…"), self._all_tables)
         menu.addAction(tr("Rename table…"), self._rename)
         menu.addAction(tr("Save columns as template…"), self._save_template)
         menu.addSeparator()
         menu.addAction(tr("Import from Excel or CSV…"), self._import)
-        menu.addAction(tr("Export to Excel or CSV…"), self._export)
         menu.addAction(tr("Export only the columns…"), lambda: self._export(records=False))
+        menu.addSeparator()
         menu.addAction(tr("Back up everything…"), self._back_up)
         menu.addAction(tr("Restore a backup…"), self._restore)
-        menu.addSeparator()
-        self._microphones = menu.addMenu(tr("Microphone"))
-        self._microphones.aboutToShow.connect(self._list_microphones)
-        menu.addAction(tr("Speech models folder…"), self.choose_models)
-        devices = menu.addMenu(tr("Recognize speech with"))
-        self._add_choices(
-            devices,
-            (("cpu", tr("Processor")), ("gpu", tr("Graphics card"))),
-            self._storage.setting("device") or "cpu",
-            self._choose_device,
-        )
-        menu.addSeparator()
-        hints = menu.addMenu(tr("Glossary strength"))
-        self._add_choices(
-            hints,
-            (("normal", tr("Normal")), ("strong", tr("Strong: fixes more names, may change a correct one"))),
-            self._storage.setting("hints") or "normal",
-            self._choose_hints,
-        )
-        languages = menu.addMenu(tr("Language"))
-        self._add_choices(
-            languages, LANGUAGES.items(), language.current(), lambda value: self._choose_and_rebuild("language", value)
-        )
-        sizes = menu.addMenu(tr("Text size"))
-        self._add_choices(
-            sizes,
-            (("usual", tr("Usual")), ("large", tr("Large")), ("very large", tr("Very large"))),
-            self._storage.setting("size") or "usual",
-            lambda value: self._choose_and_rebuild("size", value),
-        )
-        themes = menu.addMenu(tr("Theme"))
-        self._add_choices(
-            themes,
-            (("system", tr("System")), ("light", tr("Light")), ("dark", tr("Dark"))),
-            self._storage.setting("theme") or "system",
-            self._choose_theme,
-        )
-        menu.addSeparator()
-        menu.addAction(tr("Check for updates now"), lambda: updates.check(self._post, self._show_update))
-        always = menu.addAction(tr("Check for updates at each start"))
-        always.setCheckable(True)
-        always.setChecked(self._storage.setting("updates") == "yes")
-        always.toggled.connect(self._switch_updates)
-        menu.addAction(tr("About VoIx"), self._about)
         return menu
-
-    def _add_choices(
-        self, menu: QMenu, choices: Iterable[tuple[str, str]], chosen: str, choose: Callable[[str], None]
-    ) -> None:
-        group = QActionGroup(self)
-        for value, label in choices:
-            action = menu.addAction(label, lambda v=value: choose(v))
-            action.setCheckable(True)
-            action.setChecked(value == chosen)
-            group.addAction(action)
 
     # Showing
 
     def show_problem(self, message: str) -> None:
         self._message = message
         self.refresh()
-
-    def show_level(self, level: float) -> None:
-        if self.dictation.listening:
-            self.level.setValue(round(min(1.0, level * 2) * 100))
 
     def refresh(self) -> None:
         """Bring everything in line with the table and the dictation."""
@@ -452,10 +446,7 @@ class Window(QMainWindow):
         self.listen.setEnabled(not self._loading)
         self.listen.setToolTip(tr("Pause") if listening else tr("Go on") if checking else "")
         self._mark(self.listen, "start", not listening and not checking)
-        if not listening:
-            self.level.setValue(0)
 
-        self.where.setText(self._place(dictation.current))
         key, last = dictation.fixing, dictation.last
         cell = table.cell(key) if key else None
         note, choices, warning = tr("Last heard"), (), False
@@ -490,8 +481,8 @@ class Window(QMainWindow):
             (tr("Skip (%d left)  F8") if checking else tr("Check %d  F8")) % marked if marked else tr("All checked")
         )
         self.undo.setEnabled(table.can_undo)
-        self.records.setText(tr("Records: %d of %d rows") % (table.used_rows(), len(table.rows)))
-        self.to_check.setText(tr("To check: %d") % marked)
+        self.redo.setEnabled(table.can_redo)
+        self.records.setText(tr("Filled rows: %d of %d") % (table.used_rows(), len(table.rows)))
         problem = dictation.problem or self._message
         self.status.setText(problem or tr("Saved on this computer"))
         self._mark(self.status, "warning", bool(problem))
@@ -525,50 +516,102 @@ class Window(QMainWindow):
         self.setStyleSheet(style(self.grid.colors, self._scale))
         for name, button in self.layouts.items():
             button.setIcon(layout_icon(name, self.grid.colors.text))
+        for button in self.findChildren(QPushButton):
+            if symbol := button.property("symbol"):
+                button.setIcon(symbol_icon(symbol, self.grid.colors.text))
 
-    def _choose_theme(self, value: str) -> None:
-        self._attempt(lambda: self._storage.set_setting("theme", value))
-        self._apply_theme()
+    def _load_qt_texts(self) -> None:
+        QCoreApplication.removeTranslator(self._qt_texts)
+        folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if self._qt_texts.load(f"qtbase_{language.current()}", folder):
+            QCoreApplication.installTranslator(self._qt_texts)
 
-    def _choose_and_rebuild(self, setting: str, value: str) -> None:
-        if self._attempt(lambda: self._storage.set_setting(setting, value)):
-            self.rebuild.emit()
+    def _rebuild(self) -> None:
+        """Show everything in another language or text size. Speech, tables and the scan stay loaded."""
+        self.grid.finish_editing()
+        self._save_layout()
+        glossary, table_left = not self.glossary.isHidden(), self.grid.horizontalScrollBar().value()
+        self.setUpdatesEnabled(False)  # The old picture stays until the new one is complete.
+        try:
+            self._load_qt_texts()
+            for action in self.actions():
+                self.removeAction(action)
+                action.deleteLater()
+            old = self.takeCentralWidget()
+            self._build()
+            if old:
+                old.deleteLater()
+            self.viewer.show_texts()
+            self._apply_theme()
+            self._show_table()
+            layout, self._layout = self._layout, TABLE
+            self._show_layout(layout)
+            self.glossary.setVisible(glossary)
+            self._show_labels()
+            self.grid.horizontalScrollBar().setValue(table_left)
+        finally:
+            self.setUpdatesEnabled(True)
+        QTimer.singleShot(0, self, self.refresh)  # The guesses are cut to the new width.
 
-    def _switch_updates(self, on: bool) -> None:
-        self._attempt(lambda: self._storage.set_setting("updates", "yes" if on else "no"))
+    # Settings
 
-    def _show_update(self, found: str | Exception, quiet: bool = False) -> None:
-        if isinstance(found, Exception):
-            if not quiet:
-                self.show_problem(tr("Updates could not be checked: %s") % found)
-        elif updates.is_newer(found, updates.current_version()):
-            if confirm(
+    def _settings(self) -> None:
+        names, problem = list[str](), ""
+        try:
+            names = microphones(look_again=not self.dictation.listening)
+        except Exception as error:
+            problem = str(error)
+        values = {name: self._storage.setting(name) or usual for name, usual in DEFAULTS.items()}
+        values["language"] = language.current()
+        values["models"] = str(self._models_folder() or "")
+        dialog = SettingsDialog(self, values, names, problem, lambda: updates.check(self._post, show))
+
+        def show(found: str | Exception) -> None:
+            if isinstance(found, str) and not updates.is_newer(found, updates.current_version()):
+                dialog.found.setText(tr("This is the latest version"))
+            elif isinstance(found, str):
+                self._show_update(found)
+            else:
+                dialog.found.setText(tr("Updates could not be checked: %s") % found)
+
+        if dialog.exec():
+            self.apply_settings(dialog.changes())
+
+    def apply_settings(self, changes: dict[str, str]) -> None:
+        folder = Path(changes["models"]) if "models" in changes else self._models_folder()
+        if changes.get("device") == "gpu" and folder and not (folder / GPU_FILE).is_file():
+            self.show_problem(tr("The model for graphics cards is missing: %s") % (folder / GPU_FILE))
+            del changes["device"]
+        for name, value in changes.items():
+            if name != "models" and not self._attempt(lambda n=name, v=value: self._storage.set_setting(n, v)):
+                return
+        if "microphone" in changes:
+            self._use_microphone(changes["microphone"])
+        if "hints" in changes:
+            self._vocabularies.clear()  # Used from the next phrase on.
+        if "learn" in changes:
+            self.glossary.learn.setChecked(changes["learn"] == "yes")
+        if changes.keys() & {"language", "size"}:
+            language.use(changes.get("language", language.current()))
+            self._scale = SIZES.get(self._storage.setting("size") or "", 1.0)
+            self._rebuild()
+        elif "theme" in changes:
+            self._apply_theme()
+        if changes.keys() & {"models", "device"} and folder and self._engine:
+            self.load_models(folder)  # Remembers the folder once it works.
+
+    def _show_update(self, found: str | Exception) -> None:
+        if (
+            isinstance(found, str)
+            and updates.is_newer(found, updates.current_version())
+            and confirm(
                 self,
                 tr("VoIx %s is available. Open its download page?") % found,
                 tr("Nothing is downloaded or installed by itself."),
                 tr("Open the page"),
-            ):
-                QDesktopServices.openUrl(QUrl(updates.PAGE))
-        elif not quiet:
-            self.status.setText(tr("This is the latest version"))
-
-    def _about(self) -> None:
-        box = QMessageBox(self)
-        box.setWindowTitle(tr("About VoIx"))
-        box.setText(f"<b>GeneoGraph VoIx</b><br>{tr('Version %s') % updates.current_version()}")
-        about = (
-            tr(
-                "Free and open-source software under the GPL-3.0 license. Your records and voice stay on this computer."
-            ),
-            tr("Speech recognition: GigaAM v4 by Sber. Speech detection: Silero VAD. Window: Qt."),
-        )
-        box.setInformativeText("\n\n".join(about))
-        box.addButton(tr("Close"), QMessageBox.ButtonRole.AcceptRole)
-        box.exec()
-
-    def _choose_hints(self, value: str) -> None:
-        self._attempt(lambda: self._storage.set_setting("hints", value))
-        self._vocabularies.clear()  # Used from the next phrase on.
+            )
+        ):
+            QDesktopServices.openUrl(QUrl(updates.PAGE))
 
     # Tables
 
@@ -598,11 +641,14 @@ class Window(QMainWindow):
         self.dictation.microphone_name = microphone or None
         self.dictation.updated = self.refresh
         self._learning = Learning(self._storage, table, self.vocabulary)
-        self.grid.show_table(self.dictation)
-        self.grid.grid_model.dataChanged.connect(self._table_changed)
-        self.glossary.show_table(table)
         self._storage.set_setting("table", id)
         self._message = ""
+        self._show_table()
+
+    def _show_table(self) -> None:
+        self.grid.show_table(self.dictation)
+        self.grid.grid_model.dataChanged.connect(self._table_changed)
+        self.glossary.show_table(self.dictation.table)
         self.refresh()
         self.grid.setFocus()
 
@@ -742,6 +788,9 @@ class Window(QMainWindow):
                 name.replace("&", "&&"), lambda i=id: self._attempt(lambda: self.open_table(i))
             )
             action.setEnabled(id != self.dictation.table.id)
+        self._tables.addSeparator()
+        self._tables.addAction(tr("Tables and projects…"), self._all_tables)
+        self._tables.addAction(tr("Import from Excel or CSV…"), self._import)
 
     def _rename(self) -> None:
         table = self.dictation.table
@@ -819,11 +868,27 @@ class Window(QMainWindow):
         menu.addAction(tr("Usual width"), lambda: self.grid.setColumnWidth(index, Column("", "").width))
         menu.addAction(tr("Remove column"), lambda: self._remove_column(column))
 
+    def _add_rows(self, count: int) -> None:
+        self.dictation.table.insert_rows(len(self.dictation.table.rows), count)
+        self.grid.scrollToBottom()
+
+    def _add_columns(self, count: int) -> None:
+        """One is described in a dialog. Several get numbered names, to be changed later."""
+        table = self.dictation.table
+        if count == 1:
+            self._add_column(len(table.columns))
+            return
+        taken = {column.label for column in table.columns}
+        numbered = (tr("Column %d") % number for number in itertools.count(len(table.columns) + 1))
+        names = itertools.islice((name for name in numbered if name not in taken), count)
+        table.insert_columns(len(table.columns), *(Column(new_id(), name) for name in names))
+        self.grid.horizontalScrollBar().setValue(self.grid.horizontalScrollBar().maximum())
+
     def _add_column(self, index: int) -> None:
         self.grid.finish_editing()
 
         def save(column: Column) -> None:
-            self.dictation.table.insert_column(index, column)
+            self.dictation.table.insert_columns(index, column)
 
         ColumnDialog(self, tr("New column"), Column(new_id(), ""), save).exec()
 
@@ -874,6 +939,7 @@ class Window(QMainWindow):
                 self.dictation.select(change.focus)
 
         self._attempt(action)
+        self.refresh()
 
     def _choose(self, number: int) -> None:
         key = self.dictation.fixing
@@ -954,14 +1020,6 @@ class Window(QMainWindow):
         else:
             self.dictation.start()
 
-    def _choose_device(self, value: str) -> None:
-        folder = self._models_folder()
-        if value == "gpu" and folder and not (folder / GPU_FILE).is_file():
-            self.show_problem(tr("The model for graphics cards is missing: %s") % (folder / GPU_FILE))
-            return
-        if self._attempt(lambda: self._storage.set_setting("device", value)) and folder and self._engine:
-            self.load_models(folder)
-
     def _models_folder(self) -> Path | None:
         """The folder the user chose, or the models that came with the installed app."""
         chosen = self._storage.setting("models")
@@ -1007,20 +1065,7 @@ class Window(QMainWindow):
         self.microphone = microphone
         self.dictation.use_microphone(microphone)
 
-    def _list_microphones(self) -> None:
-        self._microphones.clear()
-        try:
-            names = microphones()
-        except Exception as error:
-            self.show_problem(str(error))
-            return
-        for name, label in [("", tr("Windows default")), *((name, name.replace("&", "&&")) for name in names)]:
-            action = self._microphones.addAction(label, lambda n=name: self._choose_microphone(n))
-            action.setCheckable(True)
-            action.setChecked(name == (self.dictation.microphone_name or ""))
-
-    def _choose_microphone(self, name: str) -> None:
-        self._attempt(lambda: self._storage.set_setting("microphone", name))
+    def _use_microphone(self, name: str) -> None:
         self.dictation.microphone_name = name or None
         if self.dictation.listening:
             self.dictation.pause()
@@ -1039,8 +1084,13 @@ class Window(QMainWindow):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        self._place_box.setVisible(self.width() >= 1250 * self._scale)  # The table highlights the current cell anyway.
+        self._show_labels()
         QTimer.singleShot(0, self, self.refresh)  # The guesses are cut to the new width.
+
+    def _show_labels(self) -> None:
+        wide = self.width() >= 1550 * self._scale
+        for button, label in self._labels.items():
+            button.setText(f" {label}" if wide else "")
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.grid.finish_editing()

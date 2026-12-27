@@ -146,7 +146,7 @@ def test_every_column_change_and_its_undo_is_saved(tmp_path: Path) -> None:
         assert state(storage.open_table(table.id)) == state(table)
 
     changes: list[Callable[[], None]] = [
-        lambda: table.insert_column(3, Column("new", "Возраст", "number")),
+        lambda: table.insert_columns(3, Column("new", "Возраст", "number")),
         lambda: table.set_cell((table.rows[1].id, "new"), Cell("45")),
         lambda: table.move_column(name, 0),
         lambda: table.move_column(name, len(table.columns) - 1),

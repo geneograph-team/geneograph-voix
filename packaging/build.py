@@ -53,6 +53,7 @@ def main() -> None:
     pack = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN"]
     folders = ["--distpath", str(DIST), "--workpath", str(BUILD)]
     subprocess.run([*pack, *folders, str(ROOT / "packaging" / "voix.spec")], check=True)
+    subprocess.run([str(DIST / "VoIx" / "VoIx.exe"), "--check-microphones"], check=True, timeout=60)
     collect_licenses(BUILD / "licenses")
     values = {
         "Version": version("geneograph-voix"),

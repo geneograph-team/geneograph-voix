@@ -33,7 +33,6 @@ class Events(Protocol):
 
     def speech_started(self, session: int, continues: bool) -> None: ...
     def speech_ended(self, session: int, samples: Samples) -> None: ...
-    def level(self, session: int, level: float) -> None: ...
     def microphone_failed(self, session: int, reason: str) -> None: ...
 
 
@@ -120,15 +119,29 @@ class Splitter:
         return np.concatenate(frames[: len(frames) - extra]) if announced else None
 
 
-def microphones() -> list[str]:
-    """Input devices of the standard Windows sound system, which converts the sample rate for us."""
+def _sound_library(look_again: bool) -> Any:
+    """It lists devices only once, so one connected later is found only by starting it anew."""
     sound = import_module("sounddevice")
+    if look_again:  # Never while a stream is open.
+        sound._terminate()
+        sound._initialize()
+    return sound
+
+
+def microphones(look_again: bool = False) -> list[str]:
+    """Input devices of the standard Windows sound system, which converts the sample rate for us."""
+    sound = _sound_library(look_again)
     api = sound.default.hostapi
     return [d["name"] for d in sound.query_devices() if d["max_input_channels"] > 0 and d["hostapi"] == api]
 
 
+def check_microphone() -> None:
+    """Raises if the usual microphone would not open. Does not turn it on."""
+    _sound_library(False).check_input_settings(samplerate=RATE, channels=1, dtype="float32")
+
+
 def _open_microphone(name: str | None, receive: Callable[[Samples], None]) -> Any:
-    sound = import_module("sounddevice")
+    sound = _sound_library(True)
 
     def callback(data: Any, *_: Any) -> None:
         receive(data[:, 0].copy())
@@ -202,7 +215,7 @@ class Listener:
         if isinstance(self._detector, Detector):
             self._detector.reset()
         splitter = Splitter(self._detector)
-        loudest, count, last_sound = 0.0, 0, time.monotonic()
+        last_sound = time.monotonic()
         try:
             while not (stop.is_set() and blocks.empty()):
                 try:
@@ -210,11 +223,11 @@ class Listener:
                 except queue.Empty:
                     if stop.is_set() or time.monotonic() - last_sound < NO_SOUND_SECONDS:
                         continue
-                    failure = "The microphone stopped sending sound."
+                    failure = tr("The microphone stopped sending sound.")
                     break
                 last_sound = time.monotonic()
                 if full.is_set():
-                    failure = "The computer could not keep up with the microphone."
+                    failure = tr("The computer could not keep up with the microphone.")
                     break
                 if stop.is_set() and stream is not None:
                     stream.close()
@@ -229,10 +242,6 @@ class Listener:
                     self._events.speech_ended(session, phrase)
                 if continues:
                     self._events.speech_started(session, True)
-                loudest, count = max(loudest, float(np.abs(block).max())), count + 1
-                if count == 3:
-                    self._events.level(session, loudest)
-                    loudest, count = 0.0, 0
         except Exception as error:
             failure = tr("Listening failed: %s") % error
         finally:

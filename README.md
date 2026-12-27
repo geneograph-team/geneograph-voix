@@ -63,8 +63,10 @@ To read scans in the same window, choose a layout with the buttons beside **Glos
 **Open** an image or a folder (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
 remembers the last page on this computer. Scans in PDF are not supported yet.
 
-Under **•••**, **Glossary strength** sets how much your lists influence recognition. Try
-**Strong** if names from your lists are still often wrong.
+**Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
+size, microphone, speech recognition on a graphics card and updates. **Glossary strength**
+there sets how much your lists influence recognition. Try **Strong** if names from your lists
+are still often wrong.
 
 Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,
 pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
@@ -72,9 +74,8 @@ them.
 
 Right-click a row to insert or delete rows, and a column's name to change, move, sort or
 remove it. In columns of the type Date or Number, spoken words are written in digits.
-**•••** also has templates, projects with a trash, Excel and CSV exchange, backups, the
-interface language (English, Russian, Ukrainian), text size and speech recognition on a
-graphics card. VoIx uses the internet only if you ask it to check for updates.
+To add several rows or columns, enter the number before **+ Row** or **+ Column** at the
+bottom. **•••** has templates, projects with a trash, import and backups. VoIx uses the internet only if you ask it to check for updates.
 
 Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`, with the
 last ten start-up copies beside it. Uninstalling keeps them. If something fails, details are

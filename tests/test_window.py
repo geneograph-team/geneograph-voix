@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QLineEdit, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from voix.dictation import Answer
@@ -17,6 +17,8 @@ from voix.storage import Storage
 from voix.tables import Cell, Key, default_columns
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
+from voix.ui.grid import Grid
+from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.window import Window
 
 Keys = Qt.Key
@@ -206,8 +208,7 @@ def test_glossary_strength_applies_to_the_next_phrase_and_is_kept(app: App, tmp_
         return vocabulary.strength
 
     assert strength() == HINT_STRENGTH
-    menu = next(m for m in app.window.findChildren(QMenu) if m.title() == "Glossary strength")
-    menu.actions()[1].trigger()
+    app.window.apply_settings({"hints": "strong"})
     assert strength() == STRONG_HINTS
     app.close()
     again = App(tmp_path)
@@ -485,15 +486,69 @@ def test_text_being_typed_is_saved_before_the_table_is_shown_anew(app: App) -> N
     assert app.table.text(app.cell(1, "Имя")) == "Лука" and editor(app) is None
 
 
-def test_undo_survives_opening_another_table_and_a_new_window(app: App) -> None:
+def test_undo_survives_opening_another_table_and_another_language(app: App) -> None:
     key, first = app.cell(0, "Имя"), app.table.id
     app.table.set_cell(key, Cell("Анна"))
     app.table.remove_column(key[1])
     app.window.open_table(second(app))
-    opened = app.window._opened  # pyright: ignore[reportPrivateUsage]
-    app.window.close()
-    app.window = Window(app.storage, app.recognizer, opened)
+    app.window.apply_settings({"size": "large"})
     app.window.open_table(first)
     app.table.undo()
     assert app.table.text(key) == "Анна"
     assert app.storage.open_table(first).text(key) == "Анна"
+
+
+def test_the_language_changes_in_the_same_window_without_stopping_dictation(app: App) -> None:
+    window = app.window
+    window.dictation.start()
+    app.go(2, "Имя")
+    window.glossary_button.click()
+    try:
+        window.apply_settings({"language": "ru"})
+        assert window.listen.text() == "Слушаю  F1" and window.settings_button.accessibleName() == "Настройки"
+        assert window.dictation.listening and window.dictation.current == app.cell(2, "Имя")
+        assert window.glossary.isVisible() and app.storage.setting("language") == "ru"
+        app.say("анна")
+        assert app.table.text(app.cell(2, "Имя")) == "Анна" and len(window.findChildren(Grid)) >= 1
+        app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)  # Would do nothing if old shortcuts remained.
+        assert app.table.text(app.cell(2, "Имя")) == ""
+    finally:
+        window.apply_settings({"language": "en"})
+    assert window.listen.text() == "Listening  F1"
+
+
+def test_rows_and_columns_are_added_by_number(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    window, columns = app.window, len(app.table.columns)
+    window.more_rows.setText("25")
+    window.more_rows.returnPressed.emit()
+    assert len(app.table.rows) == 55 and window.more_rows.text() == ""
+    window.more_rows.returnPressed.emit()
+    assert len(app.table.rows) == 56
+    window.more_columns.setText("3")
+    window.more_columns.returnPressed.emit()
+    assert [c.label for c in app.table.columns[columns:]] == [f"Column {columns + i}" for i in (1, 2, 3)]
+    window.undo.click()
+    assert len(app.table.columns) == columns and window.redo.isEnabled()
+    window.redo.click()
+    assert len(app.table.columns) == columns + 3
+    asked: list[ColumnDialog] = []
+
+    def ask(dialog: ColumnDialog) -> None:
+        asked.append(dialog)
+
+    monkeypatch.setattr(ColumnDialog, "exec", ask)
+    window.more_columns.returnPressed.emit()
+    assert len(asked) == 1
+
+
+def test_settings_report_only_changes_and_explain_a_missing_microphone(app: App) -> None:
+    values = DEFAULTS | {"language": "en", "microphone": "Old one"}
+    dialog = SettingsDialog(app.window, values, ["Desk"], "", lambda: None)
+    assert dialog.changes() == {}
+    dialog.choose("microphone", "Desk")
+    dialog.choose("theme", "dark")
+    assert dialog.changes() == {"microphone": "Desk", "theme": "dark"}
+    app.window.apply_settings(dialog.changes())
+    assert app.window.dictation.microphone_name == "Desk" and app.storage.setting("theme") == "dark"
+    broken = SettingsDialog(app.window, values, [], "no driver", lambda: None)
+    assert any("no driver" in label.text() for label in broken.findChildren(QLabel))

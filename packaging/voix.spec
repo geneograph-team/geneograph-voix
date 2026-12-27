@@ -16,7 +16,7 @@ analysis = Analysis(
         *copy_metadata("geneograph-voix"),
         *copy_metadata("onnx-asr"),
     ],
-    hiddenimports=["onnxruntime", "onnx_asr"],
+    hiddenimports=["onnxruntime", "onnx_asr", "sounddevice"],  # Loaded by name, which PyInstaller cannot see.
     excludes=["tkinter", "sympy", "mpmath", "PIL", "lxml", "setuptools", "pip", "huggingface_hub"],
 )
 

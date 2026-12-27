@@ -101,9 +101,9 @@ def test_changes_that_would_break_a_table_are_refused() -> None:
     table = make()
     table.set_cell(("r0", "note"), Cell("лист порван"))
     refused = [
-        lambda: table.insert_column(0, Column("x", " ")),
-        lambda: table.insert_column(0, Column("x", "имя")),
-        lambda: table.insert_column(0, Column("x", "Пол матери", "sex")),
+        lambda: table.insert_columns(0, Column("x", " ")),
+        lambda: table.insert_columns(0, Column("x", "имя")),
+        lambda: table.insert_columns(0, Column("x", "Пол матери", "sex")),
         lambda: table.change_column(replace(LONG, kind="male_number")),
         lambda: table.remove_column("w") or table.change_column(replace(NOTE, kind="female_number")),
     ]

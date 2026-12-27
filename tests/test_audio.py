@@ -86,8 +86,6 @@ class Log:
     def speech_ended(self, session: int, samples: Samples) -> None:
         self.events.append(("end", session))
 
-    def level(self, session: int, level: float) -> None: ...
-
     def microphone_failed(self, session: int, reason: str) -> None:
         self.events.append(("failed", session))
 

@@ -140,25 +140,25 @@ class Viewer(QWidget):
         self._moves = 0  # Pages asked for since the one on screen.
         self._corner: QPointF | None = None  # Where to continue on a page that is being reopened.
         self.view = PageView()
-        self.note = QLabel(tr("Open an image or a folder with scans."))
+        self.note = QLabel()
         self.note.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.note.setWordWrap(True)
         self.note.setMargin(20)
 
         menu = QMenu(self)
-        menu.addAction(tr("Image…"), self._choose_image)
-        menu.addAction(tr("Folder…"), self._choose_folder)
-        self.open_button = self._button(tr("Open"), tr("Open an image or a folder"), None)
+        self._image = menu.addAction("", self._choose_image)
+        self._images = menu.addAction("", self._choose_folder)
+        self.open_button = self._button("", None)
         self.open_button.setMenu(menu)
-        self.back = self._button("‹", tr("Previous page (Ctrl+Page Up)"), lambda: self.turn(-1))
-        self.forward = self._button("›", tr("Next page (Ctrl+Page Down)"), lambda: self.turn(1))
+        self.back = self._button("‹", lambda: self.turn(-1))
+        self.forward = self._button("›", lambda: self.turn(1))
         self.label = QLabel()
         self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._view_buttons = [
-            self._button("−", tr("Zoom out (Ctrl+Minus)"), lambda: self.view.zoom_by(1 / STEP)),
-            self._button("+", tr("Zoom in (Ctrl+Plus)"), lambda: self.view.zoom_by(STEP)),
-            self._button(tr("Fit"), tr("Fit to width, again for the whole page (Ctrl+0)"), self.view.next_fit),
-            self._button("⟳", tr("Rotate right (Ctrl+R), left (Ctrl+Shift+R)"), lambda: self.view.rotate_by(90)),
+            self._button("−", lambda: self.view.zoom_by(1 / STEP)),
+            self._button("+", lambda: self.view.zoom_by(STEP)),
+            self._button("", self.view.next_fit),
+            self._button("⟳", lambda: self.view.rotate_by(90)),
         ]
         tools = QHBoxLayout()
         tools.setContentsMargins(8, 6, 8, 6)
@@ -176,13 +176,33 @@ class Viewer(QWidget):
         layout.setSpacing(0)
         layout.addLayout(tools)
         layout.addLayout(self._pages, 1)
+        self.show_texts()
+
+    def show_texts(self) -> None:
+        """In the current language, which may change while a scan is open."""
+        self._image.setText(tr("Image…"))
+        self._images.setText(tr("Folder…"))
+        self.open_button.setText(tr("Open"))
+        smaller, larger, fit, rotate = self._view_buttons
+        fit.setText(tr("Fit"))
+        for button, tip in (
+            (self.open_button, tr("Open an image or a folder")),
+            (self.back, tr("Previous page (Ctrl+Page Up)")),
+            (self.forward, tr("Next page (Ctrl+Page Down)")),
+            (smaller, tr("Zoom out (Ctrl+Minus)")),
+            (larger, tr("Zoom in (Ctrl+Plus)")),
+            (fit, tr("Fit to width, again for the whole page (Ctrl+0)")),
+            (rotate, tr("Rotate right (Ctrl+R), left (Ctrl+Shift+R)")),
+        ):
+            button.setToolTip(tip)
+            button.setAccessibleName(tip)
+        if self.scan is None:
+            self.note.setText(tr("Open an image or a folder with scans."))
         self._refresh()
 
-    def _button(self, text: str, tip: str, action: Callable[[], None] | None) -> QPushButton:
+    def _button(self, text: str, action: Callable[[], None] | None) -> QPushButton:
         button = QPushButton(text)
         button.setObjectName("tool")
-        button.setToolTip(tip)
-        button.setAccessibleName(tip)
         button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         if action:
             button.clicked.connect(lambda: action())
@@ -192,7 +212,7 @@ class Viewer(QWidget):
 
     def _choose_image(self) -> None:
         kinds = " ".join(f"*{extension}" for extension in EXTENSIONS)
-        name, _ = QFileDialog.getOpenFileName(self, tr("Open an image"), self._folder(), f"Images ({kinds})")
+        name, _ = QFileDialog.getOpenFileName(self, tr("Open an image"), self._folder(), f"{tr('Images')} ({kinds})")
         if name:
             self.open(Path(name))
 

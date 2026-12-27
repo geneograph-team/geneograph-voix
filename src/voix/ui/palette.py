@@ -120,7 +120,7 @@ QPushButton:hover {{ background: {p.hover}; }}
 QPushButton:focus {{ border: 2px solid {p.selected_border}; padding: 4px 10px; }}
 QPushButton:disabled {{ color: {p.muted}; border-color: {p.border}; }}
 QPushButton:checked {{ background: {p.selected}; color: {p.on_selected}; border-color: {p.selected_border}; }}
-QPushButton::menu-indicator {{ image: none; }}
+QPushButton::menu-indicator {{ image: none; width: 0; }}
 #tool {{ padding: 4px 9px; }}
 #tool:focus {{ padding: 3px 8px; }}
 #listen {{ text-align: left; font-weight: 600; padding: 4px 12px; }}
@@ -128,8 +128,9 @@ QPushButton::menu-indicator {{ image: none; }}
 #guess {{ font-size: 16px; padding: 2px 9px; }}
 #guess[warning="true"] {{ background: {p.warning_soft}; border-color: {p.warning}; }}
 #check:enabled {{ background: {p.warning_box}; color: {p.on_warning}; border-color: {p.warning}; font-weight: 600; }}
-QProgressBar {{ background: {p.border}; border: 0; border-radius: 2px; max-height: 4px; }}
-QProgressBar::chunk {{ background: {p.primary}; border-radius: 2px; }}
+#sections {{ border: 0; background: transparent; }}
+#sections::item {{ padding: 8px 10px; border-radius: 6px; }}
+#sections::item:selected {{ background: {p.selected}; color: {p.on_selected}; }}
 QTableView {{ background: {p.panel}; border: 0; gridline-color: {p.border}; }}
 QTableView QLineEdit {{ background: {p.raised}; border: 2px solid {p.selected_border}; padding: 0 5px; }}
 QHeaderView {{ background: {p.sidebar}; }}
