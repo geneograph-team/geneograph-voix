@@ -8,7 +8,16 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QMessageBox, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QMessageBox,
+    QTreeWidget,
+    QTreeWidgetItem,
+)
 from pytestqt.qtbot import QtBot
 
 from voix import __main__
@@ -687,3 +696,33 @@ def test_damaged_records_are_replaced_only_if_the_user_wants(app: App, tmp_path:
     assert asked == ["The records file is damaged."]
     assert storage.open_table(storage.tables()[0].id).text(name) == "Анна"
     storage.close()
+
+
+def test_a_column_can_add_phrases_from_its_menu(app: App) -> None:
+    def switch(label: str) -> bool:
+        menu = QMenu()
+        column = app.table.column(app.cell(0, label)[1])
+        app.window._fill_column_menu(menu, column)  # pyright: ignore[reportPrivateUsage]
+        found = [action for action in menu.actions() if action.text() == "Add phrases instead of replacing"]
+        for action in found:
+            action.trigger()
+        return bool(found)
+
+    app.window.dictation.start()
+    app.go(0, "Комментарий")
+    app.say("крестьянин")
+    app.go(0, "Комментарий")
+    app.say("мещанин")
+    assert app.table.text(app.cell(0, "Комментарий")) == "мещанин"
+    assert switch("Комментарий") and not switch("Пол") and not switch("№")
+    app.go(0, "Комментарий")
+    app.say("запятая сорок пять лет")
+    app.say("вдовец точка")
+    assert app.table.text(app.cell(0, "Комментарий")) == "мещанин, 45 лет вдовец."
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert app.table.text(app.cell(0, "Комментарий")) == "мещанин, 45 лет"
+
+    app.window.apply_settings({"digits": "no", "marks": "no"})
+    app.go(1, "Комментарий")
+    app.say("запятая сорок пять")
+    assert app.table.text(app.cell(1, "Комментарий")) == "запятая сорок пять"

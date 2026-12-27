@@ -4,6 +4,7 @@ Everything here runs on the main thread. The microphone and the engine report th
 """
 
 import queue
+import re
 import threading
 from collections import deque
 from collections.abc import Callable
@@ -12,8 +13,9 @@ from pathlib import Path
 from typing import Protocol
 
 from voix.language import tr
+from voix.punctuation import join
 from voix.recognition import Engine, Result, Samples, Vocabulary
-from voix.tables import APPEND_SEPARATOR, Cell, Key, Table
+from voix.tables import Cell, Key, Table
 
 type Answer = Callable[[Result | Exception], None]
 
@@ -335,7 +337,9 @@ class Dictation:
             return
         old = table.cell(key)
         if old and (column.append or (phrase.continues and flow.last == key)):
-            guesses = [old.text + APPEND_SEPARATOR + guess for guess in guesses]
+            guesses = [join(old.text, guess) for guess in guesses]
+            if column.kind == "date":  # Day and month, a pause, and then the year.
+                guesses = [re.sub(r"^(\d\d\.\d\d) (\d{4})$", r"\1.\2", guess) for guess in guesses]
             marked = marked or old.marked
         moved_on = phrase.continues and flow.position != key  # By an earlier part of the phrase.
         advance = not column.append and not moved_on

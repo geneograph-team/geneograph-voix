@@ -38,7 +38,6 @@
  "Deaths": "Смерті",
  "Census": "Перепис",
  "Empty": "Порожній",
- "Takes several phrases, until I press Enter": "Приймає кілька фраз, доки я не натисну Enter",
  "Save": "Зберегти",
  "Cancel": "Скасувати",
  "Name": "Назва",
@@ -283,5 +282,12 @@
  "Use “%s” in this column": "Використовувати «%s» у цьому стовпці",
  "VoIx has a copy from %s. Later changes would be missing. The damaged file is kept.": "VoIx має копію від %s. Пізніших змін у ній немає. Пошкоджений файл збережеться.",
  "Word lists help only with names and text. This column needs none.": "Списки слів допомагають лише з іменами й текстом. Цьому стовпцю вони не потрібні.",
- "Words: %d": "Слів: %d"
+ "Words: %d": "Слів: %d",
+ "Add phrases instead of replacing": "Додавати фрази, а не замінювати текст",
+ "Add phrases instead of replacing, until I press Enter": "Додавати фрази, а не замінювати текст, доки я не натисну Enter",
+ "Text columns": "Текстові стовпці",
+ "Write numbers and dates in digits": "Записувати числа й дати цифрами",
+ "Write spoken punctuation as marks": "Замінювати назви розділових знаків знаками",
+ "Columns of the type Date or Number always do.": "У стовпцях типу «Дата» і «Число» це відбувається завжди.",
+ "Say запятая, точка, двоеточие, тире, дефис, открыть скобку, закрыть скобку. Also in names.": "Кажіть російською: запятая, точка, двоеточие, тире, дефис, открыть скобку, закрыть скобку. Працює і в іменах."
 }

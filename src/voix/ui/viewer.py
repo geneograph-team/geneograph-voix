@@ -119,12 +119,38 @@ class PageView(QGraphicsView):
         self.hold(corner, QPoint(0, 0))
 
     def wheelEvent(self, event: QWheelEvent) -> None:
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            if turned := event.angleDelta().y():
-                self.zoom_by(STEP ** (turned / 120), event.position().toPoint())
-            event.accept()
-        else:
+        """Zoom at the pointer. With Shift it scrolls."""
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             super().wheelEvent(event)
+            return
+        if turned := event.angleDelta().y():
+            self.zoom_by(STEP ** (turned / 120), event.position().toPoint())
+        event.accept()
+
+
+class PageArea(QWidget):
+    """Keeps the arrows at the left and right edge, over the scan or the note why it cannot be shown."""
+
+    def __init__(self, back: QPushButton, forward: QPushButton) -> None:
+        super().__init__()
+        self._arrows = back, forward
+        for arrow in self._arrows:
+            arrow.setObjectName("page-arrow")
+            arrow.setFixedSize(40, 40)
+            arrow.setIconSize(QSize(22, 22))
+            arrow.setParent(self)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.place()
+
+    def place(self) -> None:
+        back, forward = self._arrows
+        top = (self.height() - back.height()) // 2
+        back.move(10, top)
+        forward.move(self.width() - forward.width() - 24, top)  # Beside the scroll bar.
+        for arrow in self._arrows:
+            arrow.raise_()
 
 
 class Viewer(QWidget):
@@ -167,12 +193,12 @@ class Viewer(QWidget):
         tools = QHBoxLayout(self._tools)
         tools.setContentsMargins(8, 6, 8, 6)
         tools.setSpacing(5)
-        for part in (self.open_button, self.back, self.forward):
-            tools.addWidget(part)
+        tools.addWidget(self.open_button)
         tools.addWidget(self.label, 1)
         for part in self._view_buttons:
             tools.addWidget(part)
-        self._pages = QStackedLayout()
+        self._area = PageArea(self.back, self.forward)
+        self._pages = QStackedLayout(self._area)
         self._empty = QWidget()
         choices = QHBoxLayout()
         choices.setSpacing(8)
@@ -191,7 +217,8 @@ class Viewer(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self._tools)
-        layout.addLayout(self._pages, 1)
+        layout.addWidget(self._area, 1)
+        self._area.place()
         self.show_texts()
 
     def show_texts(self) -> None:
@@ -280,8 +307,8 @@ class Viewer(QWidget):
     def _refresh(self) -> None:
         scan = self.scan
         self._tools.setVisible(scan is not None)
-        self.back.setEnabled(bool(scan and scan.files and not scan.first))
-        self.forward.setEnabled(bool(scan and scan.files and not scan.last))
+        self.back.setVisible(bool(scan and scan.files and not scan.first))
+        self.forward.setVisible(bool(scan and scan.files and not scan.last))
         for button in self._view_buttons:
             button.setEnabled(bool(scan and scan.sizes))
         text = ""

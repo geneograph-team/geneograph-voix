@@ -4,7 +4,7 @@ import calendar
 
 import pytest
 
-from voix.numbers import number, write_date, write_number
+from voix.numbers import number, write_date, write_number, write_text
 from voix.recognition import Result, Vocabulary
 
 UNITS = ["один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"]
@@ -127,8 +127,9 @@ def test_every_date_of_every_year_from_1600_to_2030() -> None:
         for month, name in enumerate(MONTHS, 1):
             for day in range(1, 32):
                 said = f"{ordinal(day)} {name} {ordinal(year)} года"
+                heard = f"{day} {name} {year} года"  # Impossible dates only get digits.
                 longest = 29 if month == 2 and year % 4 == 0 else calendar.monthrange(1847, month)[1]
-                expected = f"{day:02}.{month:02}.{year}" if day <= longest else said
+                expected = f"{day:02}.{month:02}.{year}" if day <= longest else heard
                 assert write_date(said) == expected
                 if day <= (29 if month == 2 else longest):
                     assert write_date(f"{ordinal(day)} {name}") == f"{day:02}.{month:02}"
@@ -141,13 +142,14 @@ def test_every_date_of_every_year_from_1600_to_2030() -> None:
         ("Двадцать третье Мая тысяча девятьсот третий год", "23.05.1903"),
         ("пятого июня", "05.06"),
         ("того же числа", "того же числа"),
-        ("двенадцатое", "двенадцатое"),
+        ("двенадцатое", "12"),
+        ("двенадцатое третьего тысяча восемьсот сорок седьмого", "12.03.1847"),
         ("марта", "марта"),
-        ("сорок седьмого года", "сорок седьмого года"),
-        ("пятое марта сорок седьмого", "пятое марта сорок седьмого"),
-        ("тридцатое февраля", "тридцатое февраля"),
-        ("пятое или шестое марта", "пятое или шестое марта"),
-        ("пятое марта шестое мая", "пятое марта шестое мая"),
+        ("сорок седьмого года", "47 года"),
+        ("пятое марта сорок седьмого", "5 марта 47"),
+        ("тридцатое февраля", "30 февраля"),
+        ("пятое или шестое марта", "5 или 6 марта"),
+        ("пятое марта шестое мая", "5 марта 6 мая"),
         ("в год", "в год"),
         ("", ""),
     ],
@@ -164,10 +166,12 @@ def test_dates_as_people_say_them(said: str, written: str) -> None:
         ("трёх недель", "3 недель"),
         ("лист сорок пятый оборот", "лист 45 оборот"),
         ("сто двадцать первая", "121"),
-        ("пять шесть", "пять шесть"),
-        ("двадцать двенадцать", "двадцать двенадцать"),
-        ("сорок пятый три", "сорок пятый три"),
-        ("десять тысяч", "десять тысяч"),
+        ("пять шесть", "5 6"),
+        ("двадцать двенадцать", "20 12"),
+        ("сорок пятый три", "45 3"),
+        ("десять тысяч", "10000"),
+        ("двести сорок одна тысяча пятьсот", "241500"),
+        ("двенадцатое тысяча восемьсот", "12 1800"),
         ("полтора года", "полтора года"),
         ("семью", "семью"),
         ("неизвестно", "неизвестно"),
@@ -175,6 +179,24 @@ def test_dates_as_people_say_them(said: str, written: str) -> None:
 )
 def test_numbers_as_people_say_them(said: str, written: str) -> None:
     assert write_number(said) == written
+
+
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("крестьянин сорока пяти лет", "крестьянин 45 лет"),
+        ("умер двенадцатого марта тысяча восемьсот сорок седьмого года от чахотки", "умер 12.03.1847 от чахотки"),
+        ("родился пятого июня", "родился 05.06"),
+        ("двенадцатого марта сорок пять лет", "12.03 45 лет"),
+        ("в мае тысяча восемьсот сорок седьмого года", "в мае 1847 года"),
+        ("третье августа", "03.08"),
+        ("вторым браком один сын", "вторым браком один сын"),
+        ("купец первой гильдии иван сорока", "купец первой гильдии иван сорока"),
+        ("дочери пять марта и анна", "дочери 5 марта и анна"),
+    ],
+)
+def test_numbers_in_a_sentence(said: str, written: str) -> None:
+    assert write_text(said) == written
 
 
 def test_the_words_stay_available_and_other_values_are_marked() -> None:
@@ -188,3 +210,17 @@ def test_the_words_stay_available_and_other_values_are_marked() -> None:
     assert guesses == list(said[:3])
     guesses, _ = Result(("того же числа", "того же часа"), (0.0, 5.0)).written(vocabulary, "date")
     assert guesses == ["того же числа", "того же часа"]
+
+
+def test_text_columns_write_digits_and_marks_if_wanted() -> None:
+    said = ("иван петров запятая сорок пять лет", "иван петров запятая сорока пяти лет", "иван петров запятая")
+    result = Result(said, (0.0, 0.5, 5.0))
+    assert result.written(Vocabulary(), "text")[0] == list(said)
+    both = Vocabulary(digits=True, marks=True)
+    guesses, marked = result.written(both, "text")
+    assert guesses == ["иван петров, 45 лет", "иван петров,", said[0]] and not marked
+    guesses, marked = Result(("сорок пять", "сорок шесть"), (0.0, 0.5)).written(both, "text")
+    assert guesses == ["45", "46", "сорок пять"] and marked
+    guesses, _ = Result(("анна дефис мария",), (0.0,)).written(both, "name")
+    assert guesses == ["Анна-Мария", "Анна Дефис Мария"]
+    assert Result(("пять",), (0.0,)).written(both, "name")[0] == ["Пять"]

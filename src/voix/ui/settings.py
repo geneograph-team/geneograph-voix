@@ -33,6 +33,8 @@ DEFAULTS = {
     "device": "cpu",
     "hints": "normal",
     "learn": "no",
+    "digits": "yes",
+    "marks": "yes",
     "updates": "no",
     "models": "",
 }
@@ -161,6 +163,8 @@ class SettingsDialog(QDialog):
         approved = tr(
             "Names you type, pick from the guesses or accept with Enter are added to a list for their column."
         )
+        digits = tr("Columns of the type Date or Number always do.")
+        marks = tr("Say запятая, точка, двоеточие, тире, дефис, открыть скобку, закрыть скобку. Also in names.")
         devices = (("cpu", tr("Processor")), ("gpu", tr("Graphics card")))
         faster = tr("A graphics card can be about twice as fast, with about the same accuracy.")
         change = QPushButton(tr("Change…"))
@@ -175,6 +179,13 @@ class SettingsDialog(QDialog):
                 [
                     self._choice("hints", tr("Glossary strength"), strong, strengths),
                     self._switch("learn", tr("Learn names I approve"), approved),
+                ],
+            ),
+            (
+                tr("Text columns"),
+                [
+                    self._switch("digits", tr("Write numbers and dates in digits"), digits),
+                    self._switch("marks", tr("Write spoken punctuation as marks"), marks),
                 ],
             ),
             (tr("Recognition"), [self._choice("device", tr("Recognize speech with"), faster, devices), folder]),

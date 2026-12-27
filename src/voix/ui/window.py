@@ -6,6 +6,7 @@ import sys
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,7 @@ from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.exchange import formula_like_cells, read, write_csv, write_excel
 from voix.language import tr
 from voix.learning import Learning
+from voix.punctuation import mark_words
 from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage
 from voix.tables import Column, Key, Table, default_columns, new_id
@@ -562,7 +564,7 @@ class Window(QMainWindow):
                 return self._message
         if "microphone" in changes:
             self._use_microphone(changes["microphone"])
-        if "hints" in changes:
+        if changes.keys() & {"hints", "digits", "marks"}:
             self._vocabularies.clear()  # Used from the next phrase on.
         if changes.keys() & {"language", "size"}:
             language.use(changes.get("language", language.current()))
@@ -639,14 +641,19 @@ class Window(QMainWindow):
     def vocabulary(self, column: str) -> Vocabulary:
         if column not in self._vocabularies:
             table, words = self.dictation.table, list[str]()
+            digits, marks = ((self._storage.setting(name) or DEFAULTS[name]) == "yes" for name in ("digits", "marks"))
             if table.has_column(column):  # It may have been removed while its phrase waited.
                 words.extend(numbers.usual_words(table.column(column).kind))
+                if marks and table.column(column).kind == "text":
+                    words.extend(mark_words())
                 if table.column(column).takes_lists:
                     used = self._storage.column_glossaries(column)
                     words.extend(word for list in self._storage.glossaries() if list.id in used for word in list.terms)
             self._vocabularies[column] = Vocabulary(
                 words,
                 STRONG_HINTS if self._storage.setting("hints") == "strong" else HINT_STRENGTH,
+                digits,
+                marks,
             )
         return self._vocabularies[column]
 
@@ -793,6 +800,13 @@ class Window(QMainWindow):
         table = self.dictation.table
         index = table.columns.index(column)
         menu.addAction(tr("Change column…"), lambda: self._edit_column(column))
+        if column.can_append:
+            changed = replace(column, append=not column.append)
+            joining = menu.addAction(
+                tr("Add phrases instead of replacing"), lambda: self._attempt(lambda: table.change_column(changed))
+            )
+            joining.setCheckable(True)
+            joining.setChecked(column.append)
         menu.addAction(tr("Add column to the left…"), lambda: self._add_column(index))
         menu.addAction(tr("Add column to the right…"), lambda: self._add_column(index + 1))
         left = menu.addAction(tr("Move left"), lambda: self._attempt(lambda: table.move_column(column.id, index - 1)))

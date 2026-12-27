@@ -1,6 +1,8 @@
-"""Writes spoken Russian dates and numbers in digits. Leaves everything it does not fully understand as it was said."""
+"""Writes spoken Russian dates and numbers in digits. Leaves all other words as they were said."""
 
 from collections.abc import Iterable
+from dataclasses import dataclass
+from itertools import groupby
 
 from voix.tables import Kind
 
@@ -134,70 +136,134 @@ WORDS = _number_words()
 MONTH_WORDS = {_plain(form): number for number, month in enumerate(MONTHS, 1) for form in _forms(*month)}
 
 
-def number(words: list[str]) -> int | None:
-    """The one number that these words form, up to 9,999."""
-    total, lowest = 0, THOUSAND + 1
-    ended = False
+@dataclass(slots=True)
+class _Number:
+    value: int
+    words: list[str]
+    ordinal: bool = False
+
+    @property
+    def usual_word(self) -> bool:
+        """In a sentence "один", "первый", "вторым" or the surname Сорока are rarely meant as numbers."""
+        small = self.value == 1 or (self.ordinal and self.value < 10)
+        return len(self.words) == 1 and (small or _plain(self.words[0]) == "сорока")
+
+
+def _read(words: list[str]) -> list[_Number]:
+    """The numbers up to 999,999 that number words form. A word that cannot continue a number begins the next one."""
+    found: list[_Number] = []
+    thousands, lowest = 0, UNIT  # Nothing can continue a number that does not exist yet.
     for word in words:
-        if ended or _plain(word) not in WORDS:
-            return None
         value, place, ends = WORDS[_plain(word)]
+        last = found[-1] if found and not found[-1].ordinal else None
         if place == THOUSAND:
-            if total and (ends or total > 9 or lowest != UNIT):
-                return None
-            total, lowest = (total or 1) * 1000 if not ends else value, THOUSAND
-        elif lowest <= place or (place == TEEN and lowest <= TENS):
-            return None
+            one = last and last.value % 10 == 1 and last.value % 100 != 11
+            many = one or _plain(word) not in ("тысяча", "тысячу")
+            if last and not ends and not thousands and many:
+                last.value *= 1000
+                last.words.append(word)
+            else:
+                found.append(_Number(value, [word], ends))
+            thousands, lowest = 1, THOUSAND
+            continue
+        if last and place < lowest and not (place == TEEN and lowest <= TENS):
+            last.value += value
+            last.words.append(word)
+            last.ordinal = ends
         else:
-            total += value
-            lowest = UNIT if place == TEEN else place
-        ended = ends
-    return total or None
+            found.append(_Number(value, [word], ends))
+            thousands = 0
+        lowest = UNIT if place == TEEN else place
+    return found
+
+
+def number(words: list[str]) -> int | None:
+    """The one number that these words form."""
+    if not all(_plain(word) in WORDS for word in words):
+        return None
+    found = _read(words)
+    return found[0].value if len(found) == 1 else None
+
+
+def _parts(text: str) -> list[_Number | str]:
+    """Numbers and the other words in their order."""
+    parts: list[_Number | str] = []
+    for is_number, run in groupby(text.split(), lambda word: _plain(word) in WORDS):
+        words = list(run)
+        parts.extend(_read(words) if is_number else words)
+    return parts
 
 
 def write_number(text: str) -> str:
-    """Digits for every number in the text, such as "45 лет". Unchanged if any of them is unclear."""
-    result: list[str] = []
-    run: list[str] = []
-    for word in [*text.split(), ""]:
-        if _plain(word) in WORDS:
-            run.append(word)
-            continue
-        if run:
-            value = number(run)
-            if value is None:
-                return text
-            result.append(str(value))
-            run = []
-        if word:
-            result.append(word)
-    return " ".join(result)
+    """Digits for every number in the text, such as "45 лет"."""
+    return " ".join(part if isinstance(part, str) else str(part.value) for part in _parts(text))
+
+
+def _date(day: int, month: int, year: int | None) -> str | None:
+    if not 1 <= day <= DAYS[month - 1] or (month == 2 and day == 29 and year and year % 4):
+        return None  # In the Julian calendar every fourth year has a 29 February, also 1800 and 1900.
+    return f"{day:02}.{month:02}" + (f".{year}" if year else "")
 
 
 def write_date(text: str) -> str:
-    """Day, month and year in digits, as far as they were said. Unchanged if it is not a date."""
+    """Day, month and year in digits, as far as they were said. Anything else only gets its numbers in digits."""
     words = [_plain(word) for word in text.split()]
     if len(words) > 1 and words[-1] in YEAR_WORDS:
         words.pop()
-    places = [index for index, word in enumerate(words) if word in MONTH_WORDS]
-    if len(places) > 1:
-        return text
-    if not places:
-        year = number(words)
-        return str(year) if year and year >= 1000 else text
-    month = MONTH_WORDS[words[places[0]]]
-    before, after = words[: places[0]], words[places[0] + 1 :]
-    day, year = number(before), number(after)
-    if (before and not day) or (after and (not year or year < 1000)) or (not before and not after):
-        return text
-    if day and (day > DAYS[month - 1] or (month == 2 and day == 29 and year and year % 4)):
-        return text  # In the Julian calendar every fourth year has a 29 February, also 1800 and 1900.
-    parts = [f"{day:02}"] if day else []
-    return ".".join([*parts, f"{month:02}", *([str(year)] if year else [])])
+    parts = _parts(" ".join(words))
+    match parts:
+        case [_Number(value=year)] if year >= 1000:
+            return str(year)
+        case [_Number(value=day), str(name)] if name in MONTH_WORDS:
+            date = _date(day, MONTH_WORDS[name], None)
+        case [_Number(value=day), str(name), _Number(value=year)] if name in MONTH_WORDS and year >= 1000:
+            date = _date(day, MONTH_WORDS[name], year)
+        case [str(name), _Number(value=year)] if name in MONTH_WORDS and year >= 1000:
+            date = f"{MONTH_WORDS[name]:02}.{year}"
+        case [_Number(value=day), _Number(value=month, ordinal=True), _Number(value=year)] if (
+            month <= 12 and year >= 1000
+        ):
+            date = _date(day, month, year)
+        case _:
+            date = None
+    return date or write_number(text)
+
+
+def write_text(text: str) -> str:
+    """Dates and numbers of a sentence in digits. Words that are rarely meant as numbers stay."""
+    parts, result = _parts(text), list[str]()
+    index = 0
+    while index < len(parts):
+        part, after = parts[index], parts[index + 1 : index + 3]
+        index += 1
+        if isinstance(part, str):
+            result.append(part)
+            continue
+        name = after[0] if after else None
+        if isinstance(name, str) and _plain(name) in MONTH_WORDS:
+            said = after[1] if len(after) > 1 else None
+            year = said.value if isinstance(said, _Number) and said.value >= 1000 else None
+            date = _date(part.value, MONTH_WORDS[_plain(name)], year)
+            if date and (part.ordinal or year):  # "Марта" is also a name.
+                result.append(date)
+                index += 2 if year else 1
+                if year and index < len(parts) and str(parts[index]).casefold() in YEAR_WORDS:
+                    index += 1
+                continue
+        result.extend(part.words if part.usual_word else [str(part.value)])
+    return " ".join(result)
 
 
 def write(text: str, kind: Kind) -> str:
-    return write_date(text) if kind == "date" else write_number(text) if kind == "number" else text
+    match kind:
+        case "date":
+            return write_date(text)
+        case "number":
+            return write_number(text)
+        case "text":
+            return write_text(text)
+        case _:
+            return text
 
 
 def usual_words(kind: Kind) -> Iterable[str]:

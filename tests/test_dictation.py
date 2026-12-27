@@ -300,3 +300,13 @@ def test_the_rest_of_a_long_phrase_does_not_overwrite_an_edit_made_meanwhile() -
     desk.end()
     desk.answer("мария")
     assert desk.texts() == ["Вера", "", ""]
+
+
+def test_a_date_said_in_two_parts_becomes_one() -> None:
+    desk = Desk()
+    desk.table.insert_columns(1, Column("date", "Дата", "date", append=True))
+    desk.dictation.select(("r0", "date"))
+    for said in ("двенадцатое марта", "тысяча восемьсот сорок седьмого года"):
+        desk.say()
+        desk.answer(said)
+    assert desk.table.text(("r0", "date")) == "12.03.1847"

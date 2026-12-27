@@ -46,7 +46,7 @@ class ColumnDialog(QDialog):
         self.start = QSpinBox()
         self.start.setRange(0, 999_999)
         self.start.setValue(column.start)
-        self.append = QCheckBox(tr("Takes several phrases, until I press Enter"))
+        self.append = QCheckBox(tr("Add phrases instead of replacing, until I press Enter"))
         self.append.setChecked(column.append)
         self.dictate = QCheckBox(tr("Fill this column by dictation"))
         self.dictate.setChecked(column.dictate or column.counter)
@@ -91,7 +91,7 @@ class ColumnDialog(QDialog):
     def _explain(self) -> None:
         kind = self._kinds[self.kind.currentIndex()]
         counter = replace(self._column, kind=kind).counter
-        self.append.setEnabled(kind in ("text", "name"))
+        self.append.setEnabled(replace(self._column, kind=kind).can_append)
         self.dictate.setEnabled(not counter)
         self.start.setEnabled(counter)
         for control in (self.append, self.dictate, self.start):

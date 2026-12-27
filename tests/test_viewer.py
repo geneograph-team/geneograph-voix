@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 from pytestqt.qtbot import QtBot
@@ -144,3 +145,32 @@ def test_the_empty_area_offers_to_open_a_folder_or_an_image(
     viewer.open_folder.click()
     qtbot.waitUntil(lambda: page(viewer) == "1.png")
     assert not viewer.open_folder.isVisible() and viewer.open_button.isVisible()
+
+
+def test_the_wheel_zooms_and_arrows_turn_pages(app: App, scans: Path, qtbot: QtBot) -> None:  # noqa: F811
+    viewer, view = app.window.viewer, app.window.viewer.view
+    app.window.layouts[BESIDE].click()
+    viewer.open(scans)
+    qtbot.waitUntil(lambda: page(viewer) == "1.png")
+
+    def wheel(turn: int, modifier: Qt.KeyboardModifier = Qt.KeyboardModifier.NoModifier) -> None:
+        at = QPointF(100, 100)
+        place = view.viewport().mapToGlobal(at)
+        buttons, phase = Qt.MouseButton.NoButton, Qt.ScrollPhase.NoScrollPhase
+        event = QWheelEvent(at, place, QPoint(), QPoint(0, turn), buttons, modifier, phase, False)
+        QApplication.sendEvent(view.viewport(), event)
+
+    before = view.zoom
+    wheel(120)
+    assert view.zoom > before
+    wheel(-120)
+    assert abs(view.zoom - before) < 0.001
+    top = view.verticalScrollBar().value()
+    wheel(-120, Qt.KeyboardModifier.ShiftModifier)
+    assert abs(view.zoom - before) < 0.001 and view.verticalScrollBar().value() > top
+
+    assert not viewer.back.isVisible() and viewer.forward.isVisible()
+    assert viewer.forward.x() > view.width() / 2 and viewer.back.x() < view.width() / 2
+    QTest.mouseClick(viewer.forward, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: page(viewer) == "2.png")
+    assert viewer.back.isVisible() and app.window.grid.hasFocus()

@@ -184,7 +184,7 @@ def write_csv(table: Table, path: Path, protect_formulas: bool = False) -> None:
 
 
 def write_excel(table: Table, path: Path) -> None:
-    """Every value is stored as text, so Excel changes no date and calculates nothing."""
+    """Counters and plain numbers in number columns are numbers. All else is text, so Excel changes nothing."""
 
     def save(target: Path) -> None:
         book: Any = Workbook(write_only=True)
@@ -195,7 +195,8 @@ def write_excel(table: Table, path: Path) -> None:
         for number, row in enumerate(_used(table)):
             cells: list[Any] = []
             for column, text in zip(table.columns, row, strict=True):
-                if number and column.counter and text:
+                plain = column.counter or (column.kind == "number" and re.fullmatch(r"0|[1-9][0-9]{0,14}", text))
+                if number and plain and text:
                     cells.append(int(text))
                     continue
                 cell: Any = WriteOnlyCell(sheet, text or None)

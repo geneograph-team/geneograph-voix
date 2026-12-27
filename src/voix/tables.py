@@ -15,7 +15,6 @@ COUNTERS = ("row_number", "male_number", "female_number")
 MALE = {"м", "муж", "мужской", "мужского", "мужчина"}
 FEMALE = {"ж", "жен", "женский", "женского", "женщина"}
 UNDO_LIMIT = 1000
-APPEND_SEPARATOR = " "
 
 
 def new_id() -> str:
@@ -35,6 +34,10 @@ class Column:
     @property
     def counter(self) -> bool:
         return self.kind in COUNTERS
+
+    @property
+    def can_append(self) -> bool:
+        return self.kind in ("text", "name", "date", "number")
 
     @property
     def takes_lists(self) -> bool:

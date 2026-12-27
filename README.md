@@ -59,13 +59,14 @@ flat line while you read means that no sound arrives.
 | Ctrl+Comma | Settings |
 | F6 | Move between the table, the toolbar and the scan |
 | Ctrl+Page Down, Ctrl+Page Up | Next or previous page of the scan |
-| Ctrl+Plus, Ctrl+Minus | Zoom the scan; Ctrl+mouse wheel zooms at the pointer |
+| Ctrl+Plus, Ctrl+Minus | Zoom the scan; the mouse wheel zooms at the pointer |
 | Ctrl+0 | Fit the scan to the width, again for the whole page |
 | Ctrl+R, Ctrl+Shift+R | Turn the scan right or left |
 
 To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
-**Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
-remembers the last page on this computer. Scans in PDF are not supported yet.
+**Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. Drag
+the scan to move it, or turn the wheel with Shift to scroll. The arrows at its left and right
+edge turn pages. The app remembers the last page on this computer. Scans in PDF are not supported yet.
 
 **Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
 size, microphone, speech recognition on a graphics card and updates. **Glossary strength**
@@ -82,6 +83,14 @@ or accept with Enter. They appear in lists called "Approved: ...", where you can
 
 Right-click a row to insert or delete rows, and a column's name to change, move, sort or
 remove it. In columns of the type Date or Number, spoken words are written in digits.
+Text columns do the same inside a sentence, but keep words like "первый" and "один". They also
+write spoken punctuation, such as "запятая" or "точка", as marks. Both can be turned off in the
+settings, and the words as spoken stay among the guesses.
+
+New phrases replace the text of a filled cell. To add them instead, right-click the column's name
+and choose **Add phrases instead of replacing**. Such a column stays in its cell until you press
+Enter.
+
 To add several rows or columns, enter the number before **+ Row** or **+ Column** at the
 bottom. **Open** shows your tables. Make folders for them and drag tables where they belong;
 the "…" button and the right mouse button rename, move and delete. Deleted tables stay in the

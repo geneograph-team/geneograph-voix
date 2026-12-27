@@ -200,7 +200,7 @@ def test_records_of_version_1_are_upgraded_after_a_copy(tmp_path: Path) -> None:
     assert table.cell((first.id, by_label(table, "Имя"))) == Cell("Авдотья", True, ("Авдотья", "Авдотия"))
     assert table.text((second.id, by_label(table, "Дата"))) == "пятое марта"
     assert table.text((third.id, by_label(table, "Комментарий"))) == "  Ѳ 'x'\nещё"
-    assert table.column(by_label(table, "Дата")).kind == "text"  # Only the user changes the type.
+    assert table.column(by_label(table, "Дата")).kind == "date"  # New phrases only, the value stays in words.
     assert len(storage.column_glossaries(by_label(table, "Имя"))) == 1
     assert storage.templates() == [] and storage.tables()[0].records == 3
     storage.close()
@@ -317,4 +317,24 @@ def test_sorting_is_saved_and_undone(tmp_path: Path) -> None:
     assert order(date) == "21034" and order(date, True) == "01234"
     assert order(age) == "13024" and order(age, True) == "01324"
     assert order(name) == "21034"
+    storage.close()
+
+
+def test_columns_of_version_3_get_their_types(tmp_path: Path) -> None:
+    old = (Path(__file__).parent / "data" / "records-v3.sql").read_text("utf-8")
+    db = sqlite3.connect(tmp_path / "voix.db")
+    db.executescript(old)
+    before = {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED if name != "columns"}
+    db.close()
+    storage = Storage(tmp_path / "voix.db")
+    db = storage._db  # pyright: ignore[reportPrivateUsage]
+    assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in before} == before
+    table = storage.open_table(storage.tables()[0].id)
+    assert {column.label: column.kind for column in table.columns} == {
+        "Дата": "date",
+        "Имя": "name",
+        "Страница": "number",
+        "Комментарий": "text",
+    }
+    assert table.text((table.rows[0].id, by_label(table, "Дата"))) == "пятое марта"
     storage.close()

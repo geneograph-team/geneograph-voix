@@ -125,6 +125,8 @@ QDialog, QMessageBox {{ background: {p.raised}; }}
 #viewer QLabel {{ color: {p.text_secondary}; font-size: 13px; }}
 #scan {{ background: {p.background}; border: 0; border-top: 1px solid {p.border}; }}
 #scan:focus {{ border: 2px solid {p.selected_border}; }}
+#page-arrow {{ padding: 0; border-radius: 20px; border-color: {p.control}; }}
+#page-arrow:focus {{ padding: 0; }}
 QSplitter::handle {{ background: {p.border}; }}
 QSplitter::handle:hover {{ background: {p.control}; }}
 #small {{ color: {p.muted}; font-size: 12px; }}

@@ -65,12 +65,8 @@ class ListenButton(QPushButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         box = QRectF(self.rect())
         over = self.underMouse() and self.isEnabled()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(colors.selected if live else colors.border if over else colors.hover))
-        painter.drawRoundedRect(box, 10, 10)
-
         size = box.height() - 18 * scale
-        ring = QRectF(box.left() + 9 * scale, box.top() + 9 * scale, size, size)
+        ring = QRectF(box.left() + 4 * scale, box.top() + 9 * scale, size, size)
         if self.hearing or self.hasFocus():  # Only the keyboard gives it the focus.
             halo = QColor(colors.selected_border if self.hasFocus() else colors.primary)
             halo.setAlphaF(1.0 if self.hasFocus() else 0.4)
@@ -78,9 +74,11 @@ class ListenButton(QPushButton):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(ring.adjusted(-3 * scale, -3 * scale, 3 * scale, 3 * scale))
             painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(colors.primary if self.isEnabled() else colors.control))
+        painter.setPen(Qt.PenStyle.NoPen)
+        filled = colors.primary if self.isEnabled() else colors.control
+        painter.setBrush(QColor(colors.selected_border if over else filled))
         painter.drawEllipse(ring)
-        front = colors.on_selected if live else colors.text if self.isEnabled() else colors.muted
+        front = colors.text if self.isEnabled() else colors.muted
         half = 10 * scale
         middle = ring.center()
         draw(
@@ -90,13 +88,13 @@ class ListenButton(QPushButton):
             QRectF(middle.x() - half, middle.y() - half, 2 * half, 2 * half),
         )
 
-        left, right = ring.right() + 12 * scale, box.right() - 12 * scale
+        left, right = ring.right() + 12 * scale, box.right() - 6 * scale
         text, keys = self.text().rsplit("  ", 1)
         top = QRectF(left, box.top() + 6 * scale, right - left, 20 * scale)
         small = QFont(self.font())
         small.setPixelSize(round(12 * scale))
         painter.setFont(small)
-        painter.setPen(QColor(front if live else colors.muted))
+        painter.setPen(QColor(colors.muted))
         painter.drawText(top, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, keys)
         top.setRight(right - painter.fontMetrics().horizontalAdvance(keys) - 6 * scale)
         if live:

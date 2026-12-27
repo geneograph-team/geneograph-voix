@@ -79,7 +79,8 @@ layout scaling and column-width reset. Keep many-to-many glossary mapping,
 make quick vocabulary additions practical, and distinguish recognition repair
 from explicitly configured grammatical normalization. In columns set to dates or
 numbers, spoken words become written dates and numbers, and the words stay
-available as an alternative (decided 2026-12-27). Never force an uncertain
+available as an alternative (decided 2026-12-27). Text columns do this inside a
+sentence too and write spoken punctuation as marks; both are optional. Never force an uncertain
 name, grammatical form or sex category. See [technical research](technical-research.md).
 
 Use one managed SQLite database,

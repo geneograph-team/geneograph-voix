@@ -37,7 +37,12 @@ Viewer actions SHALL NOT change the current cell, an open edit, listening or the
 
 ### Requirement: Adjust the view
 
-The user SHALL be able to zoom, fit, move and rotate the scan with the mouse, and turn, zoom, fit and rotate with the keyboard from the table.
+The user SHALL be able to zoom, fit, move and rotate the scan with the mouse, and turn, zoom, fit and rotate with the keyboard from the table. The mouse wheel SHALL zoom at the pointer, and arrows at the left and right edge SHALL turn pages.
+
+#### Scenario: First and last page
+
+- **WHEN** the first or last page is shown
+- **THEN** the arrow that leads nowhere is hidden
 
 #### Scenario: Next page
 

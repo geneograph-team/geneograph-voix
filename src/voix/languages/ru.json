@@ -38,7 +38,6 @@
  "Deaths": "Смерти",
  "Census": "Перепись",
  "Empty": "Пустой",
- "Takes several phrases, until I press Enter": "Принимает несколько фраз, пока я не нажму Enter",
  "Save": "Сохранить",
  "Cancel": "Отмена",
  "Name": "Название",
@@ -283,5 +282,12 @@
  "Use “%s” in this column": "Использовать «%s» в этом столбце",
  "VoIx has a copy from %s. Later changes would be missing. The damaged file is kept.": "У VoIx есть копия от %s. Более поздних изменений в ней нет. Повреждённый файл сохранится.",
  "Word lists help only with names and text. This column needs none.": "Списки слов помогают только с именами и текстом. Этому столбцу они не нужны.",
- "Words: %d": "Слов: %d"
+ "Words: %d": "Слов: %d",
+ "Add phrases instead of replacing": "Добавлять фразы, а не заменять текст",
+ "Add phrases instead of replacing, until I press Enter": "Добавлять фразы, а не заменять текст, пока я не нажму Enter",
+ "Text columns": "Текстовые столбцы",
+ "Write numbers and dates in digits": "Записывать числа и даты цифрами",
+ "Write spoken punctuation as marks": "Заменять названия знаков препинания знаками",
+ "Columns of the type Date or Number always do.": "В столбцах типа «Дата» и «Число» это происходит всегда.",
+ "Say запятая, точка, двоеточие, тире, дефис, открыть скобку, закрыть скобку. Also in names.": "Говорите: запятая, точка, двоеточие, тире, дефис, открыть скобку, закрыть скобку. Работает и в именах."
 }

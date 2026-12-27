@@ -29,7 +29,7 @@ from voix.tables import (
 )
 from voix.templates import Template
 
-VERSION = 3
+VERSION = 4
 SCHEMA = """
 CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE tables (
@@ -74,6 +74,11 @@ UPDATE tables SET folder_id = (SELECT id FROM folders WHERE id = project_id);
 ALTER TABLE tables DROP COLUMN project_id;
 ALTER TABLE glossaries DROP COLUMN project_id;
 DROP TABLE projects;
+""",
+    # Tables from before column types. Only new phrases are written as dates and numbers, values stay as they are.
+    3: """
+UPDATE columns SET kind = 'date' WHERE label = 'Дата' AND kind = 'text';
+UPDATE columns SET kind = 'number' WHERE label = 'Страница' AND kind = 'text';
 """,
 }
 

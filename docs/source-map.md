@@ -17,6 +17,7 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | Module | Owns |
 | --- | --- |
 | `numbers.py` | Spoken dates and numbers in digits |
+| `punctuation.py` | Spoken punctuation as marks; joining the phrases of a cell |
 | `templates.py` | Ready-made templates |
 | `exchange.py` | Reading and writing CSV and Excel |
 | `learning.py` | Glossary lists of approved names |

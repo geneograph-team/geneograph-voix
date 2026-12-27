@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from voix import numbers
+from voix.punctuation import write_marks
 from voix.runtime import onnxruntime
 from voix.tables import Kind
 
@@ -42,8 +43,12 @@ def key(text: str) -> str:
 class Vocabulary:
     """The glossary words of one column, with the spelling the user gave them."""
 
-    def __init__(self, terms: Iterable[str] = (), strength: float = HINT_STRENGTH) -> None:
+    def __init__(
+        self, terms: Iterable[str] = (), strength: float = HINT_STRENGTH, digits: bool = False, marks: bool = False
+    ) -> None:
         self.strength = strength
+        self.digits = digits  # Whether numbers in a text column are written in digits. In their own columns always.
+        self.marks = marks  # Whether words like "запятая" are written as marks.
         self.spellings: dict[str, list[str]] = {}
         for term in terms:
             for word in re.findall(r"\w+", term):
@@ -82,13 +87,17 @@ class Result:
     def written(self, vocabulary: Vocabulary, kind: Kind) -> tuple[list[str], bool]:
         """Up to three texts to choose from, and whether the first one should be checked."""
         words = [vocabulary.write(guess, kind) for guess in self.guesses]
-        if kind not in ("date", "number"):
-            return words[:3], self.uncertain(vocabulary)
-        values = [numbers.write(text, kind) for text in words]
-        # All number words are known, so only a close guess with another value tells that this one is doubtful.
+        values = words
+        if kind in ("date", "number") or (kind == "text" and vocabulary.digits):
+            values = [numbers.write(text, kind) for text in values]
+        if kind in ("text", "name") and vocabulary.marks:
+            values = [write_marks(text) for text in values]
+        # Guesses that end up as the same text do not compete.
         close = any(
             value != values[0] and behind < CLOSE_LEAD for value, behind in zip(values, self.behind, strict=True)
         )
+        if kind not in ("date", "number"):  # There all words are known, whatever their value.
+            close = close and self.uncertain(vocabulary)
         different = list(dict.fromkeys(values))
         return (different[:3] if values[0] == words[0] else [*different[:2], words[0]]), close
 
