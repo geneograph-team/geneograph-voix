@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import closing, contextmanager, suppress
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -173,7 +173,10 @@ class Storage:
 
     def _back_up(self, keep: Path | None = None) -> None:
         self.backups.mkdir(exist_ok=True)
-        self.back_up(self.backups / f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S-%f}.db")
+        moment = datetime.now()
+        while (target := self.backups / f"{self.path.stem}-{moment:%Y%m%d-%H%M%S-%f}.db").exists():
+            moment += timedelta(microseconds=1)  # The clock of Windows advances in steps.
+        self.back_up(target)
         for old in sorted(self.backups.glob(f"{self.path.stem}-*.db"))[:-BACKUPS]:
             if old != keep:
                 old.unlink()
