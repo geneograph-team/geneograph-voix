@@ -326,5 +326,20 @@
  "adds phrases": "добавляет фразы",
  "lists: %d": "списков: %d",
  "skipped by dictation": "без диктовки",
- "wraps": "с переносом"
+ "wraps": "с переносом",
+ "Find and replace": "Найти и заменить",
+ "Find": "Найти",
+ "Replace with": "Заменить на",
+ "Where to look": "Где искать",
+ "Match case": "С учётом регистра",
+ "Whole words": "Слова целиком",
+ "Finds “Иван”, but not “Иванов”": "Найдёт «Иван», но не «Иванов»",
+ "Previous": "Предыдущее",
+ "Next": "Следующее",
+ "Replace all": "Заменить все",
+ "All columns": "Все столбцы",
+ "Not found": "Не найдено",
+ "Cell %d of %d": "Ячейка %d из %d",
+ "Cells: %d": "Ячеек: %d",
+ "Cells changed: %d": "Изменено ячеек: %d"
 }

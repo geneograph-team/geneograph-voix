@@ -27,6 +27,7 @@ flat line while you read means that no sound arrives.
 | Delete | Empty the selected cells |
 | Esc | Forget phrases not entered yet, or stop checking |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+F | Find and replace |
 | Ctrl+N, Ctrl+O, Ctrl+E | New table, open a table, export |
 | Ctrl+Comma | Settings |
 | F6 | Move between the table, the toolbar and the scan |
@@ -87,6 +88,16 @@ settings, and the words as spoken stay among the guesses.
 New phrases replace the text of a filled cell. To add them instead, right-click the column's name
 and choose **Add phrases instead of replacing**. Such a column stays in its cell until you press
 Enter.
+
+## Find and replace
+
+Press Ctrl+F or the magnifier in the toolbar. Enter goes to the next cell with the text, Shift+Enter
+to the previous one. **Replace** changes the current cell and goes on, and **Replace all** changes
+every cell found. Ctrl+Z takes either back in one step.
+
+Choose a column to look only there. For names, **Whole words** is useful: it finds "Иван", but not
+"Иванов". Values marked "?" stay marked after a replacement, so that you can still check the rest.
+VoIx learns a name you replace one by one, but nothing from **Replace all**.
 
 ## Rows, tables and folders
 

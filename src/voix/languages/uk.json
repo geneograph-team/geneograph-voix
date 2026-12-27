@@ -326,5 +326,20 @@
  "adds phrases": "додає фрази",
  "lists: %d": "списків: %d",
  "skipped by dictation": "без диктування",
- "wraps": "з перенесенням"
+ "wraps": "з перенесенням",
+ "Find and replace": "Знайти й замінити",
+ "Find": "Знайти",
+ "Replace with": "Замінити на",
+ "Where to look": "Де шукати",
+ "Match case": "З урахуванням регістру",
+ "Whole words": "Слова повністю",
+ "Finds “Иван”, but not “Иванов”": "Знайде «Иван», але не «Иванов»",
+ "Previous": "Попереднє",
+ "Next": "Наступне",
+ "Replace all": "Замінити всі",
+ "All columns": "Усі стовпці",
+ "Not found": "Не знайдено",
+ "Cell %d of %d": "Клітинка %d із %d",
+ "Cells: %d": "Клітинок: %d",
+ "Cells changed: %d": "Змінено клітинок: %d"
 }

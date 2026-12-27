@@ -66,6 +66,7 @@ from voix.templates import fresh, ready_made
 from voix.ui.check import CheckButton
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
+from voix.ui.find import FindBar
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.icons import draw_icons
@@ -197,6 +198,7 @@ class Window(QMainWindow):
         self.check.clicked.connect(self._check)
         self.undo = self._tool("undo", tr("Undo"), "Ctrl+Z", self._undo)
         self.redo = self._tool("redo", tr("Redo"), "Ctrl+Shift+Z" if MAC else "Ctrl+Y", self._redo)
+        self.find_button = self._tool("find", tr("Find and replace"), "Ctrl+F", lambda: self.finder.open_bar())
         self.new_button = self._tool("new", tr("New table"), "Ctrl+N", lambda: self._new_table())
         self.open_button = self._tool("open", tr("Open table"), "Ctrl+O", self._open_table)
         self.export_button = self._tool("export", tr("Export to Excel or CSV"), "Ctrl+E", self._export)
@@ -247,7 +249,7 @@ class Window(QMainWindow):
         bar.addWidget(self._heard_box, 1)
         bar.addWidget(self.check)
         files = (self.new_button, self.open_button, self.templates_button, self.export_button)
-        for group in ((self.undo, self.redo), files):
+        for group in ((self.undo, self.redo, self.find_button), files):
             buttons = QHBoxLayout()
             buttons.setSpacing(3)
             for button in group:
@@ -276,6 +278,8 @@ class Window(QMainWindow):
         header.customContextMenuRequested.connect(self._header_menu)
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._row_menu)
+        self.finder = FindBar(self.grid, self._attempt)
+        self.finder.replaced.connect(self._approved)
         self.glossary = GlossaryPanel(self._storage)
         self.glossary.setFixedWidth(round(310 * self._scale))
         self.glossary.problem.connect(self.show_problem)
@@ -317,6 +321,7 @@ class Window(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(toolbar)
+        layout.addWidget(self.finder)
         layout.addLayout(middle, 1)
         layout.addWidget(footer)
         self.setCentralWidget(everything)
@@ -327,7 +332,8 @@ class Window(QMainWindow):
             ("F8", self._check),
             ("Ctrl+N", lambda: self._new_table()),
             ("Ctrl+E", self._export),
-            *(() if MAC else (("Ctrl+,", self._settings),)),
+            ("Ctrl+F", self.finder.open_bar),
+            *(() if MAC else (("Ctrl+,", self._settings), ("Ctrl+H", self.finder.open_bar))),  # Cmd+H hides an app.
             ("F6", self._switch_focus),
             ("Esc", self._escape),
             ("Alt+1", lambda: self._choose(0)),
@@ -478,6 +484,7 @@ class Window(QMainWindow):
         self._mark(self.status, "warning", bool(problem))
         self.setWindowTitle(f"{table.name} – GeneoGraph VoIx")
         self.grid.follow()
+        self.finder.refresh()
 
     def _mark(self, widget: QWidget, name: str, value: bool) -> None:
         text = "true" if value else "false"
@@ -647,6 +654,7 @@ class Window(QMainWindow):
         self.grid.show_table(self.dictation)
         self.grid.grid_model.dataChanged.connect(self._table_changed)
         self.glossary.show_table(self.dictation.table)
+        self.finder.show_columns()
         self.refresh()
         self.grid.setFocus()
 
@@ -826,6 +834,7 @@ class Window(QMainWindow):
     def _columns_changed(self) -> None:
         self._vocabularies.clear()
         self.glossary.show_table(self.dictation.table)
+        self.finder.show_columns()
 
     def _header_double_clicked(self, index: int) -> None:
         self._edit_column(self.dictation.table.columns[index])
@@ -963,6 +972,8 @@ class Window(QMainWindow):
             self.dictation.stop_checking()
         elif self.dictation.busy:
             self.dictation.cancel()
+        elif not self.finder.isHidden():
+            self.finder.close_bar()
 
     def _switch_focus(self) -> None:
         places: list[QWidget] = [self.grid, self.listen]
@@ -1145,7 +1156,7 @@ class Window(QMainWindow):
         wide = self.width() >= 1700 * self._scale
         for button, label in self._labels.items():
             button.setText(f" {label}" if wide else "")
-        self.check.short = self.width() < 1200 * self._scale
+        self.check.short = self.width() < 1300 * self._scale
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.grid.finish_editing()

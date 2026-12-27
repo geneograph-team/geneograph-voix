@@ -11,6 +11,7 @@ SIZE = 18
 SHAPES = {
     "undo": '<path d="M9 7H5V3"/><path d="M5 7a8 8 0 1 1-1 8"/>',
     "redo": '<path d="M15 7h4V3"/><path d="M19 7a8 8 0 1 0 1 8"/>',
+    "find": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
     "new": '<path d="M12 5v14M5 12h14"/>',
     "open": '<path d="M3 7h7l2 2h9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>',
     "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 5M15.5 8.5h.01"/>',

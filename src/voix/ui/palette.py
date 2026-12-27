@@ -121,6 +121,7 @@ QMainWindow {{ background: {p.background}; }}
 QDialog, QMessageBox {{ background: {p.raised}; }}
 #toolbar {{ background: {p.raised}; border-bottom: 1px solid {p.border}; }}
 #footer {{ background: {p.topbar}; border-top: 1px solid {p.border}; }}
+#find {{ background: {p.topbar}; border-bottom: 1px solid {p.border}; }}
 #footer QLabel {{ color: {p.text_secondary}; font-size: 13px; }}
 #glossary {{ background: {p.raised}; border-left: 1px solid {p.border}; }}
 #viewer {{ background: {p.sidebar}; }}

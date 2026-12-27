@@ -1065,3 +1065,77 @@ def test_deleted_templates_stay_deleted(qtbot: QtBot, tmp_path: Path) -> None:
     dialog = cast(Any, NewTableDialog)(window, second.storage, "", None, None)
     assert not dialog._create.isEnabled() and dialog.manage.isEnabled()
     second.close()
+
+
+def test_find_and_replace_in_the_table(app: App) -> None:
+    window, bar, control = app.window, app.window.finder, Qt.KeyboardModifier.ControlModifier
+    for row, name in enumerate(("Иван", "Анна", "Иванов", "иван")):
+        app.table.insert_rows(len(app.table.rows))
+        app.table.set_cell(app.cell(row, "Имя"), Cell(name))
+    app.go(1, "Имя")
+    app.press(Keys.Key_F, control)
+    assert QApplication.focusWidget() is bar.text and not bar.isHidden()
+    bar.text.setText("иван")
+    assert bar.count.text() == "Cells: 3" and window.dictation.current == app.cell(1, "Имя")
+    app.press(Keys.Key_Return)
+    assert window.dictation.current == app.cell(2, "Имя") and bar.count.text() == "Cell 2 of 3"
+    app.press(Keys.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    assert window.dictation.current == app.cell(0, "Имя")
+    bar.words.setChecked(True)
+    assert bar.count.text() == "Cell 1 of 2"
+
+    app.go(1, "Имя")
+    bar.new.setFocus()
+    bar.new.setText("Иоанн")
+    app.press(Keys.Key_Return)  # The current cell does not match, so this only shows the next one.
+    assert window.dictation.current == app.cell(3, "Имя") and app.table.text(app.cell(3, "Имя")) == "иван"
+    app.press(Keys.Key_Return)
+    assert app.table.text(app.cell(3, "Имя")) == "Иоанн" and window.dictation.current == app.cell(0, "Имя")
+    app.press(Keys.Key_Z, control)
+    assert app.table.text(app.cell(3, "Имя")) == "иван" and bar.new.text() == "Иоанн"
+
+    bar.all.click()
+    assert [app.table.text(app.cell(row, "Имя")) for row in range(4)] == ["Иоанн", "Анна", "Иванов", "Иоанн"]
+    assert bar.count.text() == "Cells changed: 2"
+    app.press(Keys.Key_Z, control)
+    assert app.table.text(app.cell(0, "Имя")) == "Иван" and app.table.text(app.cell(3, "Имя")) == "иван"
+
+    app.press(Keys.Key_Escape)
+    assert bar.isHidden() and QApplication.focusWidget() is window.grid
+
+
+def test_the_find_bar_follows_the_table(app: App) -> None:
+    bar = app.window.finder
+    app.table.set_cell(app.cell(0, "Имя"), Cell("Иван"))
+    app.window.find_button.click()
+    bar.column.setCurrentIndex(bar.column.findText("Имя"))
+    bar.text.setText("Иван")
+    assert bar.count.text() == "Cells: 1" and bar.column.findText("№") < 0
+    app.table.change_column(replace(app.table.column(app.cell(0, "Имя")[1]), label="Имя ребёнка"))
+    assert bar.column.currentText() == "Имя ребёнка"
+    app.table.set_cell(app.cell(0, "Имя ребёнка"), None)
+    assert bar.count.text() == "Not found" and not bar.all.isEnabled()
+    app.window.open_table(second(app))
+    assert bar.column.currentText() == "All columns" and not bar.isHidden()
+
+
+def test_only_a_name_replaced_by_hand_is_learned(app: App) -> None:
+    bar = app.window.finder
+
+    def learned() -> list[str]:
+        return [word for list in app.storage.glossaries() for word in list.terms]
+
+    for row in range(2):
+        app.table.insert_rows(len(app.table.rows))
+        app.table.set_cell(app.cell(row, "Имя"), Cell("Иоан"))
+    app.go(0, "Имя")
+    bar.open_bar()
+    bar.text.setText("Иоан")
+    bar.new.setText("Иона")
+    bar.all.click()
+    assert learned() == []
+    bar.text.setText("Иона")
+    bar.new.setText("Иоанн")
+    app.go(0, "Имя")
+    bar.one.click()
+    assert learned() == ["Иоанн"]
