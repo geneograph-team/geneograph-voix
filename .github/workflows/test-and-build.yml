@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: "Test and build"
+
+# Only by hand or for a release tag. Nothing is published: the installers stay on the page of the run.
+on:
+    workflow_dispatch:
+        inputs:
+            systems:
+                description: "Systems"
+                type: choice
+                options:
+                    - "Windows and Mac"
+                    - "Windows"
+                    - "Mac"
+            installers:
+                description: "Build the installers"
+                type: boolean
+                default: true
+    push:
+        tags:
+            - "voix-v*"
+
+permissions:
+    contents: read
+
+env:
+    UV_MANAGED_PYTHON: "1"
+
+jobs:
+    test-and-build:
+        name: "${{ startsWith(matrix.system, 'windows') && 'Windows' || 'Mac' }}"
+
+        strategy:
+            matrix:
+                system: ${{ fromJSON(inputs.systems == 'Windows' && '["windows-2025"]' || inputs.systems == 'Mac' && '["macos-26"]' || '["windows-2025", "macos-26"]') }}
+            fail-fast: false
+
+        runs-on: ${{ matrix.system }}
+
+        timeout-minutes: 45
+
+        env:
+            HAS_INSTALLER: ${{ github.event_name == 'push' || inputs.installers }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Install uv
+              run: pipx install uv==0.11.12
+
+            - name: Install dependencies
+              run: uv sync --locked
+
+            - name: Check the style
+              run: uv run --locked ruff check
+
+            - name: Check the formatting
+              run: uv run --locked ruff format --check
+
+            - name: Check the types
+              run: uv run --locked pyright
+
+            - name: Run the tests
+              run: uv run --locked pytest -q
+
+            - name: Get the speech models of an earlier run
+              if: env.HAS_INSTALLER == 'true'
+              uses: actions/cache@v6
+              with:
+                  path: build/models
+                  key: models-${{ runner.os }}-${{ hashFiles('packaging/models.py') }}
+
+            - name: Download and check the speech models
+              if: env.HAS_INSTALLER == 'true'
+              run: uv run --locked packaging/models.py build/models
+
+            - name: Get Inno Setup
+              if: runner.os == 'Windows' && env.HAS_INSTALLER == 'true'
+              run: |
+                  $ErrorActionPreference = "Stop"
+                  $setup = "$env:RUNNER_TEMP\innosetup.exe"
+                  Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile $setup
+                  if ((Get-FileHash $setup).Hash -ne "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0") { throw "Not the expected Inno Setup" }
+                  $process = Start-Process $setup -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PORTABLE=1", "/CURRENTUSER", "/DIR=$env:RUNNER_TEMP\InnoSetup"
+                  if ($process.ExitCode) { throw "Inno Setup failed: $($process.ExitCode)" }
+
+            - name: Build the Windows installer
+              if: runner.os == 'Windows' && env.HAS_INSTALLER == 'true'
+              run: uv run --locked packaging/build.py --models build/models --inno "$env:RUNNER_TEMP\InnoSetup"
+
+            - name: Install, check and uninstall the Windows app
+              if: runner.os == 'Windows' && env.HAS_INSTALLER == 'true'
+              run: |
+                  $ErrorActionPreference = "Stop"
+                  $silent = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+                  $app = "$env:RUNNER_TEMP\VoIx"
+                  $setup = (Get-Item "dist\GeneoGraph-VoIx-*-setup.exe").FullName
+                  $process = Start-Process $setup -Wait -PassThru -ArgumentList ($silent + "/DIR=$app")
+                  if ($process.ExitCode) { throw "The installer failed: $($process.ExitCode)" }
+                  uv run --locked packaging/check.py "$app\VoIx.exe"
+                  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+                  $process = Start-Process "$app\unins000.exe" -Wait -PassThru -ArgumentList $silent
+                  if ($process.ExitCode) { throw "The uninstaller failed: $($process.ExitCode)" }
+
+            - name: Build the Mac disk image
+              if: runner.os == 'macOS' && env.HAS_INSTALLER == 'true'
+              run: uv run --locked packaging/build_mac.py --models build/models
+
+            - name: Check the app in the disk image
+              if: runner.os == 'macOS' && env.HAS_INSTALLER == 'true'
+              run: |
+                  hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" dist/GeneoGraph-VoIx-*-arm64.dmg
+                  ditto "$RUNNER_TEMP/image/GeneoGraph VoIx.app" "$RUNNER_TEMP/GeneoGraph VoIx.app"
+                  hdiutil detach "$RUNNER_TEMP/image"
+                  uv run --locked packaging/check.py "$RUNNER_TEMP/GeneoGraph VoIx.app/Contents/MacOS/VoIx"
+
+            - name: Upload the installer
+              if: env.HAS_INSTALLER == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  path: |
+                      dist/GeneoGraph-VoIx-*-setup.exe
+                      dist/GeneoGraph-VoIx-*-arm64.dmg
+                  archive: false
+                  if-no-files-found: error
+                  retention-days: 3

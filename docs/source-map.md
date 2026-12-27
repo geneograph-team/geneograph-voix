@@ -57,7 +57,7 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | Save/load/export | `SpeechSheetApp.py`: save_data, load_data, export_data, _autosave_tick, on_close; `Models/GlossaryLists.py`: _data_path_for_template, JSON writers |
 | UI appearance and geometry | `Views/Palette.py`, `Views/Styles.py`, `Helpers/Screen.py`, `Helpers/Resources.py`, `assets/` and main app geometry/zoom methods |
 | Model cache paths | `Models/Cache.py`: _prepare_frozen_caches; `rthooks/rt_env.py` is a runtime-environment helper (verify actual packaging registration) |
-| Distribution | `geneograph_voix.spec`, `requirements.txt`, `requirements_cuda.txt`, `rthooks/`; root requirements.txt, prep_assets.py and .github/workflows/build-application.yml |
+| Distribution | `geneograph_voix.spec`, `requirements.txt`, `requirements_cuda.txt`, `rthooks/`; root requirements.txt and prep_assets.py |
 
 ## Critical execution paths
 

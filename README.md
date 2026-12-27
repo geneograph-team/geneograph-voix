@@ -7,7 +7,8 @@ column-specific glossary correction.
 
 **Status:** the first version is complete and being tested; nothing is released yet.
 It runs on 64-bit Windows 10 (version 1809 or later) and 11. A version for Macs with Apple
-Silicon and macOS 14 or later is being tested; it is not a release blocker.
+Silicon works with a real microphone on the founder's Mac. macOS 14 is the intended minimum,
+but only macOS 26 has been tried.
 
 ## Documentation
 
@@ -138,9 +139,14 @@ uv run voix
 ```
 
 Without the installer, choose the folder with the speech models on the first F1. It must
-contain `gigaam-v4` and `silero-vad`, as downloaded by the
-[recognition test tool](benchmarks/recognition/README.md). Set `VOIX_DATA` to another folder
-to keep test records apart from real ones.
+contain `gigaam-v4` and `silero-vad`. This downloads about 730 MB, on a Mac 260 MB, and checks
+every file:
+
+```powershell
+uv run --locked packaging/models.py <models folder>
+```
+
+Set `VOIX_DATA` to another folder to keep test records apart from real ones.
 
 Build the installer into `dist` with [Inno Setup 7](https://jrsoftware.org/isinfo.php) and
 those models:
@@ -155,6 +161,10 @@ leaves out the model for graphics cards:
 ```sh
 uv run --locked packaging/build_mac.py --models <models folder>
 ```
+
+On GitHub, **Actions**, **Test and build** does all of this for both systems, by hand or for a tag such
+as `voix-v0.2.0`. It also checks that the packed apps start and recognize speech made by the
+computer. The installers stay on the page of the run for 3 days; nothing is published.
 
 Checks:
 

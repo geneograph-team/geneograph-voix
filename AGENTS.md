@@ -238,8 +238,9 @@ agent's work.
 
 - **Every CI, build/publish pipeline, signing or release automation change
   requires separate, specific founder approval**, even with implementation
-  authorization. Never alter CI just to run checks. A push that changes `src/`
-  starts the existing build workflow; start no other runs unless asked.
+  authorization. Never alter CI just to run checks. The workflow
+  "Test and build" runs only by hand or for a `voix-v` tag, never on an ordinary
+  push. Start a run only when the founder asked for it.
 - Do not merge, publish a release, change licenses or repository settings,
   rewrite history or change agreed product scope without authorization.
 - **This repository is public.** Never commit private recordings, archival

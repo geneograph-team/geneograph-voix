@@ -17,7 +17,7 @@ for future organizational direction.
 | Correction | Russian-weighted edit distance, phonetic keys, Dice similarity, candidate ranking and token merges; [GlossaryCorrection.py](../src/geneograph_voix/Models/GlossaryCorrection.py) |
 | Settings and glossary state | [Config.py](../src/geneograph_voix/Models/Config.py), [Settings.py](../src/geneograph_voix/Models/Settings.py), [ModelCoefficients.py](../src/geneograph_voix/Models/ModelCoefficients.py), [GlossaryLists.py](../src/geneograph_voix/Models/GlossaryLists.py) |
 | Data | pandas, local CSV and JSON |
-| Packaging | [PyInstaller spec](../src/geneograph_voix/geneograph_voix.spec), [build workflow](../.github/workflows/build-application.yml), [requirements](../src/geneograph_voix/requirements.txt), [CUDA requirements](../src/geneograph_voix/requirements_cuda.txt) |
+| Packaging | [PyInstaller spec](../src/geneograph_voix/geneograph_voix.spec), [requirements](../src/geneograph_voix/requirements.txt), [CUDA requirements](../src/geneograph_voix/requirements_cuda.txt) |
 
 ## Data flow
 
@@ -52,8 +52,8 @@ The main UI class is over 1,700 lines and combines GUI, persistence, audio
 lifecycle and settings. Global state crosses modules, with stale imports and
 rebindings identified in [known issues](known-issues.md).
 
-The GitHub workflow compiles Python and produces Windows/Linux artifacts.
-The latest observed run on 2026-07-13 reported success; this is not evidence
+The GitHub workflow that compiled Python and produced Windows/Linux artifacts was
+removed on 2026-12-27, when the new app got its own. Its latest observed run on 2026-07-13 reported success; this is not evidence
 of working installers, offline launch, audio or accuracy. No automated
 regression test suite or published GitHub releases were found in the reviewed
 baseline. macOS build instructions are not verified and its base dependency
