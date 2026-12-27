@@ -26,9 +26,12 @@ computer, without the internet.
 
 <p align="center"><i>The scan and the records in this picture are invented.</i></p>
 
-> [!NOTE]
-> **There is no public release yet.** The first version is complete and being tested. Until it is
-> released, you can [run VoIx from source](docs/building.md).
+<p align="center">
+  <b><a href="https://github.com/geneograph-team/geneograph-voix/releases/latest">Download VoIx for Windows or Mac</a></b>
+</p>
+
+VoIx is new and still being tested, so please [tell us](https://github.com/geneograph-team/geneograph-voix/issues)
+what goes wrong, and export your tables now and then.
 
 ## What it does
 

@@ -26,8 +26,12 @@ VoIx — бесплатная программа для тех, кто инде�
 
 <p align="center"><i>Скан и записи на картинке вымышлены.</i></p>
 
-> **Публичного выпуска пока нет.** Первая версия готова и проходит проверку. До выпуска VoIx можно
-> [запустить из исходного кода](docs/building.md) (инструкция на английском).
+<p align="center">
+  <b><a href="https://github.com/geneograph-team/geneograph-voix/releases/latest">Скачать VoIx для Windows или Mac</a></b>
+</p>
+
+VoIx — новая программа, она ещё проверяется. [Напишите нам](https://github.com/geneograph-team/geneograph-voix/issues),
+если что-то пойдёт не так, и время от времени сохраняйте таблицы в Excel или CSV.
 
 ## Что умеет VoIx
 
