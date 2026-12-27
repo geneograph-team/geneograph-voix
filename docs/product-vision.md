@@ -73,15 +73,17 @@ where practical. All core translations and themes work offline.
 
 Preserve useful current indexing workflows without preserving the old
 implementation: hands-free continuous listening while navigating, column-specific
-append/replace (including multi-utterance long fields), configurable separate
-archival counters such as male/female sequences, safe whole-record sorting,
+append/replace (including multi-utterance long fields), one counter that
+numbers the records, safe whole-record sorting,
 layout scaling and column-width reset. Keep many-to-many glossary mapping,
 make quick vocabulary additions practical, and distinguish recognition repair
 from explicitly configured grammatical normalization. In columns set to dates or
 numbers, spoken words become written dates and numbers, and the words stay
 available as an alternative (decided 2026-12-27). Text columns do this inside a
 sentence too and write spoken punctuation as marks; both are optional. Never force an uncertain
-name, grammatical form or sex category. See [technical research](technical-research.md).
+name, grammatical form or sex category. Separate counters for men and women and a
+column type for sex were removed (decided 2026-12-27). Ready-made templates are only
+a start: users can change or delete all of them. See [technical research](technical-research.md).
 
 Use one managed SQLite database,
 glossary lists chosen per column, global preferences with targeted overrides,

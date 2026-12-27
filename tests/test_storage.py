@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -181,6 +182,14 @@ def test_every_column_change_and_its_undo_is_saved(tmp_path: Path) -> None:
     storage.close()
 
 
+def without_counts(db: sqlite3.Connection) -> list[tuple[Any, ...]]:
+    """All cells except the numbers saved from the earlier counters of men and women."""
+    return db.execute(
+        """SELECT cells.* FROM cells JOIN columns ON id = column_id
+        WHERE label NOT IN ('№ М', '№ Ж') ORDER BY row_id, column_id"""
+    ).fetchall()
+
+
 def test_records_of_version_1_are_upgraded_after_a_copy(tmp_path: Path) -> None:
     old = (Path(__file__).parent / "data" / "records-v1.sql").read_text("utf-8")
     db = sqlite3.connect(tmp_path / "voix.db")
@@ -193,7 +202,11 @@ def test_records_of_version_1_are_upgraded_after_a_copy(tmp_path: Path) -> None:
     with closing(sqlite3.connect(copy_of(tmp_path / "voix.db"))) as copy:
         assert copy.execute("PRAGMA user_version").fetchone() == (1,)
     db = storage._db  # pyright: ignore[reportPrivateUsage]
-    assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in before} == before
+    counted = without_counts(db)
+    assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in before if name != "cells"} == {
+        name: rows for name, rows in before.items() if name != "cells"
+    }
+    assert sorted(counted) == sorted(before["cells"])
     assert storage.folders() == []  # The only project is not worth a folder.
     table = storage.open_table(storage.tables()[0].id)
     first, second, third = table.rows
@@ -218,12 +231,22 @@ def test_projects_of_version_2_become_folders(tmp_path: Path) -> None:
     db = sqlite3.connect(tmp_path / "voix.db")
     db.executescript(old)
     before = {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED}
-    before["columns"] = [(*column, 0, 0) for column in before["columns"]]  # Neither wrapped nor with a year.
+    new_kinds = {"sex": "text", "male_number": "number", "female_number": "number"}
+    before["columns"] = [  # Neither wrapped nor with a year.
+        (*column[:4], new_kinds.get(column[4], column[4]), *column[5:], 0, 0) for column in before["columns"]
+    ]
+    for old_kind, kind in new_kinds.items():
+        before["templates"] = [
+            (id, name, columns.replace(f'"kind": "{old_kind}"', f'"kind": "{kind}"'))
+            for id, name, columns in before["templates"]
+        ]
     db.close()
 
     storage = Storage(tmp_path / "voix.db")
     db = storage._db  # pyright: ignore[reportPrivateUsage]
-    assert {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED} == before
+    found = {name: db.execute(f"SELECT * FROM {name}").fetchall() for name in UNCHANGED}
+    found["cells"] = without_counts(db)
+    assert {name: sorted(rows) for name, rows in found.items()} == {name: sorted(rows) for name, rows in before.items()}
     folders = {name: id for id, name in storage.folders()}
     tables = {info.name: info for info in storage.tables()}
     assert len(folders) == 2 and tables["Браки"].folder == folders["Приход"] and tables["Браки"].deleted
@@ -263,11 +286,14 @@ def test_templates_keep_columns_and_lists_but_no_records(tmp_path: Path) -> None
     assert storage.column_glossaries(by_label(second, "Имя")) == {names.id}
     second.remove_column(by_label(second, "Имя"))
     assert storage.templates()[0].name == "мои" and len(storage.templates()[0].columns) == len(table.columns)
-    storage.rename_template(template.id, "Другие")
+    storage.put_template(replace(storage.templates()[0], name="Другие"))
     assert storage.templates()[0].name == "Другие"
     storage.remove_template(template.id)
     assert storage.templates() == []
-    for ready in ready_made():
+    storage.add_ready_made()
+    storage.add_ready_made()
+    assert len(storage.templates()) == len(ready_made())
+    for ready in storage.templates():
         storage.open_table(storage.create_table(ready.name, fresh(ready.columns)))
     storage.close()
 
@@ -358,4 +384,26 @@ def test_version_4_gets_wrapping_and_years(tmp_path: Path) -> None:
     assert again.columns == table.columns and again.column(date).year == 1847 and again.column(note).wrap
     saved = next(template for template in storage.templates() if template.name == "Книга")
     assert [(column.wrap, column.year) for column in saved.columns] == [(False, 0), (True, 0)]
+    storage.close()
+
+
+def test_version_5_keeps_the_numbers_of_men_and_women(tmp_path: Path) -> None:
+    with closing(sqlite3.connect(tmp_path / "voix.db")) as db:
+        db.executescript((Path(__file__).parent / "data" / "records-v5.sql").read_text("utf-8"))
+    storage = Storage(tmp_path / "voix.db")
+    tables = {info.name: storage.open_table(info.id) for info in storage.tables()}
+    table = tables["Крещения"]
+
+    def shown(label: str) -> list[str]:
+        return [table.text((row.id, by_label(table, label))) for row in table.rows]
+
+    assert shown("№") == ["1", "2", "3", "4", "5", ""]
+    assert shown("Пол") == ["Ж", "м.", "Мужской", "?", "ж", ""]
+    assert shown("№ М") == ["", "1", "2", "", "", ""] and shown("№ Ж") == ["7", "", "", "", "8", ""]
+    kinds = ["row_number", "text", "number", "number", "name"]
+    assert [column.kind for column in table.columns] == kinds
+    assert [column.kind for column in storage.templates()[0].columns] == kinds
+    other = tables["Без пола"]
+    assert other.text((other.rows[0].id, by_label(other, "№ М"))) == ""
+    table.set_cell((table.rows[0].id, by_label(table, "№ Ж")), Cell("9"))
     storage.close()

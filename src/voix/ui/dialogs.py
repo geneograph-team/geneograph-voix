@@ -1,6 +1,7 @@
 """Dialogs for new tables, opening tables, and import."""
 
 from collections.abc import Callable, Sequence
+from itertools import count
 from pathlib import Path
 from typing import cast
 
@@ -31,7 +32,7 @@ from voix.exchange import Imported, Rows, arrange
 from voix.language import current, tr
 from voix.storage import Storage, TableInfo
 from voix.tables import Column, Row, Table
-from voix.templates import Template, ready_made
+from voix.templates import Template
 from voix.ui.icons import draw_icons, icon
 from voix.ui.palette import Palette
 from voix.ui.parts import Problem, drop_down, icon_button, label, roomy
@@ -76,7 +77,7 @@ def _buttons(dialog: QDialog, action: str) -> tuple[QDialogButtonBox, QPushButto
     return box, accept
 
 
-class _Attempts(QDialog):
+class Attempts(QDialog):
     """A dialog that shows what went wrong instead of closing."""
 
     problem: QLabel
@@ -91,33 +92,48 @@ class _Attempts(QDialog):
         return True
 
 
-class NewTableDialog(_Attempts):
-    def __init__(self, parent: QWidget, storage: Storage, last: str) -> None:
+class NewTableDialog(Attempts):
+    """The templates window opens from here through "manage", which returns the template to use."""
+
+    def __init__(
+        self,
+        parent: QWidget,
+        storage: Storage,
+        template: str,
+        folder: str | None,
+        manage: Callable[[QWidget, str], str],
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("New table"))
-        self.setMinimumWidth(480)
-        self._storage = storage
-        self.name = QLineEdit()
+        self.setMinimumWidth(520)
+        self._storage, self._manage_templates = storage, manage
+        self.name = QLineEdit(self._free_name())
+        self.name.selectAll()
         self.template = drop_down()
         self.about = label("", "small")
         self.about.setMinimumHeight(40)  # Two rows, so that the window seldom changes its height.
         self.about.setAlignment(Qt.AlignmentFlag.AlignTop)
-        own = QMenu(self)
-        self.rename = own.addAction(tr("Rename template…"), self._rename)
-        self.remove = own.addAction(tr("Delete template"), self._remove)
-        self._own = icon_button("more", tr("Change this template"), lambda: None)
-        self._own.setMenu(own)
+        self.manage = QPushButton(tr("Edit templates…"))
+        self.manage.setAutoDefault(False)
+        self.manage.clicked.connect(self._manage)
+        self.folder = drop_down()
+        self.folder.addItem(tr("No folder"), None)
+        for id, name in storage.folders():
+            self.folder.addItem(name, id)
+        self.folder.setCurrentIndex(max(0, self.folder.findData(folder)))
         self.problem = Problem()
         box, self._create = _buttons(self, tr("Create"))
         templates = QHBoxLayout()
         templates.setSpacing(6)
         templates.addWidget(self.template, 1)
-        templates.addWidget(self._own)
+        templates.addWidget(self.manage)
         form = QFormLayout()
         form.setSpacing(12)
         form.addRow(tr("Name"), self.name)
         form.addRow(tr("Template"), templates)
         form.addRow("", self.about)
+        form.addRow(tr("Folder"), self.folder)
+        form.setRowVisible(self.folder, self.folder.count() > 1)
         layout = QVBoxLayout(self)
         roomy(layout)
         layout.addLayout(form)
@@ -126,39 +142,32 @@ class NewTableDialog(_Attempts):
         layout.addWidget(box)
         self.name.textChanged.connect(self._show)
         self.template.currentIndexChanged.connect(self._show)
-        self._fill(last)
+        self._fill(template)
+
+    def _free_name(self) -> str:
+        taken = {table.name for table in self._storage.tables()}
+        return next(name for number in count(1) if (name := tr("Table %d") % number) not in taken)
 
     def chosen(self) -> Template:
         return self._templates[self.template.currentIndex()]
 
     def _fill(self, name: str) -> None:
-        self._templates = [*self._storage.templates(), *ready_made()]
+        self._templates = self._storage.templates()
         self.template.blockSignals(True)
         self.template.clear()
         self.template.addItems([template.name for template in self._templates])
-        self.template.setCurrentIndex(max(0, self.template.findText(name)))
+        self.template.setCurrentIndex(max(0, self.template.findText(name)) if self._templates else -1)
         self.template.blockSignals(False)
         self._show()
 
     def _show(self) -> None:
-        template = self.chosen()
-        self.about.setText(", ".join(column.label for column in template.columns))
-        for action in (self.rename, self.remove, self._own):  # Ready-made templates cannot be changed.
-            action.setEnabled(bool(template.id))
-        self._create.setEnabled(bool(self.name.text().strip()))
+        found = bool(self._templates)
+        columns = ", ".join(column.label for column in self.chosen().columns) if found else ""
+        self.about.setText(columns or tr("There are no templates yet"))
+        self._create.setEnabled(found and bool(self.name.text().strip()))
 
-    def _rename(self) -> None:
-        template = self.chosen()
-        if name := ask_name(self, tr("Rename template"), template.name):
-            self.attempt(lambda: self._storage.rename_template(template.id, name))
-            self._fill(name)
-
-    def _remove(self) -> None:
-        template = self.chosen()
-        details = tr("Tables made from it stay as they are.")
-        if confirm(self, tr('Delete the template "%s"?') % template.name, details, tr("Delete template")):
-            self.attempt(lambda: self._storage.remove_template(template.id))
-            self._fill("")
+    def _manage(self) -> None:
+        self._fill(self._manage_templates(self, self.template.currentText()) or self.template.currentText())
 
 
 class _TableTree(QTreeWidget):
@@ -172,14 +181,22 @@ class _TableTree(QTreeWidget):
         self.dropped.emit(self.itemAt(event.position().toPoint()))
 
 
-class TablesDialog(_Attempts):
+class TablesDialog(Attempts):
     """Folders with tables, like files. The trash is one more folder."""
 
-    def __init__(self, parent: QWidget, storage: Storage, current: str, colors: Palette) -> None:
+    def __init__(
+        self,
+        parent: QWidget,
+        storage: Storage,
+        current: str,
+        colors: Palette,
+        create: Callable[[QWidget, str | None], str],
+    ) -> None:
+        """Create asks for a new table in a folder and returns its ID, or nothing."""
         super().__init__(parent)
         self.setWindowTitle(tr("Open table"))
         self.resize(620, 560)
-        self._storage, self._colors = storage, colors
+        self._storage, self._colors, self._create = storage, colors, create
         self._closed = {TRASH}  # Folders that are not unfolded.
         self.chosen = ""  # The table to open afterwards.
         self.search = QLineEdit()
@@ -203,6 +220,9 @@ class TablesDialog(_Attempts):
         self.tree.itemCollapsed.connect(lambda item: self._closed.add(item.data(0, ID)))  # pyright: ignore
         self.tree.dropped.connect(self._drop)
         self.problem = Problem()
+        self.new = QPushButton(tr("New table…"))
+        self.new.setAutoDefault(False)
+        self.new.clicked.connect(self._new_table)
         folder = QPushButton(tr("New folder…"))
         folder.setAutoDefault(False)
         folder.clicked.connect(self._new_folder)
@@ -212,6 +232,7 @@ class TablesDialog(_Attempts):
         self._more_button.setMenu(self.more)
         box, self.open_button = _buttons(self, tr("Open"))
         ending = QHBoxLayout()
+        ending.addWidget(self.new)
         ending.addWidget(folder)
         ending.addWidget(self._more_button)
         ending.addWidget(box, 1)
@@ -325,6 +346,7 @@ class TablesDialog(_Attempts):
             menu.addSeparator()
             menu.addAction(tr("Delete"), self._delete)
         elif folder:
+            menu.addAction(tr("New table…"), self._new_table)
             menu.addAction(tr("Rename…"), self._rename)
             menu.addAction(tr("Delete folder…"), self._delete)
 
@@ -333,6 +355,7 @@ class TablesDialog(_Attempts):
         if self.tree.itemAt(position):  # pyright: ignore[reportUnnecessaryComparison]
             self.fill_menu(menu)
         else:
+            menu.addAction(tr("New table…"), self._new_table)
             menu.addAction(tr("New folder…"), self._new_folder)
         if not menu.isEmpty():
             menu.exec(self.tree.viewport().mapToGlobal(position))
@@ -397,6 +420,13 @@ class TablesDialog(_Attempts):
         if table:
             self.attempt(lambda: self._storage.restore_table(table.id))
             self.fill(table.id)
+
+    def _new_table(self) -> None:
+        """In the selected folder, or beside the selected table. It opens at once."""
+        table, folder = self._selected()
+        if id := self._create(self, folder or (table.folder if table and not table.deleted else None)):
+            self.chosen = id
+            super().accept()
 
     def _new_folder(self) -> None:
         if name := ask_name(self, tr("New folder")):

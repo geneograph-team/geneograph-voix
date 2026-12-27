@@ -8,12 +8,9 @@ from uuid import uuid4
 
 from voix.language import tr
 
-type Kind = Literal["text", "name", "date", "number", "sex", "row_number", "male_number", "female_number"]
+type Kind = Literal["text", "name", "date", "number", "row_number"]
 type Key = tuple[str, str]  # Row ID and column ID.
 
-COUNTERS = ("row_number", "male_number", "female_number")
-MALE = {"м", "муж", "мужской", "мужского", "мужчина"}
-FEMALE = {"ж", "жен", "женский", "женского", "женщина"}
 UNDO_LIMIT = 1000
 
 
@@ -35,16 +32,8 @@ class Column:
 
     @property
     def counter(self) -> bool:
-        return self.kind in COUNTERS
-
-    @property
-    def can_append(self) -> bool:
-        return self.kind in ("text", "name", "date", "number")
-
-    @property
-    def takes_lists(self) -> bool:
-        """Whether glossary lists can help here."""
-        return not self.counter
+        """It numbers the records by itself. All other columns take typing, dictation and glossary lists."""
+        return self.kind == "row_number"
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,9 +125,7 @@ def default_columns() -> list[Column]:
 
     return [
         column("№", "row_number", dictate=False, width=45),
-        column("Пол", "sex", width=50),
-        column("№ М", "male_number", dictate=False, width=50),
-        column("№ Ж", "female_number", dictate=False, width=50),
+        column("Пол", width=60),
         column("Дата", "date", width=100),
         column("Имя", "name"),
         column("Фамилия", "name", width=130),
@@ -177,9 +164,8 @@ def check_columns(columns: Sequence[Column]) -> None:
         raise ValueError(tr("A column needs a name."))
     if len(set(labels)) < len(labels):
         raise ValueError(tr("Another column already has this name."))
-    single = [column.kind for column in columns if column.kind == "sex" or column.counter]
-    if len(set(single)) < len(single):
-        raise ValueError(tr("A table can have only one sex column and one counter of each kind."))
+    if sum(column.counter for column in columns) > 1:
+        raise ValueError(tr("A table can have only one counter."))
     if not any(column.dictate and not column.counter for column in columns):
         raise ValueError(tr("At least one column must be filled by dictation."))
 
@@ -452,24 +438,11 @@ class Table:
         self.changed(steps)
 
     def _refresh(self) -> None:
-        """Counters use only the row order and the sex column, never names."""
+        """The counter uses only the row order."""
         self._indexes = {row.id: index for index, row in enumerate(self.rows)}
-        columns = {column.kind: column.id for column in self.columns}
-        before = {column.kind: column.start - 1 for column in self.columns}
-        sex, men, women = columns.get("sex"), before.get("male_number", 0), before.get("female_number", 0)
-        self._counters = {}
-        for index, row in enumerate(self.rows, 1):
-            if not row.cells:
-                continue
-            if id := columns.get("row_number"):
-                self._counters[row.id, id] = before["row_number"] + index
-            cell = row.cells.get(sex) if sex else None
-            value = cell.text.strip(" .").casefold() if cell else ""
-            if value in MALE:
-                men += 1
-                if id := columns.get("male_number"):
-                    self._counters[row.id, id] = men
-            elif value in FEMALE:
-                women += 1
-                if id := columns.get("female_number"):
-                    self._counters[row.id, id] = women
+        counter = next((column for column in self.columns if column.counter), None)
+        self._counters = (
+            {(row.id, counter.id): counter.start + index for index, row in enumerate(self.rows) if row.cells}
+            if counter
+            else {}
+        )

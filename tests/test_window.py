@@ -32,6 +32,7 @@ from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
 from voix.ui.grid import Grid
 from voix.ui.parts import Switch
 from voix.ui.settings import DEFAULTS, SettingsDialog
+from voix.ui.templates import TemplatesDialog
 from voix.ui.window import Window
 
 Keys = Qt.Key
@@ -398,9 +399,6 @@ def test_new_table_from_own_and_ready_made_templates(app: App, monkeypatch: pyte
     app.table.remove_column(app.cell(0, "Восприемники")[1])
     app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
     columns = [column.label for column in app.table.columns]
-    monkeypatch.setattr("voix.ui.window.ask_name", lambda *_: "births")  # pyright: ignore
-    window._save_template()
-    assert app.storage.templates() == [] and "ready-made" in window.status.text()
     monkeypatch.setattr("voix.ui.window.ask_name", lambda *_: "Мои крещения")  # pyright: ignore
     window._save_template()
 
@@ -409,7 +407,7 @@ def test_new_table_from_own_and_ready_made_templates(app: App, monkeypatch: pyte
             assert dialog.template.currentText() == "Мои крещения"  # The one used last.
             dialog.name.setText(name)
             dialog.template.setCurrentIndex(dialog.template.findText(template))
-            assert dialog.remove.isEnabled() == (template == "Мои крещения")
+            assert dialog.name.text() == name
             return 1
 
         monkeypatch.setattr(NewTableDialog, "exec", run)
@@ -437,7 +435,7 @@ def test_tables_are_kept_in_folders(app: App, monkeypatch: pytest.MonkeyPatch) -
     app.table.set_cell(app.cell(0, "Имя"), Cell("Анна"))
     window: Any = app.window
     other = second(app)
-    dialog: Any = TablesDialog(window, app.storage, first, window.grid.colors)
+    dialog: Any = TablesDialog(window, app.storage, first, window.grid.colors, lambda *_: "")  # pyright: ignore
     tree: QTreeWidget = dialog.tree
 
     def shown() -> list[str]:
@@ -716,7 +714,7 @@ def test_a_column_can_add_phrases_from_its_menu(app: App) -> None:
     app.go(0, "Комментарий")
     app.say("мещанин")
     assert app.table.text(app.cell(0, "Комментарий")) == "мещанин"
-    assert switch("Комментарий") and not switch("Пол") and not switch("№")
+    assert switch("Комментарий") and switch("Пол") and not switch("№")
     app.go(0, "Комментарий")
     app.say("запятая сорок пять лет")
     app.say("вдовец точка")
@@ -808,3 +806,92 @@ def test_the_year_of_a_date_column_completes_dates(app: App, monkeypatch: pytest
     line.insert("3.03")
     app.press(Keys.Key_Return)
     assert app.table.text(app.cell(1, "Дата")) == "13.03.1847"
+
+
+def test_a_new_table_is_made_from_the_open_window(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    window: Any = app.window
+    folder = app.storage.create_folder("Приход")
+
+    def make(dialog: NewTableDialog) -> int:
+        assert dialog.name.text() == "Table 2" and dialog.folder.currentData() == folder
+        dialog.template.setCurrentIndex(dialog.template.findText("Census"))
+        return 1
+
+    def look(dialog: TablesDialog) -> int:
+        dialog.fill(folder)
+        dialog.new.click()
+        assert dialog.result() == 1
+        return 1
+
+    monkeypatch.setattr(NewTableDialog, "exec", make)
+    monkeypatch.setattr(TablesDialog, "exec", look)
+    window.open_button.click()
+    assert app.table.name == "Table 2" and "Двор" in [column.label for column in app.table.columns]
+    assert app.storage.tables()[0].folder == folder
+
+
+def test_templates_are_edited_in_their_window(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    app.storage.add_glossaries([("Имена", ["Анна"])])
+    (names,) = app.storage.glossaries()
+    app.storage.use_glossary(app.cell(0, "Имя")[1], names.id, True)
+    typed = iter(["Приход", "births", "Село", "Копия"])
+    monkeypatch.setattr("voix.ui.templates.ask_name", lambda *_: next(typed))  # pyright: ignore
+    dialog: Any = TemplatesDialog(app.window, app.storage, app.window.grid.colors, app.table, "Deaths")
+    assert dialog.heading.text() == "Deaths" and dialog.names.count() == 5
+
+    def saved(name: str) -> list[tuple[str, int]]:
+        template = next(template for template in app.storage.templates() if template.name == name)
+        return [(c.label, len(lists)) for c, lists in zip(template.columns, template.lists, strict=True)]
+
+    dialog._add_from_table()
+    assert dialog.heading.text() == "Приход" and ("Имя", 1) in saved("Приход")
+    dialog._rename()  # The name is taken, so it stays.
+    assert dialog.problem.text() and dialog.heading.text() == "Приход"
+    dialog._rename()
+    first = [label for label, _ in saved("Село")]
+    place = first.index("Имя")
+    dialog._show(place)
+    dialog.up.click()
+    dialog.up.click()
+    assert saved("Село")[place - 2] == ("Имя", 1) and dialog._place() == place - 2  # Its list moved with it.
+
+    def fill(column: ColumnDialog) -> int:
+        assert column._year_line.isHidden()  # pyright: ignore[reportPrivateUsage]
+        column.label.setText("Дата крещения")
+        column.kind.setCurrentIndex(2)
+        column.accept()
+        return 1
+
+    monkeypatch.setattr(ColumnDialog, "exec", fill)
+    dialog.add_column.click()
+    assert saved("Село")[place - 1] == ("Дата крещения", 0) and len(saved("Село")) == len(first) + 1
+    dialog.drop.click()
+    assert len(saved("Село")) == len(first)
+    dialog.copy.click()
+    assert dialog.heading.text() == "Копия" and saved("Копия") == saved("Село")
+    answer_boxes(monkeypatch, "Delete template")
+    dialog.remove.click()
+    assert "Копия" not in [template.name for template in app.storage.templates()]
+    assert "Дата крещения" not in [column.label for column in app.table.columns]
+
+    dialog._fill("Census")
+    dialog.remove.click()
+    dialog._look_for_missing()
+    assert dialog.ready.isEnabled()
+    dialog._add_ready_made()
+    dialog._fill("Census")
+    dialog.use.click()
+    assert dialog.chosen == "Census"
+
+
+def test_deleted_templates_stay_deleted(qtbot: QtBot, tmp_path: Path) -> None:
+    first = App(tmp_path)
+    for template in first.storage.templates():
+        first.storage.remove_template(template.id)
+    first.close()
+    second = App(tmp_path)
+    assert second.storage.templates() == []
+    window: Any = second.window
+    dialog = cast(Any, NewTableDialog)(window, second.storage, "", None, None)
+    assert not dialog._create.isEnabled() and dialog.manage.isEnabled()
+    second.close()

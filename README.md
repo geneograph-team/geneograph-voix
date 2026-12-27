@@ -104,8 +104,13 @@ Enter.
 To add several rows or columns, enter the number before **+ Row** or **+ Column** at the
 bottom. **Open** shows your tables. Make folders for them and drag tables where they belong;
 the "…" button and the right mouse button rename, move and delete. Deleted tables stay in the
-trash. **•••** has templates and import. VoIx uses the internet only if you ask it to check for
-updates.
+trash. **New table…** there makes one in the selected folder. **•••** has import.
+
+**Templates** in the toolbar shows all sets of columns for new tables. Change, copy, rename or
+delete any of them, also the ready-made ones, or start one from the columns of the open table.
+Changes to a template never touch existing tables.
+
+VoIx uses the internet only if you ask it to check for updates.
 
 Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`. One copy
 beside it, never much older than five minutes, is there for emergencies: if the file is ever

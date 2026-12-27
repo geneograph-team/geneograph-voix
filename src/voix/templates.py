@@ -9,7 +9,7 @@ from voix.tables import Column, Kind, default_columns, new_id
 
 @dataclass(frozen=True, slots=True)
 class Template:
-    id: str  # Empty for a ready-made one.
+    id: str  # Empty before it is saved.
     name: str
     columns: tuple[Column, ...]
     lists: tuple[tuple[str, ...], ...] = ()  # The glossary lists ticked for each column.
@@ -31,9 +31,10 @@ def _ending() -> tuple[Column, Column]:
 
 
 def ready_made() -> list[Template]:
+    """What a new records file starts with. After that they are templates like any other."""
     date = _column("Дата", "date", width=100)
     first, last = _column("Имя", "name"), _column("Фамилия", "name", width=130)
-    sex = _column("Пол", "sex", width=50)
+    sex = _column("Пол", width=60)
     marriages = (
         _counter(),
         date,
@@ -47,8 +48,6 @@ def ready_made() -> list[Template]:
     deaths = (
         _counter(),
         sex,
-        _column("№ М", "male_number", dictate=False, width=50),
-        _column("№ Ж", "female_number", dictate=False, width=50),
         date,
         first,
         last,

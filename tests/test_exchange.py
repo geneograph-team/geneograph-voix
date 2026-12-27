@@ -40,7 +40,7 @@ def test_a_table_comes_back_exactly(tmp_path: Path, name: str) -> None:
 
     imported = arrange(rows, True, COLUMNS)
     kinds = {column.label: column.kind for column in imported.columns}
-    assert kinds["Имя"] == "name" and kinds["№ М"] == "male_number"
+    assert kinds["Имя"] == "name" and kinds["Страница"] == "number"
     assert kinds["№"] == "text"  # The file says 1 and 3, a counter would say 1 and 2.
     again = Table("", "", imported.columns, [Row(str(i), c) for i, c in enumerate(imported.records)], lambda t, s: None)
     assert texts(again) == texts(original)
@@ -50,10 +50,10 @@ def test_formulas_stay_text(tmp_path: Path) -> None:
     assert formula_like_cells(table()) == 2
     write_excel(table(), tmp_path / "out.xlsx")
     sheet = load_workbook(tmp_path / "out.xlsx").worksheets[0]
-    assert (sheet["F3"].value, sheet["F3"].data_type, sheet["A3"].value) == ("=1+1", "s", 3)
+    assert (sheet["D3"].value, sheet["D3"].data_type, sheet["A3"].value) == ("=1+1", "s", 3)
     write_csv(table(), tmp_path / "out.csv", protect_formulas=True)
     with open(tmp_path / "out.csv", encoding="utf-8-sig", newline="") as file:
-        assert list(csv.reader(file, delimiter=";"))[2][5] == "'=1+1"
+        assert list(csv.reader(file, delimiter=";"))[2][3] == "'=1+1"
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1251"])

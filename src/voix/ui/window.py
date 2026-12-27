@@ -62,6 +62,7 @@ from voix.recognition import GPU_FILE, HINT_STRENGTH, STRONG_HINTS, Samples, Voc
 from voix.storage import Storage
 from voix.tables import Column, Key, Table, default_columns, new_id
 from voix.templates import fresh, ready_made
+from voix.ui.check import CheckButton
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
 from voix.ui.glossary import GlossaryPanel
@@ -70,6 +71,7 @@ from voix.ui.icons import draw_icons
 from voix.ui.listen import ListenButton
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
 from voix.ui.settings import DEFAULTS, SettingsDialog
+from voix.ui.templates import TemplatesDialog
 from voix.ui.viewer import STEP, Viewer
 
 CLOSING_SECONDS = 5
@@ -126,6 +128,9 @@ class Window(QMainWindow):
 
     def __init__(self, storage: Storage, recognizer: Recognizer | None = None) -> None:
         super().__init__()
+        if storage.setting("ready-made") != "added":  # Once. Deleted ones do not come back by themselves.
+            storage.add_ready_made()
+            storage.set_setting("ready-made", "added")
         self._opened: dict[str, Table] = {}  # With their undo steps, until VoIx closes.
         self._storage = storage
         self._post = Post()
@@ -177,7 +182,7 @@ class Window(QMainWindow):
             row.addWidget(button)
         row.addStretch()
         self._heard_box = QWidget()
-        self._heard_box.setMinimumWidth(300)
+        self._heard_box.setMinimumWidth(240)
         self._heard_box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         heard = QVBoxLayout(self._heard_box)
         heard.setContentsMargins(0, 0, 0, 0)
@@ -185,16 +190,21 @@ class Window(QMainWindow):
         heard.addWidget(self.heard)
         heard.addLayout(row)
 
-        self.check = QPushButton()
-        self.check.setObjectName("check")
+        self.check = CheckButton(self._scale)
         self.check.clicked.connect(self._check)
         self.undo = self._tool("undo", tr("Undo"), "Ctrl+Z", self._undo)
         self.redo = self._tool("redo", tr("Redo"), "Ctrl+Y", self._redo)
-        self.new_button = self._tool("new", tr("New table"), "Ctrl+N", self._new_table)
+        self.new_button = self._tool("new", tr("New table"), "Ctrl+N", lambda: self._new_table())
         self.open_button = self._tool("open", tr("Open table"), "Ctrl+O", self._open_table)
         self.export_button = self._tool("export", tr("Export to Excel or CSV"), "Ctrl+E", self._export)
         # Labels that are shown when the window is wide enough.
-        self._labels = {self.new_button: tr("New"), self.open_button: tr("Open"), self.export_button: tr("Export")}
+        self.templates_button = self._tool("templates", tr("Templates"), "", self._manage_templates)
+        self._labels = {
+            self.new_button: tr("New"),
+            self.open_button: tr("Open"),
+            self.templates_button: tr("Templates"),
+            self.export_button: tr("Export"),
+        }
         self.layouts: dict[str, QPushButton] = {}
         layouts = QHBoxLayout()
         layouts.setSpacing(3)
@@ -233,7 +243,8 @@ class Window(QMainWindow):
         bar.addWidget(divider)
         bar.addWidget(self._heard_box, 1)
         bar.addWidget(self.check)
-        for group in ((self.undo, self.redo), (self.new_button, self.open_button, self.export_button)):
+        files = (self.new_button, self.open_button, self.templates_button, self.export_button)
+        for group in ((self.undo, self.redo), files):
             buttons = QHBoxLayout()
             buttons.setSpacing(3)
             for button in group:
@@ -311,7 +322,7 @@ class Window(QMainWindow):
         for keys, action in (
             ("F1", self.toggle_listening),
             ("F8", self._check),
-            ("Ctrl+N", self._new_table),
+            ("Ctrl+N", lambda: self._new_table()),
             ("Ctrl+E", self._export),
             ("Ctrl+,", self._settings),
             ("F6", self._switch_focus),
@@ -450,10 +461,7 @@ class Window(QMainWindow):
                 self._mark(button, "warning", bool(cell and cell.marked and number == 0))
 
         marked = len(table.marked())
-        self.check.setEnabled(marked > 0)
-        self.check.setText(
-            (tr("Skip (%d left)  F8") if checking else tr("Check %d  F8")) % marked if marked else tr("All checked")
-        )
+        self.check.show_count(marked, checking)
         self.undo.setEnabled(table.can_undo)
         self.redo.setEnabled(table.can_redo)
         self.records.setText(tr("Filled rows: %d of %d") % (table.used_rows(), len(table.rows)))
@@ -490,6 +498,8 @@ class Window(QMainWindow):
         self.setStyleSheet(style(self.grid.colors, self._scale))
         self.listen.colors = self.grid.colors
         self.listen.update()
+        self.check.colors = self.grid.colors
+        self.check.update()
         self.glossary.colors = self.grid.colors
         draw_icons(self, self.grid.colors)
 
@@ -653,7 +663,7 @@ class Window(QMainWindow):
                 words.extend(numbers.usual_words(table.column(column).kind))
                 if marks and table.column(column).kind == "text":
                     words.extend(mark_words())
-                if table.column(column).takes_lists:
+                if not table.column(column).counter:
                     used = self._storage.column_glossaries(column)
                     words.extend(word for list in self._storage.glossaries() if list.id in used for word in list.terms)
             self._vocabularies[column] = Vocabulary(
@@ -672,22 +682,41 @@ class Window(QMainWindow):
             return False
         return True
 
-    def _new_table(self) -> None:
+    def _new_table(self, template: str = "") -> None:
         self.grid.finish_editing()
-        dialog = NewTableDialog(self, self._storage, self._storage.setting("template") or "")
-        draw_icons(dialog, self.grid.colors)
+        if id := self._create_table(self, self._folder(), template):
+            self._attempt(lambda: self.open_table(id))
+
+    def _create_table(self, parent: QWidget, folder: str | None, template: str = "") -> str:
+        """Ask for the name and the template. Returns the ID of the new table, or nothing."""
+        used = template or self._storage.setting("template") or tr("Births")
+        dialog = NewTableDialog(parent, self._storage, used, folder, self._edit_templates)
         if not dialog.exec():
-            return
-        name, template = dialog.name.text().strip(), dialog.chosen()
+            return ""
+        name, chosen = dialog.name.text().strip(), dialog.chosen()
+        created: list[str] = []
 
         def create() -> None:
-            id = self._storage.create_table(name, fresh(template.columns), folder=self._folder(), lists=template.lists)
-            if not any(template.lists):
+            place = dialog.folder.currentData()
+            id = self._storage.create_table(name, fresh(chosen.columns), folder=place, lists=chosen.lists)
+            if not any(chosen.lists):
                 self._storage.copy_glossary_choices(self.dictation.table.id, id)
-            self._storage.set_setting("template", template.name)
-            self.open_table(id)
+            self._storage.set_setting("template", chosen.name)
+            created.append(id)
 
         self._attempt(create)
+        return created[0] if created else ""
+
+    def _edit_templates(self, parent: QWidget, select: str) -> str:
+        """Returns the name of the template that the user wants to use, or nothing."""
+        dialog = TemplatesDialog(parent, self._storage, self.grid.colors, self.dictation.table, select)
+        dialog.exec()
+        return dialog.chosen
+
+    def _manage_templates(self) -> None:
+        self.grid.finish_editing()
+        if name := self._edit_templates(self, self._storage.setting("template") or ""):
+            self._new_table(name)
 
     def _folder(self) -> str | None:
         """New tables go where the open one is."""
@@ -695,7 +724,7 @@ class Window(QMainWindow):
 
     def _open_table(self) -> None:
         self.grid.finish_editing()
-        dialog = TablesDialog(self, self._storage, self.dictation.table.id, self.grid.colors)
+        dialog = TablesDialog(self, self._storage, self.dictation.table.id, self.grid.colors, self._create_table)
         dialog.exec()
 
         def go_on() -> None:
@@ -716,9 +745,6 @@ class Window(QMainWindow):
         name = ask_name(self, tr("Save columns as template"), self._storage.setting("template") or table.name)
         if not name:
             return
-        if name.casefold() in (template.name.casefold() for template in ready_made()):
-            self.show_problem(tr("A ready-made template has this name. Choose another one."))
-            return
         same = any(template.name.casefold() == name.casefold() for template in self._storage.templates())
         details = tr("Tables made from it stay as they are.")
         if same and not confirm(self, tr('Replace the template "%s"?') % name, details, tr("Replace")):
@@ -735,7 +761,8 @@ class Window(QMainWindow):
             self._attempt(lambda: self.import_file(Path(name)))
 
     def import_file(self, path: Path) -> None:
-        known = [*self.dictation.table.columns, *(column for ready in ready_made() for column in ready.columns)]
+        saved = (column for template in self._storage.templates() for column in template.columns)
+        known = [*self.dictation.table.columns, *saved, *(c for ready in ready_made() for c in ready.columns)]
         dialog = ImportDialog(self, path, read(path), known)
         if dialog.exec():
             found = dialog.result_table
@@ -807,7 +834,7 @@ class Window(QMainWindow):
         table = self.dictation.table
         index = table.columns.index(column)
         menu.addAction(tr("Change column…"), lambda: self._edit_column(column))
-        if column.can_append:
+        if not column.counter:
             changed = replace(column, append=not column.append)
             joining = menu.addAction(
                 tr("Add phrases instead of replacing"), lambda: self._attempt(lambda: table.change_column(changed))
@@ -1097,6 +1124,7 @@ class Window(QMainWindow):
         wide = self.width() >= 1700 * self._scale
         for button, label in self._labels.items():
             button.setText(f" {label}" if wide else "")
+        self.check.short = self.width() < 1200 * self._scale
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.grid.finish_editing()

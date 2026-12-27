@@ -25,11 +25,12 @@ from voix.tables import (
     SetCell,
     Step,
     Table,
+    check_columns,
     new_id,
 )
-from voix.templates import Template
+from voix.templates import Template, ready_made
 
-VERSION = 5
+VERSION = 6
 SCHEMA = """
 CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE tables (
@@ -84,6 +85,17 @@ UPDATE columns SET kind = 'number' WHERE label = 'Страница' AND kind = '
 ALTER TABLE columns ADD COLUMN wrap INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE columns ADD COLUMN year INTEGER NOT NULL DEFAULT 0;
 """,
+    # Before this step the numbers of the men and women counters are saved as values.
+    5: """
+UPDATE columns SET kind = 'text' WHERE kind = 'sex';
+UPDATE columns SET kind = 'number' WHERE kind IN ('male_number', 'female_number');
+UPDATE templates SET columns = replace(replace(replace(columns, '"kind": "sex"', '"kind": "text"'),
+    '"kind": "male_number"', '"kind": "number"'), '"kind": "female_number"', '"kind": "number"');
+""",
+}
+SEXES = {  # What the earlier men and women counters counted.
+    "male_number": ("м", "муж", "мужской", "мужского", "мужчина"),
+    "female_number": ("ж", "жен", "женский", "женского", "женщина"),
 }
 
 
@@ -159,10 +171,28 @@ class Storage:
         if version == VERSION:
             return
         with self._transaction():
-            for step in [SCHEMA] if version == 0 else [UPGRADES[old] for old in range(version, VERSION)]:
-                for statement in step.split(";"):
+            for old in [0] if version == 0 else range(version, VERSION):
+                if old == 5:
+                    self._keep_counts()
+                for statement in (UPGRADES[old] if old else SCHEMA).split(";"):
                     self._db.execute(statement)
             self._db.execute(f"PRAGMA user_version = {VERSION}")
+
+    def _keep_counts(self) -> None:
+        """Save the numbers that the men and women counters showed."""
+        for kind, words in SEXES.items():
+            for id, table, start in self._db.execute(
+                "SELECT id, table_id, start FROM columns WHERE kind = ?", (kind,)
+            ).fetchall():
+                found = self._db.execute(
+                    """SELECT row_id, text FROM cells JOIN rows ON rows.id = row_id
+                    JOIN columns ON columns.id = column_id
+                    WHERE rows.table_id = ? AND kind = 'sex' ORDER BY rows.position""",
+                    (table,),
+                )
+                counted = [row for row, text in found.fetchall() if text.strip(" .").casefold() in words]
+                for number, row in enumerate(counted, start):
+                    self._put(row, {id: Cell(str(number))})
 
     def close(self) -> None:
         with suppress(StorageError, sqlite3.ProgrammingError):  # The records are saved. Or it was closed before.
@@ -418,29 +448,42 @@ class Storage:
 
     def templates(self) -> list[Template]:
         found: list[Template] = []
-        for id, name, columns in self._db.execute("SELECT id, name, columns FROM templates ORDER BY name"):
+        for id, name, columns in self._db.execute("SELECT id, name, columns FROM templates"):
             entries: list[dict[str, Any]] = json.loads(columns)
             lists = tuple(tuple(entry.pop("lists")) for entry in entries)
             found.append(Template(id, name, tuple(Column(new_id(), **entry) for entry in entries), lists))
-        return found
+        return sorted(found, key=lambda template: template.name.casefold())
 
-    def save_template(self, name: str, columns: Iterable[Column]) -> None:
-        """Replaces a template with the same name."""
+    def add_ready_made(self) -> None:
+        """Those whose names are not taken. The user can change or delete them afterwards."""
+        taken = {template.name.casefold() for template in self.templates()}
+        for ready in ready_made():
+            if ready.name.casefold() not in taken:
+                self.put_template(ready)
+
+    def put_template(self, template: Template) -> str:
+        """Save a new template or a changed one."""
+        check_columns(template.columns)
+        if any(t.name.casefold() == template.name.casefold() and t.id != template.id for t in self.templates()):
+            raise ValueError(tr("Another template has this name."))
         entries: list[dict[str, Any]] = []
-        for column in columns:
+        for index, column in enumerate(template.columns):
             entry = asdict(column)
             del entry["id"], entry["year"]  # The next book has another year.
-            entries.append({**entry, "lists": sorted(self.column_glossaries(column.id))})
-        same = [template.id for template in self.templates() if template.name.casefold() == name.casefold()]
+            entries.append({**entry, "lists": sorted(template.lists[index]) if index < len(template.lists) else []})
+        id = template.id or new_id()
         with self._transaction():
             self._db.execute(
                 "INSERT OR REPLACE INTO templates VALUES (?, ?, ?)",
-                (same[0] if same else new_id(), name, json.dumps(entries, ensure_ascii=False)),
+                (id, template.name, json.dumps(entries, ensure_ascii=False)),
             )
+        return id
 
-    def rename_template(self, id: str, name: str) -> None:
-        with self._transaction():
-            self._db.execute("UPDATE templates SET name = ? WHERE id = ?", (name, id))
+    def save_template(self, name: str, columns: Sequence[Column]) -> None:
+        """The columns of a table with their lists. Replaces a template with the same name."""
+        same = next((t.id for t in self.templates() if t.name.casefold() == name.casefold()), "")
+        lists = tuple(tuple(self.column_glossaries(column.id)) for column in columns)
+        self.put_template(Template(same, name, tuple(columns), lists))
 
     def remove_template(self, id: str) -> None:
         with self._transaction():

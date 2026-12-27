@@ -22,8 +22,7 @@ mix up values.
 | Removing a column with values | Says how many values go and asks first |
 | Type changed on a column with values | The text stays exactly as it is; only later phrases are treated differently |
 | Column with values to counter | Not possible, because the values would be hidden |
-| Second sex column or second counter of a kind | Not possible, because the counts would be ambiguous |
-| Male or female counter without a sex column | Allowed, stays empty, and the settings say why |
+| Second counter | Not possible |
 | Empty or repeated label | Not possible |
 | Last column that can be dictated into | Cannot be removed, skipped or made a counter |
 

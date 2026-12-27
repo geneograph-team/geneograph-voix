@@ -20,29 +20,32 @@ from voix.tables import Column, Kind
 from voix.ui.parts import Problem, drop_down, label, roomy
 
 
+def kind_names() -> dict[Kind, str]:
+    return {
+        "text": tr("Text"),
+        "name": tr("Personal name"),
+        "date": tr("Date"),
+        "number": tr("Number"),
+        "row_number": tr("Counter"),
+    }
+
+
 class ColumnDialog(QDialog):
     """Stays open with the reason when the table refuses the column."""
 
-    def __init__(self, parent: QWidget, title: str, column: Column, save: Callable[[Column], None]) -> None:
+    def __init__(
+        self, parent: QWidget, title: str, column: Column, save: Callable[[Column], None], template: bool = False
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setMinimumWidth(480)
         self._column, self._save = column, save
+        self._template = template  # Templates do not keep the year.
         self.label = QLineEdit(column.label)
         self.label.selectAll()
         self.kind = drop_down()
-        kinds: tuple[tuple[Kind, str], ...] = (
-            ("text", tr("Text")),
-            ("name", tr("Personal name")),
-            ("date", tr("Date")),
-            ("number", tr("Number")),
-            ("sex", tr("Sex")),
-            ("row_number", tr("Counter: all records")),
-            ("male_number", tr("Counter: men")),
-            ("female_number", tr("Counter: women")),
-        )
-        self._kinds = [kind for kind, _ in kinds]
-        self.kind.addItems([text for _, text in kinds])
+        self._kinds = list(kind_names())
+        self.kind.addItems(list(kind_names().values()))
         self.kind.setCurrentIndex(self._kinds.index(column.kind))
         self.start = QSpinBox()
         self.start.setRange(0, 999_999)
@@ -112,11 +115,11 @@ class ColumnDialog(QDialog):
     def _explain(self) -> None:
         kind = self._kinds[self.kind.currentIndex()]
         counter = replace(self._column, kind=kind).counter
-        self.append.setEnabled(replace(self._column, kind=kind).can_append)
+        self.append.setEnabled(not counter)
         self.dictate.setEnabled(not counter)
         self.start.setEnabled(counter)
         self.wrap.setEnabled(not counter)
-        self._form.setRowVisible(self._year_line, kind == "date")
+        self._form.setRowVisible(self._year_line, kind == "date" and not self._template)
         for control in (self.append, self.dictate, self.start, self.wrap):
             self._form.setRowVisible(control, control.isEnabled())
         self.about.setText(
@@ -124,10 +127,7 @@ class ColumnDialog(QDialog):
                 "name": tr("Every word starts with a capital letter."),
                 "date": tr("A spoken date is written as 12.03.1847. The words stay among the guesses."),
                 "number": tr("A spoken number is written in digits. The words stay among the guesses."),
-                "sex": tr("The counters for men and women count by this column."),
                 "row_number": tr("Counts the rows by itself. To type or dictate here, choose Number."),
-                "male_number": tr("Counts by the column of the type Sex. To type or dictate here, choose Number."),
-                "female_number": tr("Counts by the column of the type Sex. To type or dictate here, choose Number."),
             }.get(kind, "")
         )
 

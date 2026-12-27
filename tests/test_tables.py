@@ -6,9 +6,9 @@ from voix.tables import Cell, Column, Row, SetCell, Table
 
 ROW, SEX, MEN, WOMEN, NAME, LONG, NOTE = (
     Column("n", "№", "row_number", dictate=False),
-    Column("sex", "Пол", "sex"),
-    Column("m", "№ М", "male_number", dictate=False),
-    Column("w", "№ Ж", "female_number", dictate=False),
+    Column("sex", "Пол"),
+    Column("m", "№ М", "number", dictate=False),
+    Column("w", "№ Ж", "number", dictate=False),
     Column("name", "Имя"),
     Column("long", "Восприемники", append=True),
     Column("note", "Комментарий", dictate=False),
@@ -67,16 +67,15 @@ def test_a_failed_save_changes_nothing() -> None:
     assert table.text(("r0", "name")) == "Анна" and table.can_undo and not table.can_redo
 
 
-def test_counters_follow_the_sex_column_only() -> None:
+def test_the_counter_numbers_used_rows_and_cannot_be_typed_over() -> None:
     table = make(4)
-    for row, sex in enumerate(["Ж", "м.", "?"]):
-        table.set_cell((f"r{row}", "sex"), Cell(sex))
-    table.set_cell(("r3", "name"), Cell("Анна"))
-    assert [table.text((f"r{i}", "n")) for i in range(4)] == ["1", "2", "3", "4"]
-    assert [table.text((f"r{i}", "m")) for i in range(4)] == ["", "1", "", ""]
-    assert [table.text((f"r{i}", "w")) for i in range(4)] == ["1", "", "", ""]
+    for row in (0, 1, 3):
+        table.set_cell((f"r{row}", "sex"), Cell("Ж"))
+    assert [table.text((f"r{i}", "n")) for i in range(4)] == ["1", "2", "", "4"]
     with pytest.raises(ValueError):
-        table.set_cell(("r0", "m"), Cell("7"))
+        table.set_cell(("r0", "n"), Cell("7"))
+    table.set_cell(("r0", "m"), Cell("7"))
+    assert table.text(("r0", "m")) == "7"
 
 
 def test_next_field_skips_counters_and_notes() -> None:
@@ -103,9 +102,9 @@ def test_changes_that_would_break_a_table_are_refused() -> None:
     refused = [
         lambda: table.insert_columns(0, Column("x", " ")),
         lambda: table.insert_columns(0, Column("x", "имя")),
-        lambda: table.insert_columns(0, Column("x", "Пол матери", "sex")),
-        lambda: table.change_column(replace(LONG, kind="male_number")),
-        lambda: table.remove_column("w") or table.change_column(replace(NOTE, kind="female_number")),
+        lambda: table.insert_columns(0, Column("x", "№ 2", "row_number")),
+        lambda: table.change_column(replace(LONG, kind="row_number")),
+        lambda: table.remove_column("n") or table.change_column(replace(NOTE, kind="row_number")),
     ]
     for change in refused:
         with pytest.raises(ValueError):

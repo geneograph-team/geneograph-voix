@@ -24,6 +24,15 @@ SHAPES = {
         '<circle cx="12" cy="12" r="2.8"/>'
     ),
     "more": '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>',
+    "up": '<path d="m6 15 6-6 6 6"/>',
+    "down": '<path d="m6 9 6 6 6-6"/>',
+    "templates": (
+        '<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M3 12h14M10 12v9"/>'
+    ),
+    "doubt": (
+        '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.6a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.2.9-1.2 1.7M12 16.7h.01"/>'
+    ),
+    "done": '<circle cx="12" cy="12" r="9"/><path d="m8 12.300 2.800 2.800L16 9.500"/>',
     "close": '<path d="M6 6l12 12M18 6 6 18"/>',
     "back": '<path d="m15 5-7 7 7 7"/>',
     "forward": '<path d="m9 5 7 7-7 7"/>',

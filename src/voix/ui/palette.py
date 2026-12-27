@@ -155,7 +155,6 @@ QDialog QPushButton:focus {{ padding: 4px 13px; }}
 #danger:enabled {{ color: {p.error}; }}
 #guess {{ font-size: 16px; padding: 2px 9px; }}
 #guess[warning="true"] {{ background: {p.warning_soft}; border-color: {p.warning}; }}
-#check:enabled {{ background: {p.warning_box}; color: {p.on_warning}; border-color: {p.warning}; font-weight: 600; }}
 #sections {{ background: {p.sidebar}; border: 0; border-right: 1px solid {p.border}; border-radius: 0; padding: 12px; }}
 #sections::item {{ color: {p.text_secondary}; padding: 10px; border-radius: 8px; margin-bottom: 4px; }}
 #sections::item:hover {{ background: {p.hover}; }}

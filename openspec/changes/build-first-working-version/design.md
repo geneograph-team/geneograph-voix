@@ -59,8 +59,8 @@ app writes nothing, keeps the text in "Last heard" and says why.
 copy for emergencies replaces the dated backups. Before, a backup copy was made at start, keeping the
 last ten.
 
-**Counters.** №, № М and № Ж are calculated from row order and the Пол column. They are
-never guessed from names, and an empty or unknown value counts in neither.
+**Counter.** № is calculated from the row order. It is not stored as a value. Separate counters
+for men and women were removed on 2026-12-27.
 
 **Letter case.** The engine writes lower case. Glossary words take the glossary's spelling
 (case and ё only), and other words in name columns start with a capital.

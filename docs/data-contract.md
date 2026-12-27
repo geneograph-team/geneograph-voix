@@ -73,9 +73,9 @@ Store and edit values through one command path for manual and recognized
 input. Enforce target ownership, detect edit/delete conflicts and prevent
 duplicates. Keep raw recognition and suggestions distinct from confirmed
 stored text; exact retention of review metadata remains open. No persistent
-recording or edit-history requirement; bounded session undo/redo. Configurable
-archival counters, including separate male/female sequences, are explicit
-rules, not hardcoded headers or unverified sex inference.
+recording or edit-history requirement; bounded session undo/redo. One
+optional counter per table numbers the records by row order. Other archival
+numbers are ordinary values.
 
 ## Persistence and recovery
 

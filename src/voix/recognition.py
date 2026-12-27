@@ -65,7 +65,7 @@ class Vocabulary:
             known = self.spellings.get(key(heard), [])
             if known:
                 return next((spelling for spelling in known if spelling.casefold() == heard.casefold()), known[0])
-            if kind in ("name", "sex"):
+            if kind == "name":
                 return heard[:1].upper() + heard[1:]
             return heard
 

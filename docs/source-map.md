@@ -25,6 +25,8 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `runtime.py` | ONNX Runtime with its telemetry off |
 | `updates.py` | The optional look at the latest GitHub release |
 | `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, folders with tables, import |
+| `ui/templates.py` | The templates window: all templates and the columns of each |
+| `ui/check.py` | The button that leads through the doubtful values |
 | `ui/glossary.py` | The glossary panel: lists for the current column, and the words of one list |
 | `ui/icons.py` | Line icons, drawn in the colors of the theme |
 | `ui/listen.py` | The listening button and the sound wave, also drawn in the receiving cell |

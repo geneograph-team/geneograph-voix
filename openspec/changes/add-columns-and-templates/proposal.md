@@ -12,8 +12,8 @@ personal habits need others, and today the only way around it is to misuse a col
 1. Add a column with "+" at the end of the table, or left or right of another one.
 2. Rename, move and remove columns. Moving works by dragging the header or from its menu.
 3. Choose for each column:
-   - its type: text, name, date, number, sex, or one of the three counters (all, male,
-     female);
+   - its type: text, name, date, number or counter (the types for sex and for counting men
+     and women were removed on 2026-12-27);
    - whether it takes several phrases, as "Восприемники" does now;
    - whether dictation stops there or skips it, as with "Страница" now.
 4. Undo all of this with Ctrl+Z, including a removed column with its values.
@@ -49,7 +49,7 @@ the founder changes a column's type.
 | --- | --- |
 | Births | As today, with the types above |
 | Marriages | №, Дата, Жених, Возраст жениха, Невеста, Возраст невесты, Поручители, Страница, Комментарий |
-| Deaths | №, Пол, № М, № Ж, Дата, Имя, Фамилия, Возраст, Причина смерти, Страница, Комментарий |
+| Deaths | №, Пол, Дата, Имя, Фамилия, Возраст, Причина смерти, Страница, Комментарий |
 | Census | №, Двор, Имя, Фамилия, Пол, Возраст, Родство, Страница, Комментарий |
 | Empty | №, one text column |
 

@@ -40,12 +40,21 @@ The app SHALL ask before removing a column with values and SHALL restore it comp
 
 ### Requirement: Usable columns
 
-The app SHALL refuse a change that would hide values, make counters ambiguous, repeat a label or leave no column to dictate into, and say why.
+The app SHALL refuse a change that would hide values, add a second counter, repeat a label or leave no column to dictate into, and say why.
 
-#### Scenario: Second sex column
+#### Scenario: Second counter
 
-- **WHEN** a table has a sex column and the user gives another column that type
+- **WHEN** a table has a counter and the user gives another column that type
 - **THEN** the change is refused with the reason
+
+### Requirement: Columns for sex and for counting men and women
+
+Records from versions with these types SHALL open with the sex column as text and the counters of men and women as number columns.
+
+#### Scenario: Upgrade
+
+- **WHEN** the app opens such records
+- **THEN** every value stays, and the numbers that the counters showed are saved as values
 
 ### Requirement: Column changes keep dictation safe
 

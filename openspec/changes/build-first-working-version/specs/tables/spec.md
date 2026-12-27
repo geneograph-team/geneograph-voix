@@ -34,14 +34,14 @@ Undo and redo SHALL cover typed, dictated and corrected values and added or clea
 - **WHEN** the user undoes a dictated value
 - **THEN** the cell returns to its earlier content
 
-### Requirement: Counters from the sex column
+### Requirement: Counter
 
-The app SHALL calculate the total, male and female counters from row order and the sex column only.
+The app SHALL calculate the counter from the row order only.
 
-#### Scenario: Unknown sex
+#### Scenario: Unused row
 
-- **WHEN** the sex cell is empty or has another value
-- **THEN** the row counts in neither the male nor the female sequence
+- **WHEN** a row has no values
+- **THEN** its counter cell is empty and the numbers of later rows still include it
 
 ### Requirement: CSV export
 

@@ -180,8 +180,8 @@ class GlossaryPanel(QWidget):
         if column is None:
             return
         self.heading.setText(column.label)
-        lists = self._storage.glossaries() if column.takes_lists else []
-        if not column.takes_lists:
+        lists = [] if column.counter else self._storage.glossaries()
+        if column.counter:
             about = tr("This column counts by itself. To dictate or type here, change its type.")
         elif lists:
             about = tr("Turn on the lists with words you read in this column. VoIx then hears those words better.")
@@ -208,7 +208,7 @@ class GlossaryPanel(QWidget):
         left = self._lists.verticalScrollBar().value()
         self._lists.setWidget(content)
         self._lists.verticalScrollBar().setValue(left)
-        self.new_list.setVisible(column.takes_lists)
+        self.new_list.setVisible(not column.counter)
 
     def _show_lists_page(self) -> None:
         self._open_list = ""
@@ -233,7 +233,7 @@ class GlossaryPanel(QWidget):
         columns = [
             column.label
             for column in self._table.columns
-            if column.takes_lists and glossary.id in self._storage.column_glossaries(column.id)
+            if not column.counter and glossary.id in self._storage.column_glossaries(column.id)
         ]
         self._used.setText(tr("Helps in: %s") % ", ".join(columns) if columns else tr("Not used in this table yet."))
         self.words.clear()
