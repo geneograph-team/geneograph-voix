@@ -45,7 +45,7 @@ and down arrows.
 To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
 **Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. Drag
 the scan to move it, or turn the wheel with Shift to scroll. The arrows at its left and right
-edge turn pages. The app remembers the last page on this computer. Scans in PDF are not supported yet.
+edge turn pages. The app remembers the last page on this computer. Scans in PDF are not supported.
 
 ## Settings
 
