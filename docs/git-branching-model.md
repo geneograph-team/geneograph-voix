@@ -33,4 +33,5 @@ The repository is public, so people outside the project may open pull requests f
 
 ## Tags
 
-The founder creates release tags.
+The founder creates release tags. When a release is published, change the version, sizes and direct
+download links in both README files.

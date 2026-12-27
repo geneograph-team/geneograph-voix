@@ -26,12 +26,40 @@ computer, without the internet.
 
 <p align="center"><i>The scan and the records in this picture are invented.</i></p>
 
-<p align="center">
-  <b><a href="https://github.com/geneograph-team/geneograph-voix/releases/latest">Download VoIx for Windows or Mac</a></b>
-</p>
+## Download
+
+| Windows | Mac |
+| --- | --- |
+| **[Download for Windows](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.2.0/GeneoGraph-VoIx-0.2.0-setup.exe)** | **[Download for Mac](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.2.0/GeneoGraph-VoIx-0.2.0-arm64.dmg)** |
+| Windows 10 (version 1809 or later) or 11, 64-bit | Apple Silicon (M1 or later), macOS 14 or later |
+| Version 0.2.0, 664 MB | Version 0.2.0, 253 MB |
+
+Everything is included, also the speech model. After the download you need no internet.
 
 VoIx is new and still being tested, so please [tell us](https://github.com/geneograph-team/geneograph-voix/issues)
 what goes wrong, and export your tables now and then.
+
+## Install
+
+VoIx is free and has no paid certificate, so Windows and macOS do not know the publisher and warn you
+the first time. Download it only from this page.
+
+### Windows
+
+1. Open the downloaded `.exe` file.
+2. If a blue window says that Windows protected your PC, choose **More info**, then **Run anyway**.
+3. Follow the installer. You need no administrator rights. Tick the desktop shortcut if you want one.
+4. Start **GeneoGraph VoIx** from the Start menu.
+
+### Mac
+
+1. Open the downloaded `.dmg` file and drag **GeneoGraph VoIx** to **Applications**.
+2. Open VoIx from **Applications**. macOS refuses the first time; close that message.
+3. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** beside VoIx. Confirm
+   if macOS asks. This is needed only once for each version.
+4. When you first listen, allow VoIx to use the microphone.
+
+**To update,** close VoIx and install the new version the same way. Your tables stay.
 
 ## What it does
 
@@ -56,17 +84,14 @@ Dictation is in Russian only.
 Your voice, scans and records stay on your computer. There is no account, no telemetry and no cloud.
 VoIx goes online only if you ask it to check for updates.
 
-## What you need
+## Tested computers
 
 | | Windows | Mac |
 | --- | --- | --- |
-| System | Windows 10 (version 1809 or later) or 11, 64-bit | Apple Silicon (M1 or later), macOS 14 or later |
 | Tested on | Windows 10 | macOS 26 |
-| Installer | About 660 MB, speech model included | About 250 MB, speech model included |
 | Graphics card | Optional, can be about twice as fast | Not used |
 
-VoIx used about 1.1 GB of memory in our tests. It is not signed with a paid certificate, so Windows and
-macOS warn when you first open it. The [user guide](docs/user-guide.md#install) shows what to do.
+VoIx used about 1.1 GB of memory in our tests.
 
 ## Get started
 

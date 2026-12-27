@@ -4,14 +4,8 @@ How to use VoIx. For what it is and where to get it, see the [README](../README.
 
 ## Install
 
-The installer contains everything, including the speech model, and works without the
-internet or administrator rights. It is not signed, because certificates cost money, so
-Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
-Your voice and records stay on your computer.
-
-On a Mac, open the `.dmg` file and drag GeneoGraph VoIx to **Applications**. The first start is refused,
-because Apple does not know the publisher: open **System Settings**, **Privacy & Security**, and
-choose **Open Anyway**. When you first listen, allow VoIx to use the microphone.
+Download and installation are in the README, in [English](../README.md#download) and
+[Russian](../README.ru.md#скачать).
 
 ## Dictate
 
