@@ -23,4 +23,5 @@ src/geneograph_voix/torch_cache/
 
 # Settings & Records
 *.json
+!src/voix/languages/*.json
 *.csv

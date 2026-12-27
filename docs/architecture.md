@@ -78,7 +78,7 @@ pending proofs of concept.
 These are logical responsibilities, not mandatory permanently allocated
 threads. Use queued Qt dispatch at the presentation boundary and small
 typed values elsewhere. Verify GIL behavior, CPU/RAM/VRAM and latency on
-representative CPU and CUDA hardware. Prefer one active heavyweight model;
+representative CPU and GPU hardware. Prefer one active heavyweight model;
 clear resources on failure/switch/shutdown. Do not silently downgrade model
 quality. Exact worker APIs and process isolation policy remain open.
 

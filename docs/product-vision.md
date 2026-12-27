@@ -46,9 +46,8 @@ open in [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) and
   measured, about 1.1 GB of memory.
 - VoIx costs its users nothing and pays for nothing: no paid services or
   signing certificates (decided 2026-12-27).
-- CPU and NVIDIA CUDA acceleration are first-release targets; preserve a
-  high-quality GPU path and a usable CPU path. Other acceleration providers
-  are research candidates. Never silently downgrade recognition quality.
+- The processor is the default. Any graphics card can be chosen through
+  DirectML, which is part of the same installer (decided 2026-12-27). Never silently downgrade recognition quality.
 - Windows 10 and 11 first. Cross-platform design is preferred; macOS is
   desirable but optional for the first release. Linux scope is undecided.
 

@@ -1,0 +1,16 @@
+GeneoGraph VoIx is free software under the GNU General Public License, version 3 (LICENSE.txt).
+Its source code: https://github.com/geneograph-team/geneograph-voix
+
+It contains these components. Their license texts are in the folders beside this file.
+
+GigaAM v4 speech model        MIT, see models\gigaam-v4\LICENSE.txt
+Silero VAD speech detection   MIT, see models\silero-vad\LICENSE.txt
+Qt 6 and PySide6              GPL-3.0 or LGPL-3.0, used here under GPL-3.0.
+                              Source: https://download.qt.io/official_releases/ (qt and QtForPython)
+                              Parts of Qt by others: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+ONNX Runtime                  MIT, its own components are listed in onnxruntime-directml\ThirdPartyNotices.txt
+DirectML (DirectML.dll)       Microsoft Software License Terms, not open source. Used only when speech is
+                              recognized on a graphics card.
+                              https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4/License
+PortAudio                     MIT, https://www.portaudio.com/license.html
+Python and Python packages    See the folders beside this file

@@ -5,9 +5,9 @@ indexing. Dictate names, dates and other information from historical records
 directly into customizable tables, with local speech recognition and
 column-specific glossary correction.
 
-**Status:** functional test build, not a full release. Windows is the first
-release target; macOS is desirable but not a release blocker. The current
-build may require model downloads; the release goal is a fully offline installer.
+**Status:** the first version is complete and being tested; nothing is released yet.
+It runs on 64-bit Windows 10 (version 1809 or later) and 11. macOS is desirable but not
+a release blocker.
 
 ## Documentation
 
@@ -32,24 +32,15 @@ build may require model downloads; the release goal is a fully offline installer
 
 VoIx is developed with AI assistance under human maintainer oversight. See the development workflow for review, verification and attribution expectations.
 
-Preliminary technical research is consolidated in the research register
-and linked issues. CPU and NVIDIA CUDA are release targets; practical
-validation and the implementation roadmap remain pending.
+## Using VoIx
 
-## New app (in development)
+The installer contains everything, including the speech model, and works without the
+internet or administrator rights. It is not signed, because certificates cost money, so
+Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
+Your voice and records stay on your computer.
 
-The rewrite lives in `src/voix`. It needs [uv](https://docs.astral.sh/uv/) and 64-bit
-Windows:
-
-```powershell
-uv sync --locked
-uv run voix
-```
-
-On the first F1 the app asks for the folder with the speech models. It must contain
-`gigaam-v4` and `silero-vad`, as downloaded by the
-[recognition test tool](benchmarks/recognition/README.md) into its `models` folder.
-The app itself never downloads anything.
+Click a cell, press F1 and read. Each phrase goes into the current cell, and the next
+field is selected by itself.
 
 | Key | Action |
 | --- | --- |
@@ -79,9 +70,36 @@ Tick **Learn names I approve** in the Glossary panel to let the app remember nam
 pick or accept with Enter. They appear in lists called "Approved: ...", where you can remove
 them.
 
-Right-click a row to insert or delete rows. Records are saved after every change in
-`voix.db` in the app's local data folder, with the last ten start-up copies beside it. Set
-`VOIX_DATA` to another folder to try the app apart from real records.
+Right-click a row to insert or delete rows, and a column's name to change, move, sort or
+remove it. In columns of the type Date or Number, spoken words are written in digits.
+**•••** also has templates, projects with a trash, Excel and CSV exchange, backups, the
+interface language (English, Russian, Ukrainian), text size and speech recognition on a
+graphics card. VoIx uses the internet only if you ask it to check for updates.
+
+Records are saved after every change in `%LOCALAPPDATA%\GeneoGraph\VoIx\voix.db`, with the
+last ten start-up copies beside it. Uninstalling keeps them. If something fails, details are
+in `errors.log` in the same folder.
+
+## Development
+
+The app lives in `src/voix` and needs [uv](https://docs.astral.sh/uv/):
+
+```powershell
+uv sync --locked
+uv run voix
+```
+
+Without the installer, choose the folder with the speech models on the first F1. It must
+contain `gigaam-v4` and `silero-vad`, as downloaded by the
+[recognition test tool](benchmarks/recognition/README.md). Set `VOIX_DATA` to another folder
+to keep test records apart from real ones.
+
+Build the installer into `dist` with [Inno Setup 7](https://jrsoftware.org/isinfo.php) and
+those models:
+
+```powershell
+uv run --locked packaging/build.py --models <models folder> --inno <Inno Setup folder>
+```
 
 Checks:
 

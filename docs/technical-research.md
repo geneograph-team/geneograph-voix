@@ -19,10 +19,10 @@ Issue tasks remain open; this document does not close research.
 | Vocabulary | **Decided 2026-12-23: give the engine the column's glossary words while it searches, and offer its top three alternatives for a quick fix** ([results](#glossary-test-2026-12-23)). No automatic replacement afterwards | Strength is a user setting: normal 0.5, strong 1.0. Open: column-specific lists, larger glossaries, when to mark a field uncertain, adaptive vocabulary | [#5](https://github.com/geneograph-team/geneograph-voix/issues/5) |
 | Workspace | Project tables/global configuration-only templates, keyboard-first navigation, configurable uncertainty, temporary image preview | QTableView/model/delegates, QSplitter, native image rendering, theme palette mapping; exact layout/format scope pending | [#6](https://github.com/geneograph-team/geneograph-voix/issues/6) |
 | Storage | One managed SQLite database via sqlite3; portable projects after the first release | Flexible cell schema vs row payload, transaction/backup/import policy; no legacy compatibility required | [#7](https://github.com/geneograph-team/geneograph-voix/issues/7) |
-| Distribution | **Decided 2026-12-27: one offline installer with one model.** No portable edition or model packs; optional update notifications | PyInstaller one-folder + Inno Setup; Nuitka alternative; no paid signing; license and CUDA artifact design pending | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
+| Distribution | **Decided 2026-12-27: one offline installer with one model.** No portable edition or model packs; optional update notifications | Built with PyInstaller one-folder and Inno Setup (`packaging/`); no paid signing; clean Windows 10 and 11 computers untested | [#8](https://github.com/geneograph-team/geneograph-voix/issues/8) |
 | Audio | SoundDevice/PortAudio, minimal NumPy preparation, Silero ONNX splitting continuous speech into phrases; proposed without native streaming | Qt Multimedia, WebRTC/TEN VAD as comparators; benchmark boundaries, lifecycle and resource use | [#9](https://github.com/geneograph-team/geneograph-voix/issues/9) |
-| Compute | CPU and NVIDIA CUDA first-release requirements | GigaAM v4 on both CPU and CUDA; one shared runtime proposed. No separate Whisper engine. Vulkan/Metal and other providers research only | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
-| Localization and themes | English/Russian/Ukrainian P0; Polish P1; Light/Dark/System, live themes, independent UI language | Qt Linguist .ts/.qm, QTranslator, prototype semantic palette mapping and runtime retranslation; validate offline resources and accessibility | [#12](https://github.com/geneograph-team/geneograph-voix/issues/12) |
+| Compute | **Decided 2026-12-27: the processor by default, any graphics card through DirectML as a choice** ([results](#graphics-card-test-2026-12-27)) | One runtime package for both. CUDA was faster but needs more than 1 GB of extra files. Untested on AMD and Intel cards | [#10](https://github.com/geneograph-team/geneograph-voix/issues/10) |
+| Localization and themes | English/Russian/Ukrainian P0; Polish P1; Light/Dark/System, live themes, independent UI language | One JSON file per language with the English text as key; the window is rebuilt on a change of language or text size | [#12](https://github.com/geneograph-team/geneograph-voix/issues/12) |
 
 The founder reports successful Whisper Large recognition on RTX 4070 Ti and
 slower inference on i7-12700KF. That report is qualitative; the
@@ -165,6 +165,30 @@ runs use the same recordings, and column-specific lists and larger glossaries ar
 untested. onnx-asr has no such search, so the test uses its own; Sherpa-ONNX's
 hotwords work on a similar principle but were not measured.
 
+## Graphics card test (2026-12-27)
+
+The 104 reviewed fields again, with the founder's glossary, through the app's own
+engine on an i7-12700KF and an RTX 4070 Ti. "Phrase" is the median time from sound to
+three guesses, including the search on the processor.
+
+| Encoder | Right | Among three | Phrase |
+| --- | --- | --- | --- |
+| Processor, int8 (default) | 94 | 103 | 192 ms |
+| DirectML, fp16, filled up to 10 s | 95 | 103 | 99 ms |
+| DirectML, fp16, filled up to whole seconds | 95 | - | 291 ms |
+| DirectML, int8, filled up to 10 s | 92 | - | 135 ms |
+
+- DirectML prepares again whenever the length changes, so every phrase is filled up to
+  10 seconds (longer ones to 20 or 30).
+- It rejects the `allowzero` flag on the model's Reshape steps. The app clears the flag
+  while loading; the model never has empty data, and the output equals the processor's.
+- The fp16 encoder adds 474 MB. The founder chose to include it in the installer.
+- `DirectML.dll` is covered by Microsoft's license terms, which allow distribution inside
+  applications for Windows but are not open source. `packaging/THIRD-PARTY.txt` says so.
+
+**Limits:** one computer and one card. The times vary between runs, and the accuracy
+differences are one or two fields.
+
 ## Published recognition evidence (2026-12-23)
 
 Published results, not VoIx measurements. None covers archival names or short
@@ -225,10 +249,10 @@ independently of CUDA. Prefer automatic recommendation with manual override,
 real initialization/warmup verification, visible active configuration and
 recoverable errors. Do not silently change quality or precision. Load one
 heavy model by default; release it before switching when appropriate.
-GigaAM v4 runs on both CPU and CUDA; no separate Whisper runtime is planned.
+GigaAM v4 runs on the CPU and through DirectML; no separate Whisper runtime is planned.
 Do not require PyTorch solely for GPU detection.
 
-Profiles: quantized GigaAM v4 on CPU by default and v4 fp16 on CUDA. The runtime
+Profiles: quantized GigaAM v4 on CPU by default and v4 fp16 on DirectML. The runtime
 and output variant depend on hotword support, field accuracy, packaging and license.
 GPU acceleration is not presumed faster for every small streaming model.
 Test the same model/precision across devices separately from model changes.
@@ -273,11 +297,8 @@ pending.
 
 ### Distribution and dependency policy
 
-CPU standard bundle must work offline without prior caches or developer
-tools. Provide a CUDA path without forcing CUDA dependencies on CPU users:
-compare separately installable acceleration pack vs complete GPU offline
-installer. Both require driver/runtime compatibility and license validation;
-do not assume native libraries are redistributable. Optional network
+The one installer must work offline without prior caches or developer
+tools, with and without a graphics card. Optional network
 features must be configurable and nonblocking; no archival data transmission or
 telemetry. Keep user data separate from installed assets, protect it during
 upgrade/uninstall, and never touch external images. The OS support

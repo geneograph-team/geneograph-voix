@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from voix import numbers
+from voix.runtime import onnxruntime
 from voix.tables import Kind
 
 type Samples = npt.NDArray[np.float32]
@@ -146,7 +147,7 @@ def _log_softmax(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
 
 
 def _gpu_encoder(path: Path) -> Any:
-    runtime: Any = import_module("onnxruntime")
+    runtime = onnxruntime()
     # DirectML refuses steps that say how to treat empty data, even though this model never has any.
     model = path.read_bytes().replace(b"\n\tallowzero\x18\x01", b"\n\tallowzero\x18\x00")
     options = runtime.SessionOptions()
@@ -159,7 +160,7 @@ class Engine:
     """Beam search over GigaAM v4. onnx-asr loads the model but offers neither hints nor alternatives."""
 
     def __init__(self, folder: Path, gpu: bool = False) -> None:
-        import_module("onnxruntime").set_default_logger_severity(3)  # Errors only.
+        onnxruntime()
         load = import_module("onnx_asr").load_model
         model = load("gigaam-v4-rnnt", folder / "gigaam-v4", quantization="int8", providers=["CPUExecutionProvider"])
         self._asr: Any = model.asr

@@ -23,10 +23,10 @@ columns from step 2, dates and numbers from step 3 and templates from step 4.
 
 ## 4. Templates
 
-- [ ] 4.1 Version 2 of the records file; test that a version 1 file opens with all records
+- [x] 4.1 Version 2 of the records file; test that a version 1 file opens with all records
   and that a backup exists.
-- [ ] 4.2 Ready-made templates, saving, replacing, renaming and deleting own templates.
-- [ ] 4.3 New table from a template, with its glossary lists.
+- [x] 4.2 Ready-made templates, saving, replacing, renaming and deleting own templates.
+- [x] 4.3 New table from a template, with its glossary lists.
 
 ## 5. Acceptance
 

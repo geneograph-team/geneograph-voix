@@ -13,6 +13,7 @@ import numpy as np
 
 from voix.language import tr
 from voix.recognition import RATE, Samples
+from voix.runtime import onnxruntime
 
 FRAME = 512  # The detector works on 32 ms at a time.
 
@@ -40,11 +41,10 @@ class Detector:
     """Silero speech detection, one frame at a time."""
 
     def __init__(self, folder: Path) -> None:
-        onnxruntime = import_module("onnxruntime")
-        options = onnxruntime.SessionOptions()
+        options = onnxruntime().SessionOptions()
         options.intra_op_num_threads = 1
         model = str(folder / "silero-vad" / "silero_vad.onnx")
-        self._model: Any = onnxruntime.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+        self._model: Any = onnxruntime().InferenceSession(model, options, providers=["CPUExecutionProvider"])
         self.reset()
 
     def reset(self) -> None:

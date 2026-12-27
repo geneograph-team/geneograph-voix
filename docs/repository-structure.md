@@ -12,7 +12,8 @@ geneograph-voix/
   .github/                   Issue/PR templates, build workflow
   .vscode/                   Editor configuration
   docs/                      Product and engineering guides
-  src/voix/                  New app (in development)
+  src/voix/                  New app
+  packaging/                 Installer: PyInstaller, Inno Setup, third-party notices
   src/geneograph_voix/       Test build, kept as reference
     Helpers/                 Audio, language, screen, resource helpers
     Models/                  Recognition, VAD, settings, glossary, templates
