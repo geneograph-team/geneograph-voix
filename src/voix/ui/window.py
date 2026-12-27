@@ -567,11 +567,12 @@ class Window(QMainWindow):
 
         def show(found: str | Exception) -> None:
             if isinstance(found, str) and not updates.is_newer(found, updates.current_version()):
-                dialog.report("found", tr("This is the latest version"), problem=False)
+                dialog.show_updates("✓ " + tr("You have the latest version"), good=True)
             elif isinstance(found, str):
+                dialog.show_updates(tr("VoIx %s is available") % found, good=True)
                 self._show_update(found)
             else:
-                dialog.report("found", tr("Updates could not be checked: %s") % found)
+                dialog.show_updates(tr("Updates could not be checked: %s") % found, problem=True)
 
         self._settings_open = dialog
         dialog.exec()

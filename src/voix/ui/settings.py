@@ -205,11 +205,14 @@ class SettingsDialog(QDialog):
         ]
 
     def _about(self) -> list[tuple[str, list[Line]]]:
-        check = QPushButton(tr("Check now"))
-        check.setAutoDefault(False)
-        check.clicked.connect(lambda: self._check_updates())
+        self.check = QPushButton(tr("Check now"))
+        self.check.setAutoDefault(False)
+        self.check.clicked.connect(self._look_for_updates)
         version = tr("Version %s") % updates.current_version()
-        self.lines["found"] = Line(version, tr("VoIx uses the internet only to check for updates."), check)
+        self.lines["found"] = Line(version, tr("VoIx uses the internet only to check for updates."), self.check)
+        page = QPushButton(tr("Open the page"))
+        page.setAutoDefault(False)
+        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.PROJECT)))
         nothing = tr("Nothing is downloaded or installed by itself.")
         licenses = installed() / "licenses"  # Only the installed app has them.
         show = None
@@ -225,6 +228,7 @@ class SettingsDialog(QDialog):
                 [
                     Line(tr("Private by design"), tr("Your records and voice stay on this computer."), None),
                     Line(tr("Free and open source"), built, show),
+                    Line(tr("VoIx on GitHub"), tr("Downloads, source code and reporting problems."), page),
                 ],
             ),
         ]
@@ -234,6 +238,15 @@ class SettingsDialog(QDialog):
     def report(self, name: str, text: str, problem: bool = True) -> None:
         """Show news about a setting below its name."""
         self.lines[name].say(text, problem)
+
+    def _look_for_updates(self) -> None:
+        self.check.setEnabled(False)  # Until the answer is shown.
+        self.report("found", tr("Looking for updates…"), problem=False)
+        self._check_updates()
+
+    def show_updates(self, text: str, problem: bool = False, good: bool = False) -> None:
+        self.check.setEnabled(True)
+        self.lines["found"].say(text, problem, good)
 
     def choose(self, name: str, value: str) -> None:
         box = self.controls[name]

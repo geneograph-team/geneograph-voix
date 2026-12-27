@@ -1,4 +1,5 @@
 import ast
+import io
 import json
 import re
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import voix
-from voix import system
+from voix import system, updates
 from voix.updates import is_newer
 
 SOURCE = Path(voix.__path__[0])
@@ -46,3 +47,11 @@ def test_keys_are_named_as_on_the_keyboard(monkeypatch: pytest.MonkeyPatch) -> N
 def test_versions() -> None:
     assert is_newer("0.10.0", "0.9.1") and is_newer("1.0", "0.9.1")
     assert not is_newer("0.1.0", "0.1.0") and not is_newer("", "0.1.0")
+
+
+def test_the_version_is_read_from_the_tag_of_a_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(*_: object, timeout: int) -> io.BytesIO:
+        return io.BytesIO(b'{"tag_name": "voix-v0.2.0"}')
+
+    monkeypatch.setattr("voix.updates.urlopen", answer)
+    assert updates.latest() == "0.2.0"

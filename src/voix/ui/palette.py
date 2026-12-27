@@ -133,6 +133,7 @@ QSplitter::handle {{ background: {p.border}; }}
 QSplitter::handle:hover {{ background: {p.control}; }}
 #small {{ color: {p.muted}; font-size: 12px; }}
 #small[warning="true"] {{ color: {p.warning}; }}
+#small[good="true"] {{ color: {p.primary}; font-weight: 600; }}
 #title {{ font-weight: 600; }}
 #heading {{ font-size: 20px; font-weight: 600; }}
 #group {{ color: {p.text_secondary}; font-weight: 600; }}

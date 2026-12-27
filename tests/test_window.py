@@ -639,6 +639,41 @@ def settings(app: App, microphones: list[str], problem: str = "") -> SettingsDia
     return SettingsDialog(window, values, microphones, problem, window.apply_settings, lambda: None, look)
 
 
+@pytest.mark.parametrize(
+    ("answer", "shown"),
+    [
+        ("", "✓ You have the latest version"),
+        ("99.0.0", "VoIx 99.0.0 is available"),
+        (OSError("no internet"), "Updates could not be checked: no internet"),
+    ],
+)
+def test_check_now_always_shows_an_answer(
+    app: App, monkeypatch: pytest.MonkeyPatch, answer: str | Exception, shown: str
+) -> None:
+    window: Any = app.window
+    waiting: list[Callable[[Any], None]] = []
+
+    def check(_: object, done: Callable[[Any], None]) -> None:
+        waiting.append(done)
+
+    def no_microphones(look_again: bool) -> list[str]:
+        return []
+
+    monkeypatch.setattr("voix.updates.check", check)
+    monkeypatch.setattr("voix.ui.window.confirm", always(False))
+    monkeypatch.setattr("voix.ui.window.microphones", no_microphones)
+
+    def press(dialog: SettingsDialog) -> int:
+        dialog.check.click()
+        assert not dialog.check.isEnabled() and dialog.lines["found"].hint.text() == "Looking for updates…"
+        waiting.pop()(answer)
+        assert dialog.check.isEnabled() and dialog.lines["found"].hint.text() == shown
+        return 0
+
+    monkeypatch.setattr(SettingsDialog, "exec", press)
+    window._settings()
+
+
 def test_settings_apply_at_once_and_explain_what_cannot_be_used(
     app: App, qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

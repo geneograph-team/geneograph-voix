@@ -10,7 +10,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 LATEST = "https://api.github.com/repos/geneograph-team/geneograph-voix/releases/latest"
-PAGE = "https://github.com/geneograph-team/geneograph-voix/releases/latest"
+PROJECT = "https://github.com/geneograph-team/geneograph-voix"
+PAGE = PROJECT + "/releases/latest"
 
 
 def current_version() -> str:
@@ -34,7 +35,7 @@ def latest() -> str:
         if error.code == 404:
             return ""
         raise
-    return str(data["tag_name"]).removeprefix("v")
+    return str(data["tag_name"]).removeprefix("voix-v")
 
 
 def check(post: Callable[[Callable[[], None]], None], done: Callable[[str | Exception], None]) -> None:

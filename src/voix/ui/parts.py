@@ -116,11 +116,12 @@ class Line(QWidget):
             row.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
         self.say("")
 
-    def say(self, text: str, problem: bool = False) -> None:
+    def say(self, text: str, problem: bool = False, good: bool = False) -> None:
         """Show this below the name, or the usual explanation if empty."""
         self.hint.setText(text or self.usual)
         self.hint.setVisible(bool(text or self.usual))
         self.hint.setProperty("warning", "true" if problem and text else "false")
+        self.hint.setProperty("good", "true" if good and text else "false")
         self.hint.style().unpolish(self.hint)
         self.hint.style().polish(self.hint)
 
