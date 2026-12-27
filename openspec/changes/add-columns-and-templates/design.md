@@ -56,7 +56,21 @@ transaction, after the backup. The founder already has real records in version 1
 gets a migration and a test now, although the rules require it only from the first public
 release.
 
+**Dates and numbers.** One module without dependencies turns number and month words into
+digits by fixed rules, so the same words always give the same result. It converts every
+guess of the engine. Guesses that give the same value count as one, and the first guess in
+words takes the last of the three places. A day that the month does not have, or words
+that do not form one number, are left as heard. "Сорок седьмого" alone is not taken for
+1847.
+
+Number and month words are given to the engine as hints in these columns. They must not
+switch off the "?" though: "двенадцатое" and "тринадцатое" are both known words. Here a
+field is marked when guesses with different values are close, whatever the glossary says.
+
 ## Risks
+
+- Almost no dates or numbers were in the recorded sessions, so their accuracy is unknown.
+  The founder's session in step 5 must include them.
 
 - A wrong step could lose a column's values. Tests compare the reopened file with the
   table on screen after every kind of change, undo and redo, and after a failed save.

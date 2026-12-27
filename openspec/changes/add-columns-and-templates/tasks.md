@@ -1,7 +1,7 @@
 # Tasks
 
 Each numbered step is one commit that leaves the app working. The founder can try new
-columns from step 2 and templates from step 3.
+columns from step 2, dates and numbers from step 3 and templates from step 4.
 
 ## 1. Column commands
 
@@ -15,15 +15,22 @@ columns from step 2 and templates from step 3.
 - [ ] 2.1 "+", header menu, dragging and the column dialog, usable from the keyboard.
 - [ ] 2.2 Update the glossary panel, counters and CSV export after column changes.
 
-## 3. Templates
+## 3. Dates and numbers
 
-- [ ] 3.1 Version 2 of the records file; test that a version 1 file opens with all records
+- [ ] 3.1 Convert dates and numbers; tests for every day, month and number up to 9,999,
+  usual word forms, incomplete dates and words that must stay.
+- [ ] 3.2 Column types, hints, guesses in words and marking.
+
+## 4. Templates
+
+- [ ] 4.1 Version 2 of the records file; test that a version 1 file opens with all records
   and that a backup exists.
-- [ ] 3.2 Ready-made templates, saving, replacing, renaming and deleting own templates.
-- [ ] 3.3 New table from a template, with its glossary lists.
+- [ ] 4.2 Ready-made templates, saving, replacing, renaming and deleting own templates.
+- [ ] 4.3 New table from a template, with its glossary lists.
 
-## 4. Acceptance
+## 5. Acceptance
 
-- [ ] 4.1 Founder makes a table of another record type, dictates into it, changes its columns
+- [ ] 5.1 Founder makes a table of another record type, dictates at least 30 dates and
+  numbers and some other fields into it, changes its columns
   and saves a template. Founder notes missing types, options or ready-made columns.
-- [ ] 4.2 Update docs, integrate the specs and archive this change.
+- [ ] 5.2 Update docs, integrate the specs and archive this change.
