@@ -204,22 +204,22 @@ def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) ->
     app.window.glossary.learn.setChecked(True)
     app.window.dictation.start()
     app.go(0, "Имя отца")
-    app.say("нестор васильев", "нестер васильев", lead=0.5)
+    app.say("демьян зимин", "демян зимин", lead=0.5)
     app.say("марфа ильина")
     assert not app.storage.glossaries()  # Neither marked nor unseen values teach anything.
 
     app.go(0, "Имя отца")
     app.press(Keys.Key_Return)
     father = app.cell(0, "Имя отца")[1]
-    assert words("Имя отца") == ("Васильев", "Нестор") and app.window.vocabulary(father).knows("нестор васильев")
+    assert words("Имя отца") == ("Демьян", "Зимин") and app.window.vocabulary(father).knows("демьян зимин")
     app.go(1, "Имя отца")
-    app.say("нестор васильев", "нестер васильев", lead=0.5)
+    app.say("демьян зимин", "демян зимин", lead=0.5)
     assert not app.table.cell(app.cell(1, "Имя отца")).marked
 
     app.go(0, "Имя матери")
-    app.say("ксения парфеньева", "ксения парфентьева", lead=0.5)
+    app.say("улита зорина", "улита зарина", lead=0.5)
     app.press(Keys.Key_2, Qt.KeyboardModifier.AltModifier)
-    assert words("Имя матери") == ("Ксения", "Парфентьева")
+    assert words("Имя матери") == ("Зарина", "Улита")
     app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert words("Имя матери") == ()
 
