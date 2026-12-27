@@ -30,9 +30,9 @@ computer, without the internet.
 
 | Windows | Mac |
 | --- | --- |
-| **[Download for Windows](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.2.0/GeneoGraph-VoIx-0.2.0-setup.exe)** | **[Download for Mac](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.2.0/GeneoGraph-VoIx-0.2.0-arm64.dmg)** |
+| **[Download for Windows](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.3.0/GeneoGraph-VoIx-0.3.0-setup.exe)** | **[Download for Mac](https://github.com/geneograph-team/geneograph-voix/releases/download/voix-v0.3.0/GeneoGraph-VoIx-0.3.0-arm64.dmg)** |
 | Windows 10 (version 1809 or later) or 11, 64-bit | Apple Silicon (M1 or later), macOS 14 or later |
-| Version 0.2.0, 664 MB | Version 0.2.0, 253 MB |
+| Version 0.3.0, 664 MB | Version 0.3.0, 253 MB |
 
 Everything is included, also the speech model. After the download you need no internet.
 
@@ -68,7 +68,7 @@ the first time. Download it only from this page.
 - **Three guesses for every phrase.** If the first one is wrong, press Alt+1, 2 or 3. Names VoIx
   is unsure about are marked with "?", and F8 goes through them later.
 - **Your own glossaries.** Give each column lists of names or places, and VoIx listens for them. It
-  can also learn the names you approve.
+  also learns the names you approve.
 - **Dates and numbers in digits.** "Двенадцатое марта тысяча восемьсот сорок седьмого года" becomes
   12.03.1847. Spoken punctuation becomes marks.
 - **Scans beside the table.** Open images or a whole folder, zoom, rotate and turn pages.
