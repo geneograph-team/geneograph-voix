@@ -11,7 +11,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from voix.tables import Cell, Column, InsertRow, RemoveRow, Row, SetCell, Step, Table, new_id
+from voix.tables import (
+    Cell,
+    ChangeColumn,
+    Column,
+    InsertColumn,
+    InsertRow,
+    MoveColumn,
+    RemoveColumn,
+    RemoveRow,
+    Row,
+    SetCell,
+    Step,
+    Table,
+    new_id,
+)
 
 VERSION = 1
 BACKUPS = 10
@@ -134,10 +148,8 @@ class Storage:
             (project,) = self._db.execute("SELECT id FROM projects").fetchone()
             created = datetime.now().isoformat(timespec="seconds")
             self._db.execute("INSERT INTO tables VALUES (?, ?, ?, ?)", (table, project, name, created))
-            self._db.executemany(
-                "INSERT INTO columns VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                [(c.id, table, i, c.label, c.kind, c.append, c.dictate, c.width) for i, c in enumerate(columns)],
-            )
+            for index, column in enumerate(columns):
+                self._put_column(table, index, column)
             self._db.executemany("INSERT INTO rows VALUES (?, ?, ?)", [(new_id(), table, i) for i in range(rows)])
         return table
 
@@ -193,6 +205,40 @@ class Storage:
                             "UPDATE rows SET position = position - 1 WHERE table_id = ? AND position > ?",
                             (table, index),
                         )
+                    case InsertColumn(index, column, cells, glossaries):
+                        self._shift_columns(table, index, 1)
+                        self._put_column(table, index, column)
+                        for row, cell in cells.items():
+                            self._put(row, {column.id: cell})
+                        self._db.executemany(
+                            "INSERT INTO column_glossaries SELECT ?, id FROM glossaries WHERE id = ?",
+                            [(column.id, glossary) for glossary in glossaries],
+                        )
+                    case RemoveColumn(index, column):
+                        self._db.execute("DELETE FROM cells WHERE column_id = ?", (column.id,))
+                        self._db.execute("DELETE FROM columns WHERE id = ?", (column.id,))
+                        self._shift_columns(table, index + 1, -1)
+                    case MoveColumn(column, before, after):
+                        self._shift_columns(table, before + 1, -1)
+                        self._shift_columns(table, after, 1, but=column)
+                        self._db.execute("UPDATE columns SET position = ? WHERE id = ?", (after, column))
+                    case ChangeColumn(_, after):
+                        self._db.execute(
+                            "UPDATE columns SET label = ?, kind = ?, append = ?, dictate = ? WHERE id = ?",
+                            (after.label, after.kind, after.append, after.dictate, after.id),
+                        )
+
+    def _put_column(self, table: str, index: int, c: Column) -> None:
+        self._db.execute(
+            "INSERT INTO columns VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.id, table, index, c.label, c.kind, c.append, c.dictate, c.width),
+        )
+
+    def _shift_columns(self, table: str, start: int, by: int, but: str = "") -> None:
+        self._db.execute(
+            "UPDATE columns SET position = position + ? WHERE table_id = ? AND position >= ? AND id != ?",
+            (by, table, start, but),
+        )
 
     def _put(self, row: str, cells: Mapping[str, Cell]) -> None:
         self._db.executemany(

@@ -12,6 +12,7 @@ from PySide6.QtCore import (
     QPersistentModelIndex,
     QRect,
     Qt,
+    QTimer,
     Signal,
 )
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen, QResizeEvent
@@ -58,8 +59,8 @@ class GridModel(QAbstractTableModel):
 
     def place(self, key: Key) -> QModelIndex:
         row = self.table.row_index(key[0])
-        column = next(i for i, column in enumerate(self.table.columns) if column.id == key[1])
-        return NONE if row is None else self.index(row, column)
+        column = next((i for i, column in enumerate(self.table.columns) if column.id == key[1]), None)
+        return NONE if row is None or column is None else self.index(row, column)
 
     def data(self, index: Index, role: int = Role.DisplayRole) -> Any:
         if not index.isValid():
@@ -108,6 +109,9 @@ class GridModel(QAbstractTableModel):
                     self.endRemoveRows()
                 case SetCell():
                     pass
+                case _:  # The columns changed.
+                    self.beginResetModel()
+                    self.endResetModel()
         # Counters of any row may have changed too. The view repaints only what is visible.
         if self._rows:
             self.dataChanged.emit(self.index(0, 0), self.index(len(self._rows) - 1, self.columnCount() - 1))
@@ -190,6 +194,7 @@ class Grid(QTableView):
     editing = Signal(object)  # The key being edited, or None.
     problem = Signal(str)
     approved = Signal(object)  # The key of a cell the user typed or accepted.
+    columns_changed = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -212,6 +217,8 @@ class Grid(QTableView):
         self.verticalHeader().setDefaultSectionSize(33)
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.horizontalHeader().setHighlightSections(True)
+        self.horizontalHeader().setSectionsMovable(True)
+        self.horizontalHeader().sectionMoved.connect(self._dragged)
         self.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.setAccessibleName(self.tr("Table"))
 
@@ -224,13 +231,31 @@ class Grid(QTableView):
         self.setModel(self.grid_model)
         if old:  # pyright: ignore[reportUnnecessaryComparison]
             old.deleteLater()
-        header = self.horizontalHeader()
-        header.blockSignals(True)
-        for index, column in enumerate(dictation.table.columns):
-            self.setColumnWidth(index, column.width)
-        header.blockSignals(False)
+        self.grid_model.modelReset.connect(self._show_columns)
+        self._show_widths()
         self.selectionModel().currentChanged.connect(self._current_changed)
         self.follow()
+
+    def _show_widths(self) -> None:
+        header = self.horizontalHeader()
+        header.blockSignals(True)
+        for index, column in enumerate(self.dictation.table.columns):
+            self.setColumnWidth(index, column.width)
+        header.blockSignals(False)
+
+    def _show_columns(self) -> None:
+        self._show_widths()
+        self.columns_changed.emit()
+
+    def _dragged(self, _: int, before: int, after: int) -> None:
+        """The table owns the order. Put the header back and move the column there."""
+        header = self.horizontalHeader()
+        header.blockSignals(True)
+        header.moveSection(after, before)
+        header.blockSignals(False)
+        id = self.dictation.table.columns[before].id
+        # Not while the header still handles the mouse.
+        QTimer.singleShot(0, self, lambda: self.attempt(lambda: self.dictation.table.move_column(id, after)))
 
     def follow(self) -> None:
         """Show where the dictation is now."""

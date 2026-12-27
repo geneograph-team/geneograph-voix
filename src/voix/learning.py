@@ -37,7 +37,7 @@ class Learning:
         return True
 
     def forget_corrected(self) -> bool:
-        """Drop words whose cells were undone or changed, such as typing mistakes. Deleted rows change nothing."""
+        """Drop words whose cells were undone or changed, such as typing mistakes. Deletions change nothing."""
         dropped = False
         for (label, word), cells in list(self._taught.items()):
             cells -= {key for key in cells if self._withdrawn(key, word)}
@@ -50,7 +50,7 @@ class Learning:
         return dropped
 
     def _withdrawn(self, key: Key, word: str) -> bool:
-        if self._table.row_index(key[0]) is None:
+        if self._table.revision(key) is None:
             return False
         cell = self._table.cell(key)
         return cell is None or cell.marked or word not in re.findall(r"\w+", cell.text)

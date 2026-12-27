@@ -227,7 +227,7 @@ class Dictation:
         columns = {column.id: index for index, column in enumerate(self.table.columns)}
 
         def place(key: Key) -> tuple[int, int]:
-            return order.get(key[0], -1), columns[key[1]]
+            return order.get(key[0], -1), columns.get(key[1], -1)
 
         here = place(self.current)
         self._flow = Flow(next((key for key in marked if place(key) > here), marked[0]))
@@ -243,10 +243,13 @@ class Dictation:
             self.updated()
 
     def keep_position(self) -> None:
-        """Rows may have been removed, also by undo. Never point to a row that is gone."""
+        """Rows and columns may have been removed, also by undo. Never point to one that is gone."""
+        row, column = self._flow.position
+        if not self.table.has_column(column):
+            self._flow = Flow((row, self.table.beside(column)))
         if self.table.row_index(self._flow.position[0]) is None:
             last = self._flow.last
-            keep = last if last and self.table.row_index(last[0]) is not None else None
+            keep = last if last and self.table.revision(last) is not None else None
             self._flow = Flow(keep or (self.table.rows[-1].id, self._first()[1]))
 
     # The microphone
@@ -306,11 +309,14 @@ class Dictation:
         if not result.guesses:
             return
         table, flow = self.table, phrase.flow
-        column = table.column(key[1])
-        guesses = [vocabulary.write(guess, column.kind) for guess in result.guesses[:3]]
         revision = table.revision(key)
         if revision is None:
-            self.last = Heard(key, guesses[0], "Its row was deleted, so it was not entered.")
+            self.last = Heard(key, result.guesses[0], "Its row or column was deleted, so it was not entered.")
+            return
+        column = table.column(key[1])
+        guesses = [vocabulary.write(guess, column.kind) for guess in result.guesses[:3]]
+        if column.counter:
+            self.last = Heard(key, guesses[0], "This column counts by itself, so nothing was entered.")
             return
         if key == self.editing or (revision > phrase.clock and revision != flow.written.get(key)):
             self.last = Heard(key, guesses[0], "The cell was edited meanwhile, so it was not entered.")

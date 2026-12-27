@@ -9,4 +9,4 @@ acceptance criteria active. Archive completed verified changes in
 (approved, in progress),
 [add-scan-viewer](add-scan-viewer/proposal.md) (approved, in
 progress) and [add-columns-and-templates](add-columns-and-templates/proposal.md)
-(proposed).
+(approved, in progress).

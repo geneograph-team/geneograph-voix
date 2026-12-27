@@ -5,15 +5,15 @@ columns from step 2, dates and numbers from step 3 and templates from step 4.
 
 ## 1. Column commands
 
-- [ ] 1.1 Insert, remove, move and change steps with undo and redo, and the protecting rules.
-- [ ] 1.2 Save them; tests compare the reopened file after each kind, a failed save and a
+- [x] 1.1 Insert, remove, move and change steps with undo and redo, and the protecting rules.
+- [x] 1.2 Save them; tests compare the reopened file after each kind, a failed save and a
   sudden stop.
-- [ ] 1.3 Dictation when the current or a phrase's column is removed, moved or skipped.
+- [x] 1.3 Dictation when the current or a phrase's column is removed, moved or skipped.
 
 ## 2. Columns in the window
 
-- [ ] 2.1 "+", header menu, dragging and the column dialog, usable from the keyboard.
-- [ ] 2.2 Update the glossary panel, counters and CSV export after column changes.
+- [x] 2.1 "+", header menu, dragging and the column dialog, usable from the keyboard.
+- [x] 2.2 Update the glossary panel, counters and CSV export after column changes.
 
 ## 3. Dates and numbers
 

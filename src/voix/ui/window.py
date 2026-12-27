@@ -42,7 +42,8 @@ from voix.dictation import Dictation, EngineThread, Microphone, Recognizer
 from voix.learning import Learning
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Samples, Vocabulary, missing_files
 from voix.storage import Storage, export_csv, formula_like_cells
-from voix.tables import Key, default_columns
+from voix.tables import Column, Key, default_columns, new_id
+from voix.ui.columns import ColumnDialog
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
@@ -244,7 +245,12 @@ class Window(QMainWindow):
         self.grid.problem.connect(self.show_problem)
         self.grid.editing.connect(self._editing)
         self.grid.approved.connect(self._approved)
-        self.grid.horizontalHeader().sectionResized.connect(self._resized)
+        self.grid.columns_changed.connect(self._columns_changed)
+        header = self.grid.horizontalHeader()
+        header.sectionResized.connect(self._resized)
+        header.sectionDoubleClicked.connect(self._header_double_clicked)
+        header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        header.customContextMenuRequested.connect(self._header_menu)
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._row_menu)
         self.glossary = GlossaryPanel(self._storage)
@@ -282,6 +288,10 @@ class Window(QMainWindow):
             lambda: self._attempt(lambda: self.dictation.table.insert_rows(len(self.dictation.table.rows)))
         )
         foot.addWidget(add)
+        add_column = QPushButton(self.tr("+ Column"))
+        add_column.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        add_column.clicked.connect(lambda: self._add_column(len(self.dictation.table.columns)))
+        foot.addWidget(add_column)
         foot.addStretch()
         foot.addWidget(self.status)
 
@@ -449,6 +459,8 @@ class Window(QMainWindow):
 
     def _place(self, key: Key) -> str:
         table = self.dictation.table
+        if not table.has_column(key[1]):
+            return self.tr("Removed column")
         row = table.row_index(key[0])
         label = table.column(key[1]).label
         return label if row is None else self.tr("%s, row %d") % (label, row + 1)
@@ -580,7 +592,65 @@ class Window(QMainWindow):
             self.status.setText(self.tr("Exported to %s") % name)
 
     def _resized(self, index: int, _: int, width: int) -> None:
-        self._attempt(lambda: self._storage.set_width(self.dictation.table.columns[index].id, width))
+        table = self.dictation.table
+        id = table.columns[index].id
+        table.set_width(id, width)
+        self._attempt(lambda: self._storage.set_width(id, width))
+
+    def _columns_changed(self) -> None:
+        self._vocabularies.clear()
+        self.glossary.show_table(self.dictation.table)
+
+    def _header_double_clicked(self, index: int) -> None:
+        self._edit_column(self.dictation.table.columns[index])
+
+    def _header_menu(self, position: QPoint) -> None:
+        header = self.grid.horizontalHeader()
+        index = header.logicalIndexAt(position)
+        if index >= 0:
+            menu = QMenu(self)
+            self._fill_column_menu(menu, self.dictation.table.columns[index])
+            menu.exec(header.mapToGlobal(position))
+
+    def _fill_column_menu(self, menu: QMenu, column: Column) -> None:
+        table = self.dictation.table
+        index = table.columns.index(column)
+        menu.addAction(self.tr("Change column…"), lambda: self._edit_column(column))
+        menu.addAction(self.tr("Add column to the left…"), lambda: self._add_column(index))
+        menu.addAction(self.tr("Add column to the right…"), lambda: self._add_column(index + 1))
+        left = menu.addAction(
+            self.tr("Move left"), lambda: self._attempt(lambda: table.move_column(column.id, index - 1))
+        )
+        left.setEnabled(index > 0)
+        right = menu.addAction(
+            self.tr("Move right"), lambda: self._attempt(lambda: table.move_column(column.id, index + 1))
+        )
+        right.setEnabled(index < len(table.columns) - 1)
+        menu.addAction(self.tr("Remove column"), lambda: self._remove_column(column))
+
+    def _add_column(self, index: int) -> None:
+        def save(column: Column) -> None:
+            self.dictation.table.insert_column(index, column)
+
+        ColumnDialog(self, self.tr("New column"), Column(new_id(), ""), save).exec()
+
+    def _edit_column(self, column: Column) -> None:
+        ColumnDialog(self, self.tr("Change column"), column, self.dictation.table.change_column).exec()
+
+    def _remove_column(self, column: Column) -> None:
+        table = self.dictation.table
+        if count := table.filled(column.id):
+            question = QMessageBox(self)
+            question.setText(self.tr('"%s" has values in %d rows.') % (column.label, count))
+            question.setInformativeText(
+                self.tr("They are removed with it. Ctrl+Z brings them back until you close VoIx.")
+            )
+            remove = question.addButton(self.tr("Remove column"), QMessageBox.ButtonRole.DestructiveRole)
+            question.addButton(QMessageBox.StandardButton.Cancel)
+            question.exec()
+            if question.clickedButton() is not remove:
+                return
+        self._attempt(lambda: table.remove_column(column.id, self._storage.column_glossaries(column.id)))
 
     def _row_menu(self, position: QPoint) -> None:
         table, rows = self.dictation.table, self.grid.selected_rows()
@@ -591,6 +661,9 @@ class Window(QMainWindow):
         menu.addAction(self.tr("Insert row above"), lambda: self._attempt(lambda: table.insert_rows(indexes[0])))
         menu.addAction(self.tr("Insert row below"), lambda: self._attempt(lambda: table.insert_rows(indexes[-1] + 1)))
         menu.addAction(self.tr("Delete %d rows") % len(rows), lambda: self._attempt(lambda: table.remove_rows(rows)))
+        menu.addSeparator()
+        column = table.column(self.dictation.current[1])
+        self._fill_column_menu(menu.addMenu(self.tr("Column: %s") % column.label.replace("&", "&&")), column)
         menu.exec(self.grid.viewport().mapToGlobal(position))
 
     # Editing

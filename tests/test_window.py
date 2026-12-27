@@ -8,13 +8,14 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit, QMenu
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from voix.dictation import Answer
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
 from voix.tables import Cell, Key
+from voix.ui.columns import ColumnDialog
 from voix.ui.window import Window
 
 Keys = Qt.Key
@@ -273,3 +274,57 @@ def test_a_problem_is_shown_until_the_next_change(app: App) -> None:
 def test_missing_models_are_reported(app: App, tmp_path: Path) -> None:
     app.window.load_models(tmp_path)
     assert "is missing" in app.window.status.text()
+
+
+def test_columns_are_changed_in_the_window(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    window = app.window
+
+    def labels() -> list[str]:
+        model = window.grid.grid_model
+        shown = [model.headerData(i, Qt.Orientation.Horizontal) for i in range(model.columnCount())]
+        assert shown == [column.label for column in app.table.columns]
+        return shown
+
+    def answer(label: str, kind: int = 0) -> Callable[[ColumnDialog], int]:
+        def run(dialog: ColumnDialog) -> int:
+            dialog.label.setText("имя")  # Taken already, so the dialog stays open and says why.
+            dialog.accept()
+            assert dialog.problem.text() and dialog.result() == 0
+            dialog.label.setText(label)
+            dialog.kind.setCurrentIndex(kind)
+            dialog.accept()
+            return dialog.result()
+
+        return run
+
+    before = labels()
+    app.go(1, "Имя")
+    monkeypatch.setattr(ColumnDialog, "exec", answer("Возраст", 3))
+    window._add_column(6)  # pyright: ignore[reportPrivateUsage]
+    assert labels()[6] == "Возраст" and app.table.columns[6].kind == "number"
+    assert window.dictation.current == app.cell(1, "Имя")
+    assert window.grid.currentIndex() == window.grid.grid_model.place(app.cell(1, "Имя"))
+    assert window.glossary.column.findText("Column: Возраст") >= 0
+
+    header = window.grid.horizontalHeader()
+    header.resizeSection(6, 222)
+    header.moveSection(6, 0)
+    QTest.qWait(20)
+    assert labels()[0] == "Возраст" and header.visualIndex(3) == 3 and header.sectionSize(0) == 222
+
+    age = app.cell(1, "Возраст")
+    app.table.set_cell(age, Cell("45"))
+    window.dictation.select(age)
+    asked: list[str] = []
+
+    def agree(box: QMessageBox) -> int:
+        asked.append(box.text())
+        box.buttons()[0].click() if box.buttons()[0].text() == "Remove column" else box.buttons()[1].click()
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", agree)
+    window._remove_column(app.table.columns[0])  # pyright: ignore[reportPrivateUsage]
+    assert labels() == before and "1 rows" in asked[0]
+    assert window.grid.currentIndex().isValid() and window.dictation.current[1] != age[1]
+    app.press(Keys.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert labels()[0] == "Возраст" and app.table.text(age) == "45" and header.sectionSize(0) == 222

@@ -4,12 +4,14 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from voix.storage import Storage, StorageError, export_csv, formula_like_cells, read_test_build_glossaries
-from voix.tables import Cell, Table, default_columns
+from voix.tables import Cell, Column, Table, default_columns
 
 
 def open_new(folder: Path) -> tuple[Storage, Table]:
@@ -139,4 +141,59 @@ def test_glossaries(tmp_path: Path) -> None:
     with pytest.raises(StorageError):
         read_test_build_glossaries(file)
     assert storage.glossaries() == [glossary]
+    storage.close()
+
+
+def test_every_column_change_and_its_undo_is_saved(tmp_path: Path) -> None:
+    storage, table = open_new(tmp_path)
+    storage.add_glossaries([("Имена", ["Анна"])])
+    (names,) = storage.glossaries()
+    name, note = by_label(table, "Имя"), by_label(table, "Комментарий")
+    storage.use_glossary(name, names.id, True)
+    for row, text in zip(table.rows, ("Анна", "007"), strict=False):
+        table.set_cell((row.id, name), Cell(text, True, (text, "другое")))
+    table.set_cell((table.rows[0].id, note), Cell("лист порван"))
+
+    def state(table: Table) -> object:
+        lists = [storage.column_glossaries(column.id) for column in table.columns]
+        return table.columns, [(row.id, row.cells) for row in table.rows], lists
+
+    def same_after_reopening() -> None:
+        assert state(storage.open_table(table.id)) == state(table)
+
+    changes: list[Callable[[], None]] = [
+        lambda: table.insert_column(3, Column("new", "Возраст", "number")),
+        lambda: table.set_cell((table.rows[1].id, "new"), Cell("45")),
+        lambda: table.move_column(name, 0),
+        lambda: table.move_column(name, len(table.columns) - 1),
+        lambda: table.move_column(note, 4),
+        lambda: table.change_column(replace(table.column(name), label="Имя младенца", kind="text", append=True)),
+        lambda: table.remove_column(name, storage.column_glossaries(name)),
+        lambda: table.remove_column("new"),
+        lambda: table.remove_column(by_label(table, "№")),
+    ]
+    seen = [state(table)]
+    for change in changes:
+        change()
+        same_after_reopening()
+        seen.append(state(table))
+    for expected in reversed(seen[:-1]):
+        table.undo()
+        assert state(table) == expected
+        same_after_reopening()
+    for expected in seen[1:]:
+        table.redo()
+        assert state(table) == expected
+        same_after_reopening()
+
+    db = storage._db  # pyright: ignore[reportPrivateUsage]
+    before = state(table)
+    db.execute("CREATE TEMP TRIGGER stop BEFORE UPDATE ON columns BEGIN SELECT RAISE(ABORT, 'broken'); END")
+    with pytest.raises(StorageError):
+        table.move_column(note, 0)
+    with pytest.raises(StorageError):
+        table.remove_column(note)
+    assert state(table) == before
+    db.execute("DROP TRIGGER stop")
+    same_after_reopening()
     storage.close()

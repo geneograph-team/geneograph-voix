@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import uuid4
 
-type Kind = Literal["text", "name", "sex", "row_number", "male_number", "female_number"]
+type Kind = Literal["text", "name", "date", "number", "sex", "row_number", "male_number", "female_number"]
 type Key = tuple[str, str]  # Row ID and column ID.
 
 COUNTERS = ("row_number", "male_number", "female_number")
@@ -69,7 +69,37 @@ class RemoveRow:
     cells: Mapping[str, Cell]
 
 
-type Step = SetCell | InsertRow | RemoveRow
+@dataclass(frozen=True, slots=True)
+class InsertColumn:
+    index: int
+    column: Column
+    cells: Mapping[str, Cell]  # By row.
+    glossaries: tuple[str, ...] = ()  # The lists chosen for it.
+
+
+@dataclass(frozen=True, slots=True)
+class RemoveColumn:
+    index: int
+    column: Column
+    cells: Mapping[str, Cell]
+    glossaries: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MoveColumn:
+    column: str
+    before: int
+    after: int
+
+
+@dataclass(frozen=True, slots=True)
+class ChangeColumn:
+    before: Column
+    after: Column
+
+
+type ColumnStep = InsertColumn | RemoveColumn | MoveColumn | ChangeColumn
+type Step = SetCell | InsertRow | RemoveRow | ColumnStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +138,28 @@ def _inverse(step: Step) -> Step:
             return RemoveRow(index, row, cells)
         case RemoveRow(index, row, cells):
             return InsertRow(index, row, cells)
+        case InsertColumn(index, column, cells, glossaries):
+            return RemoveColumn(index, column, cells, glossaries)
+        case RemoveColumn(index, column, cells, glossaries):
+            return InsertColumn(index, column, cells, glossaries)
+        case MoveColumn(column, before, after):
+            return MoveColumn(column, after, before)
+        case ChangeColumn(before, after):
+            return ChangeColumn(after, before)
+
+
+def check_columns(columns: Sequence[Column]) -> None:
+    """Raises with the reason if a table could not work with these columns."""
+    labels = [column.label.strip().casefold() for column in columns]
+    if not all(labels):
+        raise ValueError("A column needs a name.")
+    if len(set(labels)) < len(labels):
+        raise ValueError("Another column already has this name.")
+    single = [column.kind for column in columns if column.kind == "sex" or column.counter]
+    if len(set(single)) < len(single):
+        raise ValueError("A table can have only one sex column and one counter of each kind.")
+    if not any(column.dictate and not column.counter for column in columns):
+        raise ValueError("At least one column must be filled by dictation.")
 
 
 class Table:
@@ -130,6 +182,7 @@ class Table:
         self._undo: list[Change] = []
         self._redo: list[Change] = []
         self._columns = {column.id: column for column in self.columns}
+        self._removed: dict[str, int] = {}  # Where removed columns were.
         self._indexes: dict[str, int] = {}
         self._counters: dict[Key, int] = {}
         self.clock = 0  # Grows with every change; a cell keeps the time of its last edit.
@@ -143,14 +196,25 @@ class Table:
     def row_index(self, id: str) -> int | None:
         return self._indexes.get(id)
 
+    def has_column(self, id: str) -> bool:
+        return id in self._columns
+
+    def beside(self, column: str) -> str:
+        """The next column to dictate into after a removed one."""
+        fields = [c.id for c in self.columns[self._removed.get(column, 0) :] if c.dictate and not c.counter]
+        return fields[0] if fields else next(c.id for c in self.columns if c.dictate and not c.counter)
+
+    def filled(self, column: str) -> int:
+        return sum(column in row.cells for row in self.rows)
+
     def cell(self, key: Key) -> Cell | None:
         index = self._indexes.get(key[0])
         return None if index is None else self.rows[index].cells.get(key[1])
 
     def revision(self, key: Key) -> int | None:
-        """The clock at the last edit of the cell, 0 if never edited. None if its row is gone."""
+        """The clock at the last edit of the cell, 0 if never edited. None if its row or column is gone."""
         index = self._indexes.get(key[0])
-        return None if index is None else self.rows[index].revisions.get(key[1], 0)
+        return None if index is None or key[1] not in self._columns else self.rows[index].revisions.get(key[1], 0)
 
     def text(self, key: Key) -> str:
         if self._columns[key[1]].counter:
@@ -230,6 +294,41 @@ class Table:
             steps.append(InsertRow(0, new_id(), {}))
         self._do(steps, None)
 
+    def insert_column(self, index: int, column: Column) -> None:
+        columns = [*self.columns[:index], column, *self.columns[index:]]
+        check_columns(columns)
+        self._do([InsertColumn(index, column, {})], None)
+
+    def remove_column(self, id: str, glossaries: Iterable[str] = ()) -> None:
+        """The glossary lists are kept only so that undo can restore them."""
+        check_columns([column for column in self.columns if column.id != id])
+        cells = {row.id: row.cells[id] for row in self.rows if id in row.cells}
+        self._do([RemoveColumn(self._position(id), self._columns[id], cells, tuple(glossaries))], None)
+
+    def move_column(self, id: str, index: int) -> None:
+        before = self._position(id)
+        if before != index and 0 <= index < len(self.columns):
+            self._do([MoveColumn(id, before, index)], None)
+
+    def change_column(self, column: Column) -> None:
+        before = self._columns[column.id]
+        check_columns([column if other.id == column.id else other for other in self.columns])
+        if column.counter and not before.counter and self.filled(column.id):
+            raise ValueError("This column has values, which a counter would hide.")
+        if before != column:
+            self._do([ChangeColumn(before, column)], None)
+
+    def set_width(self, id: str, width: int) -> None:
+        """Not a change to undo. The owner saves it."""
+        self._replace(replace(self._columns[id], width=width))
+
+    def _position(self, id: str) -> int:
+        return next(index for index, column in enumerate(self.columns) if column.id == id)
+
+    def _replace(self, column: Column) -> None:
+        self.columns = tuple(column if other.id == column.id else other for other in self.columns)
+        self._columns[column.id] = column
+
     def undo(self) -> Change | None:
         return self._move(self._undo, self._redo, backwards=True)
 
@@ -277,6 +376,22 @@ class Table:
                     self.rows.insert(index, Row(row, dict(cells)))
                 case RemoveRow(index, _, _):
                     del self.rows[index]
+                case InsertColumn(index, column, cells):
+                    self.columns = (*self.columns[:index], column, *self.columns[index:])
+                    for row, cell in cells.items():
+                        self.rows[self._indexes[row]].cells[column.id] = cell
+                case RemoveColumn(index, column, cells):
+                    self.columns = (*self.columns[:index], *self.columns[index + 1 :])
+                    self._removed[column.id] = index
+                    for row in cells:
+                        del self.rows[self._indexes[row]].cells[column.id]
+                case MoveColumn(id, before, after):
+                    columns = [*self.columns[:before], *self.columns[before + 1 :]]
+                    columns.insert(after, self._columns[id])
+                    self.columns = tuple(columns)
+                case ChangeColumn(_, after):
+                    self._replace(replace(after, width=self._columns[after.id].width))
+        self._columns = {column.id: column for column in self.columns}
         self._refresh()
         self.changed(steps)
 

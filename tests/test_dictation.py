@@ -252,3 +252,27 @@ def test_fixing_a_long_field_does_not_lose_its_next_phrase() -> None:
     desk.end()
     desk.answer("марфа")
     assert desk.texts()[2] == "луша марфа"
+
+
+def test_column_changes_never_redirect_a_phrase() -> None:
+    desk = Desk()
+    desk.say()
+    desk.table.move_column("name", 3)
+    desk.answer("анна")
+    assert desk.table.text(("r0", "name")) == "Анна"
+
+    desk.dictation.select(("r0", "sur"))
+    desk.say()
+    desk.table.remove_column("sur")
+    desk.dictation.keep_position()
+    assert desk.dictation.current == ("r0", "long")
+    desk.answer("зимина")
+    last = desk.dictation.last
+    assert last and last.text == "зимина" and "deleted" in last.problem and desk.dictation.listening
+    desk.say()
+    desk.answer("лука")
+    assert desk.table.text(("r0", "long")) == "лука"
+    desk.dictation.select(("r0", "n"))
+    desk.say()
+    desk.answer("пять")
+    assert desk.dictation.last and desk.dictation.last.problem and desk.dictation.listening

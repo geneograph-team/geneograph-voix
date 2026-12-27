@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from voix.tables import Cell, Column, Row, SetCell, Table
@@ -93,3 +95,33 @@ def test_changes_are_reported_after_they_are_applied() -> None:
     table.changed = lambda steps: seen.append((steps[0], table.text(("r0", "name"))))
     table.set_cell(("r0", "name"), Cell("Анна"))
     assert seen == [(SetCell("r0", "name", None, Cell("Анна")), "Анна")]
+
+
+def test_changes_that_would_break_a_table_are_refused() -> None:
+    table = make()
+    table.set_cell(("r0", "note"), Cell("лист порван"))
+    refused = [
+        lambda: table.insert_column(0, Column("x", " ")),
+        lambda: table.insert_column(0, Column("x", "имя")),
+        lambda: table.insert_column(0, Column("x", "Пол матери", "sex")),
+        lambda: table.change_column(replace(LONG, kind="male_number")),
+        lambda: table.remove_column("w") or table.change_column(replace(NOTE, kind="female_number")),
+    ]
+    for change in refused:
+        with pytest.raises(ValueError):
+            change()
+    for column in ("sex", "name"):
+        table.remove_column(column)
+    with pytest.raises(ValueError):
+        table.remove_column("long")
+    with pytest.raises(ValueError):
+        table.change_column(replace(LONG, dictate=False))
+    assert table.text(("r0", "note")) == "лист порван"
+
+
+def test_a_new_width_survives_undo_of_another_change() -> None:
+    table = make()
+    table.change_column(replace(NAME, label="Имя младенца"))
+    table.set_width("name", 333)
+    table.undo()
+    assert (table.column("name").label, table.column("name").width) == ("Имя", 333)

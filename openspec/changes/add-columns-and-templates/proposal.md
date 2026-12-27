@@ -1,6 +1,6 @@
 # Add columns and templates
 
-**Status:** proposed on 2026-12-27. Waiting for founder approval; nothing is built.
+**Status:** approved by the founder on 2026-12-27. In progress; see [tasks](tasks.md).
 
 ## Why
 
