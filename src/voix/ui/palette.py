@@ -123,6 +123,8 @@ QPushButton:checked {{ background: {p.selected}; color: {p.on_selected}; border-
 QPushButton::menu-indicator {{ image: none; width: 0; }}
 #tool {{ padding: 4px 9px; }}
 #tool:focus {{ padding: 3px 8px; }}
+#primary {{ background: {p.primary}; color: {p.on_primary}; border-color: {p.primary}; font-weight: 600; }}
+#primary:focus {{ border-color: {p.text}; }}
 #listen {{ text-align: left; font-weight: 600; padding: 4px 12px; }}
 #listen[start="true"] {{ background: {p.primary}; color: {p.on_primary}; border-color: {p.primary}; }}
 #guess {{ font-size: 16px; padding: 2px 9px; }}

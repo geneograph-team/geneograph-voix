@@ -1,0 +1,47 @@
+"""Line icons in the style of GeneoGraph. Most are its own; the export, settings and layout icons were drawn here."""
+
+from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+
+SIZE = 18
+SHAPES = {
+    "undo": '<path d="M9 7H5V3"/><path d="M5 7a8 8 0 1 1-1 8"/>',
+    "redo": '<path d="M15 7h4V3"/><path d="M19 7a8 8 0 1 0 1 8"/>',
+    "new": '<path d="M12 5v14M5 12h14"/>',
+    "open": '<path d="M3 7h7l2 2h9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>',
+    "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 5M15.5 8.5h.01"/>',
+    "export": '<path d="M12 15V3M7 8l5-5 5 5M4 16v4h16v-4"/>',
+    "glossary": '<path d="M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+    "settings": (
+        '<path d="M10.3 5.2L10.4 2.7L13.6 2.7L13.7 5.2L15.6 6.0L17.5 4.3L19.7 6.5L18.0 8.4L'
+        "18.8 10.3L21.3 10.4L21.3 13.6L18.8 13.7L18.0 15.6L19.7 17.5L17.5 19.7L15.6 18.0L"
+        "13.7 18.8L13.6 21.3L10.4 21.3L10.3 18.8L8.4 18.0L6.5 19.7L4.3 17.5L6.0 15.6L"
+        '5.2 13.7L2.7 13.6L2.7 10.4L5.2 10.3L6.0 8.4L4.3 6.5L6.5 4.3L8.4 6.0Z"/>'
+        '<circle cx="12" cy="12" r="2.8"/>'
+    ),
+    "more": '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>',
+    "close": '<path d="M6 6l12 12M18 6 6 18"/>',
+    "back": '<path d="m15 5-7 7 7 7"/>',
+    "forward": '<path d="m9 5 7 7-7 7"/>',
+    "smaller": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7.5 10.5h6"/>',
+    "larger": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M10.5 7.5v6M7.5 10.5h6"/>',
+    "fit": '<path d="M3 4v16M21 4v16M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3"/>',
+    "rotate": '<path d="M17 7h4V3"/><path d="M20.5 7.5A9 9 0 1 0 19 18"/>',
+    "beside": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 4v16M14.5 9H18M14.5 12H18M14.5 15H18"/>',
+    "above": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 11h18M7 14.5h10M7 17h10"/>',
+    "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/>',
+}
+
+
+def icon(name: str, color: str) -> QIcon:
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+        f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{SHAPES[name]}</svg>'
+    )
+    picture = QPixmap(SIZE * 3, SIZE * 3)  # Sharp up to a screen scale of 300 %.
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    QSvgRenderer(QByteArray(svg.encode())).render(painter)
+    painter.end()
+    return QIcon(picture)

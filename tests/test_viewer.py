@@ -1,9 +1,10 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFileDialog
 from pytestqt.qtbot import QtBot
 from test_scans import picture, tiff_with_pages
 from test_window import App, Keys, app, editor  # pyright: ignore[reportUnusedImport]  # noqa: F401
@@ -128,3 +129,18 @@ def test_f6_reaches_the_scan(app: App, scans: Path, qtbot: QtBot) -> None:  # no
     for place in places:
         app.press(Keys.Key_F6)
         assert QApplication.focusWidget() is place
+
+
+def test_the_empty_area_offers_to_open_a_folder_or_an_image(
+    app: App,  # noqa: F811
+    scans: Path,
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    window, viewer = app.window, app.window.viewer
+    window.layouts[ABOVE].click()
+    assert viewer.open_folder.isVisible() and viewer.open_image.isVisible() and not viewer.open_button.isVisible()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", Mock(return_value=str(scans)))
+    viewer.open_folder.click()
+    qtbot.waitUntil(lambda: page(viewer) == "1.png")
+    assert not viewer.open_folder.isVisible() and viewer.open_button.isVisible()

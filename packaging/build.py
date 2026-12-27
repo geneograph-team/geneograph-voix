@@ -65,6 +65,9 @@ def main() -> None:
     }
     defines = [f"/D{name}={value}" for name, value in values.items()]
     subprocess.run([str(options.inno / "ISCC.exe"), "/Qp", *defines, str(ROOT / "packaging" / "voix.iss")], check=True)
+    for old in DIST.glob("GeneoGraph-VoIx-*-setup.exe"):
+        if old.name != f"GeneoGraph-VoIx-{values['Version']}-setup.exe":
+            old.unlink()
 
 
 if __name__ == "__main__":

@@ -126,9 +126,6 @@
  "Table": "Таблиця",
  ", not sure": ", під питанням",
  "Scan": "Скан",
- "Open an image or a folder with scans.": "Відкрийте зображення або папку зі сканами.",
- "Image…": "Файл…",
- "Folder…": "Папка…",
  "Open an image or a folder": "Відкрити зображення або папку",
  "Previous page (Ctrl+Page Up)": "Попередня сторінка (Ctrl+Page Up)",
  "Next page (Ctrl+Page Down)": "Наступна сторінка (Ctrl+Page Down)",
@@ -136,7 +133,6 @@
  "Opening…": "Відкривається…",
  "Zoom out (Ctrl+Minus)": "Зменшити (Ctrl+мінус)",
  "Zoom in (Ctrl+Plus)": "Збільшити (Ctrl+плюс)",
- "Fit": "Вписати",
  "Fit to width, again for the whole page (Ctrl+0)": "За шириною, ще раз — сторінка цілком (Ctrl+0)",
  "Rotate right (Ctrl+R), left (Ctrl+Shift+R)": "Повернути праворуч (Ctrl+R), ліворуч (Ctrl+Shift+R)",
  "Open a folder with scans": "Відкрити папку зі сканами",
@@ -260,5 +256,9 @@
  "Images": "Зображення",
  "The microphone stopped sending sound.": "Мікрофон перестав передавати звук.",
  "The computer could not keep up with the microphone.": "Комп’ютер не встигає обробляти звук із мікрофона.",
- "Speech models folder": "Папка моделей мовлення"
+ "Speech models folder": "Папка моделей мовлення",
+ "Open image…": "Відкрити зображення…",
+ "Open folder…": "Відкрити папку…",
+ "Open scan": "Відкрити скан",
+ "Read the scan and fill the table in one window. Files are never changed.": "Читайте скан і заповнюйте таблицю в одному вікні. Файли не змінюються."
 }

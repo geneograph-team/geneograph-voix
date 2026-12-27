@@ -552,3 +552,19 @@ def test_settings_report_only_changes_and_explain_a_missing_microphone(app: App)
     assert app.window.dictation.microphone_name == "Desk" and app.storage.setting("theme") == "dark"
     broken = SettingsDialog(app.window, values, [], "no driver", lambda: None)
     assert any("no driver" in label.text() for label in broken.findChildren(QLabel))
+
+
+def test_speech_loads_only_after_the_window_is_drawn(
+    tmp_path: Path, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Loading blocks Python for a while, which left the window blank white."""
+    loaded: list[bool] = []
+
+    def load(window: Window) -> None:
+        loaded.append(window._drawn and window.windowOpacity() == 1)  # pyright: ignore[reportPrivateUsage]
+
+    monkeypatch.setattr(Window, "_load_speech", load)
+    app = App(tmp_path)
+    assert not loaded
+    qtbot.waitUntil(lambda: loaded == [True])
+    app.close()

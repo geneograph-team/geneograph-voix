@@ -15,7 +15,6 @@ from PySide6.QtCore import (
     QLibraryInfo,
     QObject,
     QPoint,
-    QRect,
     QSize,
     Qt,
     QTimer,
@@ -26,17 +25,13 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
-    QColor,
     QDesktopServices,
-    QFont,
     QGuiApplication,
-    QIcon,
     QIntValidator,
     QKeySequence,
-    QPainter,
-    QPen,
-    QPixmap,
+    QPaintEvent,
     QResizeEvent,
+    QShowEvent,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -69,6 +64,7 @@ from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog, ask_name, confirm
 from voix.ui.glossary import GlossaryPanel
 from voix.ui.grid import Grid
+from voix.ui.icons import icon
 from voix.ui.palette import DARK, LIGHT, qt_palette, style
 from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.viewer import STEP, Viewer
@@ -76,47 +72,6 @@ from voix.ui.viewer import STEP, Viewer
 CLOSING_SECONDS = 5
 SIZES = {"large": 1.15, "very large": 1.3}
 TABLE, BESIDE, ABOVE = "table", "beside", "above"  # Where the scan is: nowhere, beside or above the table.
-
-
-def layout_icon(layout: str, color: str) -> QIcon:
-    """A window outline with the part for the scan filled in."""
-    picture = QPixmap(36, 36)
-    picture.setDevicePixelRatio(2)
-    picture.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(picture)
-    painter.setPen(QPen(QColor(color), 1.5))
-    painter.drawRect(QRect(2, 3, 14, 12))
-    if layout != TABLE:
-        painter.fillRect(QRect(2, 3, 6, 12) if layout == BESIDE else QRect(2, 3, 14, 6), QColor(color))
-    painter.end()
-    return QIcon(picture)
-
-
-# Symbols of the font that comes with Windows 10 and 11.
-SYMBOLS = {
-    "undo": "\ue7a7",
-    "redo": "\ue7a6",
-    "new": "\ue710",
-    "open": "\ue8e5",
-    "export": "\uede1",
-    "glossary": "\ue82d",
-    "settings": "\ue713",
-    "more": "\ue712",
-}
-
-
-def symbol_icon(symbol: str, color: str) -> QIcon:
-    picture = QPixmap(36, 36)
-    picture.setDevicePixelRatio(2)
-    picture.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(picture)
-    font = QFont("Segoe MDL2 Assets")
-    font.setPixelSize(16)
-    painter.setFont(font)
-    painter.setPen(QColor(color))
-    painter.drawText(QRect(0, 0, 18, 18), Qt.AlignmentFlag.AlignCenter, SYMBOLS[symbol])
-    painter.end()
-    return QIcon(picture)
 
 
 class Post(QObject):
@@ -190,8 +145,8 @@ class Window(QMainWindow):
         if place := storage.setting("window"):
             self.restoreGeometry(QByteArray.fromBase64(place.encode()))
         self._attempt(self._restore_scan)
-        if self._engine and (folder := self._models_folder()):
-            self.load_models(folder)
+        self._drawn = False
+        self.setWindowOpacity(0)  # Windows would show an empty white window until the first drawing.
         if storage.setting("updates") == "yes":
             updates.check(self._post, self._show_update)
 
@@ -246,6 +201,7 @@ class Window(QMainWindow):
         ):
             button = QPushButton()
             button.setObjectName("tool")
+            button.setProperty("symbol", name)
             button.setCheckable(True)
             button.setIconSize(QSize(18, 18))
             button.setToolTip(tip)
@@ -514,11 +470,10 @@ class Window(QMainWindow):
         self.grid.colors = DARK if dark else LIGHT
         QApplication.setPalette(qt_palette(self.grid.colors))
         self.setStyleSheet(style(self.grid.colors, self._scale))
-        for name, button in self.layouts.items():
-            button.setIcon(layout_icon(name, self.grid.colors.text))
         for button in self.findChildren(QPushButton):
             if symbol := button.property("symbol"):
-                button.setIcon(symbol_icon(symbol, self.grid.colors.text))
+                primary = button.objectName() == "primary"
+                button.setIcon(icon(symbol, self.grid.colors.on_primary if primary else self.grid.colors.text))
 
     def _load_qt_texts(self) -> None:
         QCoreApplication.removeTranslator(self._qt_texts)
@@ -961,7 +916,7 @@ class Window(QMainWindow):
     def _switch_focus(self) -> None:
         places: list[QWidget] = [self.grid, self.listen]
         if not self.viewer.isHidden():
-            places.append(self.viewer.view if self.viewer.view.isVisible() else self.viewer.open_button)
+            places.append(self.viewer.view if self.viewer.view.isVisible() else self.viewer.open_folder)
         now = next((index for index, place in enumerate(places) if place.hasFocus()), -1)
         places[(now + 1) % len(places)].setFocus()
 
@@ -1081,6 +1036,28 @@ class Window(QMainWindow):
             QCoreApplication.processEvents()
             time.sleep(0.01)
         self.dictation.cancel()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        if not self._drawn:
+            self._drawn = True
+            QTimer.singleShot(0, self, self._after_drawing)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        if not self._drawn:
+            QTimer.singleShot(1000, self, self._after_drawing)  # Never stay invisible, whatever Windows does.
+
+    def _after_drawing(self) -> None:
+        if self.windowOpacity() == 1:
+            return
+        self.setWindowOpacity(1)
+        # Creating the speech engine blocks Python for a second, so the window must be complete before.
+        QTimer.singleShot(100, self, self._load_speech)
+
+    def _load_speech(self) -> None:
+        if self._engine and (folder := self._models_folder()):
+            self.load_models(folder)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)

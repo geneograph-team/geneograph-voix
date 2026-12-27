@@ -24,6 +24,7 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `runtime.py` | ONNX Runtime with its telemetry off |
 | `updates.py` | The optional look at the latest GitHub release |
 | `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, tables and projects, import, backups |
+| `ui/icons.py` | Line icons, drawn in the colors of the theme |
 | `ui/settings.py` | The settings window; `Window.apply_settings` applies what changed |
 
 ## Source owners and entry points

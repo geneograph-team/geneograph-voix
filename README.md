@@ -60,7 +60,7 @@ field is selected by itself.
 | Ctrl+R, Ctrl+Shift+R | Turn the scan right or left |
 
 To read scans in the same window, choose a layout with the buttons beside **Glossary**, then
-**Open** an image or a folder (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
+**Open folder** or **Open image** (JPEG, PNG, TIFF, BMP, WebP). Files are only read. The app
 remembers the last page on this computer. Scans in PDF are not supported yet.
 
 **Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text

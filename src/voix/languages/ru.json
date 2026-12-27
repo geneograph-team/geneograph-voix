@@ -126,9 +126,6 @@
  "Table": "Таблица",
  ", not sure": ", под вопросом",
  "Scan": "Скан",
- "Open an image or a folder with scans.": "Откройте изображение или папку со сканами.",
- "Image…": "Файл…",
- "Folder…": "Папка…",
  "Open an image or a folder": "Открыть изображение или папку",
  "Previous page (Ctrl+Page Up)": "Предыдущая страница (Ctrl+Page Up)",
  "Next page (Ctrl+Page Down)": "Следующая страница (Ctrl+Page Down)",
@@ -136,7 +133,6 @@
  "Opening…": "Открывается…",
  "Zoom out (Ctrl+Minus)": "Уменьшить (Ctrl+минус)",
  "Zoom in (Ctrl+Plus)": "Увеличить (Ctrl+плюс)",
- "Fit": "Вписать",
  "Fit to width, again for the whole page (Ctrl+0)": "По ширине, ещё раз — страница целиком (Ctrl+0)",
  "Rotate right (Ctrl+R), left (Ctrl+Shift+R)": "Повернуть вправо (Ctrl+R), влево (Ctrl+Shift+R)",
  "Open a folder with scans": "Открыть папку со сканами",
@@ -260,5 +256,9 @@
  "Images": "Изображения",
  "The microphone stopped sending sound.": "Микрофон перестал передавать звук.",
  "The computer could not keep up with the microphone.": "Компьютер не успевает обрабатывать звук с микрофона.",
- "Speech models folder": "Папка моделей речи"
+ "Speech models folder": "Папка моделей речи",
+ "Open image…": "Открыть изображение…",
+ "Open folder…": "Открыть папку…",
+ "Open scan": "Открыть скан",
+ "Read the scan and fill the table in one window. Files are never changed.": "Читайте скан и заполняйте таблицу в одном окне. Файлы не изменяются."
 }

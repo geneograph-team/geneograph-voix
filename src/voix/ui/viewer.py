@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QPainter, QResizeEvent, QTransform, QWheelEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -140,7 +140,7 @@ class Viewer(QWidget):
         self._moves = 0  # Pages asked for since the one on screen.
         self._corner: QPointF | None = None  # Where to continue on a page that is being reopened.
         self.view = PageView()
-        self.note = QLabel()
+        self.note = QLabel()  # Why no scan is shown.
         self.note.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.note.setWordWrap(True)
         self.note.setMargin(20)
@@ -148,19 +148,23 @@ class Viewer(QWidget):
         menu = QMenu(self)
         self._image = menu.addAction("", self._choose_image)
         self._images = menu.addAction("", self._choose_folder)
-        self.open_button = self._button("", None)
+        self.open_button = self._button("open", None)
         self.open_button.setMenu(menu)
-        self.back = self._button("‹", lambda: self.turn(-1))
-        self.forward = self._button("›", lambda: self.turn(1))
+        self.back = self._button("back", lambda: self.turn(-1))
+        self.forward = self._button("forward", lambda: self.turn(1))
         self.label = QLabel()
         self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._view_buttons = [
-            self._button("−", lambda: self.view.zoom_by(1 / STEP)),
-            self._button("+", lambda: self.view.zoom_by(STEP)),
-            self._button("", self.view.next_fit),
-            self._button("⟳", lambda: self.view.rotate_by(90)),
+            self._button("smaller", lambda: self.view.zoom_by(1 / STEP)),
+            self._button("larger", lambda: self.view.zoom_by(STEP)),
+            self._button("fit", self.view.next_fit),
+            self._button("rotate", lambda: self.view.rotate_by(90)),
         ]
-        tools = QHBoxLayout()
+        self.open_image = self._button("image", self._choose_image)
+        self.open_folder = self._button("open", self._choose_folder)
+        self.open_folder.setObjectName("primary")  # Most records are folders of pages.
+        self._tools = QWidget()
+        tools = QHBoxLayout(self._tools)
         tools.setContentsMargins(8, 6, 8, 6)
         tools.setSpacing(5)
         for part in (self.open_button, self.back, self.forward):
@@ -169,22 +173,35 @@ class Viewer(QWidget):
         for part in self._view_buttons:
             tools.addWidget(part)
         self._pages = QStackedLayout()
-        self._pages.addWidget(self.note)
+        self._empty = QWidget()
+        choices = QHBoxLayout()
+        choices.setSpacing(8)
+        choices.addStretch()
+        choices.addWidget(self.open_folder)
+        choices.addWidget(self.open_image)
+        choices.addStretch()
+        empty = QVBoxLayout(self._empty)
+        empty.addStretch()
+        empty.addLayout(choices)
+        empty.addWidget(self.note)
+        empty.addStretch()
+        self._pages.addWidget(self._empty)
         self._pages.addWidget(self.view)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addLayout(tools)
+        layout.addWidget(self._tools)
         layout.addLayout(self._pages, 1)
         self.show_texts()
 
     def show_texts(self) -> None:
         """In the current language, which may change while a scan is open."""
-        self._image.setText(tr("Image…"))
-        self._images.setText(tr("Folder…"))
-        self.open_button.setText(tr("Open"))
+        self._image.setText(tr("Open image…"))
+        self._images.setText(tr("Open folder…"))
+        self.open_image.setText(" " + tr("Open image…"))
+        self.open_folder.setText(" " + tr("Open folder…"))
+        self.open_button.setText(" " + tr("Open scan"))
         smaller, larger, fit, rotate = self._view_buttons
-        fit.setText(tr("Fit"))
         for button, tip in (
             (self.open_button, tr("Open an image or a folder")),
             (self.back, tr("Previous page (Ctrl+Page Up)")),
@@ -197,12 +214,14 @@ class Viewer(QWidget):
             button.setToolTip(tip)
             button.setAccessibleName(tip)
         if self.scan is None:
-            self.note.setText(tr("Open an image or a folder with scans."))
+            self.note.setText(tr("Read the scan and fill the table in one window. Files are never changed."))
         self._refresh()
 
-    def _button(self, text: str, action: Callable[[], None] | None) -> QPushButton:
-        button = QPushButton(text)
+    def _button(self, symbol: str, action: Callable[[], None] | None) -> QPushButton:
+        button = QPushButton()
         button.setObjectName("tool")
+        button.setProperty("symbol", symbol)  # The window draws it in the colors of the theme.
+        button.setIconSize(QSize(18, 18))
         button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         if action:
             button.clicked.connect(lambda: action())
@@ -226,6 +245,8 @@ class Viewer(QWidget):
     def open(self, path: Path, page: int = 0) -> None:
         self._moves, self._corner, self.started = 0, None, True
         self.label.setText(tr("Opening…"))
+        if self.scan is None:
+            self.note.setText(tr("Opening…"))
         self.reader.open(path, page, self._show)
 
     def turn(self, by: int) -> None:
@@ -237,7 +258,7 @@ class Viewer(QWidget):
 
     def _show(self, scan: Scan) -> None:
         self.scan, self._moves = scan, 0
-        self._pages.setCurrentWidget(self.view if scan.sizes else self.note)
+        self._pages.setCurrentWidget(self.view if scan.sizes else self._empty)
         self.view.show_page(scan)
         if self._corner is not None:
             self.view.hold(self._corner, QPoint(0, 0))
@@ -248,6 +269,7 @@ class Viewer(QWidget):
 
     def _refresh(self) -> None:
         scan = self.scan
+        self._tools.setVisible(scan is not None)
         self.back.setEnabled(bool(scan and scan.files and not scan.first))
         self.forward.setEnabled(bool(scan and scan.files and not scan.last))
         for button in self._view_buttons:

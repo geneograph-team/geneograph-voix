@@ -163,6 +163,7 @@ class Engine:
         onnxruntime()
         load = import_module("onnx_asr").load_model
         model = load("gigaam-v4-rnnt", folder / "gigaam-v4", quantization="int8", providers=["CPUExecutionProvider"])
+        self._model: Any = model  # Dropping its unused parts would block the window for a second.
         self._asr: Any = model.asr
         self._blank: int = self._asr._blank_idx
         self._use_pieces([self._asr._vocab[i].replace("▁", " ") for i in range(self._blank)])
