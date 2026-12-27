@@ -88,7 +88,7 @@ VoIx goes online only if you ask it to check for updates.
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Tested on | Windows 10 | macOS 26 |
+| Tested on | Windows 10 and 11 | macOS 26 |
 | Graphics card | Optional, can be about twice as fast | Not used |
 
 VoIx uses about 1.1 GB of memory.
