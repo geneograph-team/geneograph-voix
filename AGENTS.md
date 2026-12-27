@@ -10,8 +10,7 @@ requirements apply.
 
 VoIx is an offline desktop app for voice-driven archival indexing. **The app is
 in `src/voix`** (Python 3.12, PySide6, ONNX Runtime with GigaAM v4, SQLite) and its
-installer in `packaging`. The Python/Tkinter/Faster Whisper test build in
-`src/geneograph_voix` is kept as reference only; do not extend it. Check the source before asserting that a capability exists.
+installer in `packaging`. Check the source before asserting that a capability exists.
 
 **Internal documents are not in the repository.** Everything in `docs` except `building.md`,
 `user-guide.md` and the README pictures in `images`, and all of `openspec` and `benchmarks`, is ignored
@@ -26,8 +25,7 @@ expand as correctness requires.
 | Task | Additional reading |
 | --- | --- |
 | Product scope and discovery | Product vision (`docs/product-vision.md`) (not current functionality); release requirements (`docs/release-requirements.md`) |
-| Current code investigation | Source map (`docs/source-map.md`); current architecture (`docs/current-architecture.md`); known issues (`docs/known-issues.md`) |
-| New or adopted code | Target architecture (`docs/architecture.md`); coding principles (`docs/coding-principles.md`); repository structure (`docs/repository-structure.md`) |
+| New or adopted code | Target architecture (`docs/architecture.md`); coding principles (`docs/coding-principles.md`) |
 | Tables, templates, glossaries, storage, import/export | Data contract (`docs/data-contract.md`) |
 | Recognition, audio, compute and stack choices | Technical research (`docs/technical-research.md`); benchmark protocol (`benchmarks/README.md`) |
 | Tests and QA | Test organization and protocol (`docs/testing.md`) |
@@ -138,8 +136,7 @@ affected behavior and records, not patch size.
 1. Establish the intended end-to-end outcome, actual behavior and root cause.
    Screenshots and reports are evidence, not exhaustive acceptance criteria.
 2. Trace producers, consumers, shared helpers, state owners, async boundaries
-   and storage/export paths. In the test build, distinguish module-owned
-   values from imported snapshots.
+   and storage/export paths.
 3. Check adjacent paths and relevant states: cancellation, repetition, invalid
    input, selection changes, model reload, shutdown and recovery.
 4. Define outcome-based acceptance criteria and proportionate checks before
@@ -167,7 +164,7 @@ cleanup separately.
 - **Exact text is authoritative.** Treat historical names and dates as
   evidence, not prose to normalize silently. Preserve unknown values, make
   ambiguity visible and never derive durable identifiers from display labels.
-- **Preserve user data.** Compatibility with the pre-release test build is not
+- **Preserve user data.** Compatibility with the test build from before 0.1 is not
   required, but never overwrite or delete its files. From the first public
   release, every change to stored data needs a versioned migration that backs
   up first, and a test that opens data from the previous version. Supported
@@ -262,4 +259,4 @@ agent's work.
 
 Update affected documentation and tests in the same logical change, following
 documentation ownership (`docs/documentation-architecture.md`).
-Do not present a test build or research candidate as a shipped feature.
+Do not present a research candidate as a shipped feature.

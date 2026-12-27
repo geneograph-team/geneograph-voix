@@ -20,13 +20,7 @@ dist/
 .venv/
 __pycache__/
 
-# Visual Studio files
-.vs/
-*.user
 
-# Assets
-src/geneograph_voix/runtime_cache/
-src/geneograph_voix/torch_cache/
 
 # Settings & Records
 *.json

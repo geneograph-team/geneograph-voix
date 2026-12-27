@@ -43,7 +43,7 @@ module-name = "voix"
 
 [tool.ruff]
 line-length = 120
-include = ["src/voix/**/*.py", "tests/**/*.py"] # The old test build is reference material and is not checked.
+include = ["src/voix/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

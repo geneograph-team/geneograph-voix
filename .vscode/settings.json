@@ -1,8 +1,6 @@
 {
     "files.associations": {
         "*.py": "python",
-        "*.spec": "python",
-
-        "*.pyproj": "xml"
+        "*.spec": "python"
     }
 }
