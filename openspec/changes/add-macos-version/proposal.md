@@ -1,6 +1,6 @@
 # Add the macOS version
 
-**Status:** requested by the founder on 2026-12-27. Built and waiting for founder QA; see [tasks](tasks.md).
+**Status:** requested by the founder on 2026-12-27. Built and tried by the founder; macOS 14 is untested, see [tasks](tasks.md).
 
 ## Why
 

@@ -13,7 +13,7 @@
 
 ## 3. Acceptance
 
-- [ ] 3.1 Founder session with a real microphone, including the permission question.
-- [ ] 3.2 Start on macOS 14.
-- [ ] 3.3 Start the Windows version and build its installer from the changed files.
+- [x] 3.1 Founder session with a real microphone: it works (2026-12-27).
+- [ ] 3.2 Start on macOS 14. Not run: the founder has no such Mac and skipped it (2026-12-27).
+- [x] 3.3 Start the Windows version and build its installer from the changed files.
 - [ ] 3.4 Integrate the spec and archive this change.
