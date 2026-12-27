@@ -48,7 +48,8 @@ navigation are P0; PDF/DjVu deferred.
   schemas do not synchronize automatically with later template edits.
 - Glossary lists are available to every table. A column can use several lists,
   and one list may serve several columns. Every column except a counter can use
-  lists. Learned names go into ordinary lists.
+  lists. Learned names go into ordinary lists, together with the cells that
+  taught them: once none of those cells has the word any more, it leaves the list.
 - A date column may hold a year that completes dates with only a day and a month.
   It belongs to the table: templates leave it out, because the next book has
   another year.

@@ -17,6 +17,7 @@ from voix.tables import (
     Column,
     InsertColumn,
     InsertRow,
+    Key,
     MoveColumn,
     OrderRows,
     RemoveColumn,
@@ -30,8 +31,15 @@ from voix.tables import (
 )
 from voix.templates import Template, ready_made
 
-VERSION = 6
-SCHEMA = """
+VERSION = 7
+TAUGHT = """
+CREATE TABLE taught (
+    glossary_id TEXT NOT NULL, term TEXT NOT NULL, row_id TEXT NOT NULL, column_id TEXT NOT NULL,
+    PRIMARY KEY (glossary_id, term, row_id, column_id),
+    FOREIGN KEY (glossary_id, term) REFERENCES terms(glossary_id, term) ON DELETE CASCADE
+) WITHOUT ROWID
+"""
+SCHEMA = f"""
 CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE tables (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT,
@@ -59,7 +67,7 @@ CREATE TABLE column_glossaries (
 ) WITHOUT ROWID;
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, columns TEXT NOT NULL);
-"""
+{TAUGHT}"""
 UPGRADES = {  # By the version they start from.
     1: """
 ALTER TABLE tables ADD COLUMN deleted TEXT;
@@ -92,6 +100,7 @@ UPDATE columns SET kind = 'number' WHERE kind IN ('male_number', 'female_number'
 UPDATE templates SET columns = replace(replace(replace(columns, '"kind": "sex"', '"kind": "text"'),
     '"kind": "male_number"', '"kind": "number"'), '"kind": "female_number"', '"kind": "number"');
 """,
+    6: TAUGHT,  # Which cells taught the words learned from now on.
 }
 SEXES = {  # What the earlier men and women counters counted.
     "male_number": ("м", "муж", "мужской", "мужского", "мужчина"),
@@ -515,17 +524,70 @@ class Storage:
         """Add new lists, or add words to lists with the same name."""
         with self._transaction():
             for name, terms in lists:
-                found = self._db.execute("SELECT id FROM glossaries WHERE name = ?", (name,)).fetchone()
-                id = found[0] if found else new_id()
-                if not found:
-                    self._db.execute("INSERT INTO glossaries VALUES (?, ?)", (id, name))
-                self._db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?)", [(id, term) for term in terms])
+                self._add_glossary(name, terms)
+
+    def _add_glossary(self, name: str, terms: Iterable[str]) -> str:
+        found = self._db.execute("SELECT id FROM glossaries WHERE name = ?", (name,)).fetchone()
+        id = found[0] if found else new_id()
+        if not found:
+            self._db.execute("INSERT INTO glossaries VALUES (?, ?)", (id, name))
+        self._db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?)", [(id, term) for term in terms])
+        return id
 
     def remove_terms(self, glossary: str, terms: Iterable[str]) -> None:
         with self._transaction():
             self._db.executemany(
                 "DELETE FROM terms WHERE glossary_id = ? AND term = ?", [(glossary, term) for term in terms]
             )
+
+    def learn(self, name: str, new: Sequence[str], known: Sequence[str], key: Key) -> list[tuple[str, str]]:
+        """Add new words to a list and use it for the column of the cell that taught them.
+
+        The cell also counts for the known words that were learned into this list before.
+        Returns the lists and words it now stands for.
+        """
+        with self._transaction():
+            if new:
+                id = self._add_glossary(name, new)
+                self._use_lists(key[1], [id])
+                self._db.executemany("INSERT OR IGNORE INTO taught VALUES (?, ?, ?, ?)", [(id, w, *key) for w in new])
+            for word in known:
+                self._db.execute(
+                    """INSERT OR IGNORE INTO taught SELECT DISTINCT glossary_id, term, ?, ? FROM taught
+                    JOIN glossaries ON id = glossary_id WHERE name = ? AND term = ?""",
+                    (*key, name, word),
+                )
+        found = self._db.execute(
+            """SELECT glossary_id, term FROM taught JOIN glossaries ON id = glossary_id
+            WHERE name = ? AND row_id = ? AND column_id = ?""",
+            (name, *key),
+        )
+        return found.fetchall()
+
+    def taught(self, table: str) -> set[tuple[str, str, Key]]:
+        """The lists and words that cells of this table taught."""
+        found = self._db.execute(
+            """SELECT glossary_id, term, row_id, column_id FROM taught
+            JOIN columns ON columns.id = column_id WHERE table_id = ?""",
+            (table,),
+        )
+        return {(glossary, term, (row, column)) for glossary, term, row, column in found}
+
+    def withdraw(self, glossary: str, term: str, key: Key) -> bool:
+        """The cell no longer stands for the word. Returns whether that removed the word, as no other cell does."""
+        with self._transaction():
+            withdrawn = self._db.execute(
+                "DELETE FROM taught WHERE glossary_id = ? AND term = ? AND row_id = ? AND column_id = ?",
+                (glossary, term, *key),
+            )
+            if not withdrawn.rowcount:  # The user removed the word, and may have added it again.
+                return False
+            removed = self._db.execute(
+                """DELETE FROM terms WHERE glossary_id = ?1 AND term = ?2
+                AND NOT EXISTS (SELECT 1 FROM taught WHERE glossary_id = ?1 AND term = ?2)""",
+                (glossary, term),
+            )
+            return removed.rowcount > 0
 
     def column_glossaries(self, column: str) -> set[str]:
         found = self._db.execute("SELECT glossary_id FROM column_glossaries WHERE column_id = ?", (column,))

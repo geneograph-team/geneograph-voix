@@ -62,8 +62,9 @@ words, where you can find, add and remove them. **New list…** makes a list, tu
 this column and opens it.
 
 VoIx remembers names you type, pick or accept with Enter. They appear in lists called
-"Approved: ...", where you can remove them. To stop this, turn off **Learn names I approve** in
-the settings.
+"Approved: ...", where you can remove them. If you correct a name later, its old spelling is
+forgotten, unless another name you approved has it too. To stop learning, turn off **Learn names
+I approve** in the settings.
 
 ## Set up columns
 

@@ -407,3 +407,25 @@ def test_version_5_keeps_the_numbers_of_men_and_women(tmp_path: Path) -> None:
     assert other.text((other.rows[0].id, by_label(other, "№ М"))) == ""
     table.set_cell((table.rows[0].id, by_label(table, "№ Ж")), Cell("9"))
     storage.close()
+
+
+def test_version_6_keeps_learned_names_and_starts_to_note_what_taught_them(tmp_path: Path) -> None:
+    with closing(sqlite3.connect(tmp_path / "voix.db")) as db:
+        db.executescript((Path(__file__).parent / "data" / "records-v6.sql").read_text("utf-8"))
+    storage = Storage(tmp_path / "voix.db")
+    with closing(sqlite3.connect(copy_of(tmp_path / "voix.db"))) as copy:
+        assert copy.execute("PRAGMA user_version").fetchone()[0] == 6  # Copied before the upgrade.
+    table = storage.open_table(storage.tables()[0].id)
+    key = (table.rows[0].id, "c1")
+    assert table.cell(key) == Cell("Анна", False, ("Анна", "Ганна")) and table.columns[1].year == 1847
+    (learned,) = storage.glossaries()
+    assert learned.terms == ("Анна",) and storage.column_glossaries("c1") == {learned.id}
+    assert storage.taught(table.id) == set() and storage.setting("learn") == "yes"
+    assert storage.learn(learned.name, ["Дарья"], ["Анна"], key) == [(learned.id, "Дарья")]
+    assert storage.withdraw(learned.id, "Дарья", key) and storage.glossaries()[0].terms == ("Анна",)
+    storage.learn(learned.name, ["Дарья"], [], key)
+    storage.remove_terms(learned.id, ["Дарья"])
+    storage.add_terms(learned.id, ["Дарья"])
+    assert not storage.withdraw(learned.id, "Дарья", key)  # Added by the user, so it stays.
+    assert storage.glossaries()[0].terms == ("Анна", "Дарья")
+    storage.close()

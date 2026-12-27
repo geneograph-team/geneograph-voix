@@ -1,0 +1,41 @@
+BEGIN TRANSACTION;
+CREATE TABLE cells (
+    row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE, column_id TEXT NOT NULL REFERENCES columns(id),
+    text TEXT NOT NULL, marked INTEGER NOT NULL, alternatives TEXT NOT NULL, PRIMARY KEY (row_id, column_id)
+) WITHOUT ROWID;
+INSERT INTO "cells" VALUES('ec530d9bf64a4dd99af3bfc3195025e7','c1','Анна',0,'["Анна", "Ганна"]');
+INSERT INTO "cells" VALUES('ec530d9bf64a4dd99af3bfc3195025e7','c2','12.03.1847',0,'[]');
+CREATE TABLE column_glossaries (
+    column_id TEXT NOT NULL REFERENCES columns(id) ON DELETE CASCADE,
+    glossary_id TEXT NOT NULL REFERENCES glossaries(id) ON DELETE CASCADE, PRIMARY KEY (column_id, glossary_id)
+) WITHOUT ROWID;
+INSERT INTO "column_glossaries" VALUES('c1','68d2788423e3466f877761e1afab2d3f');
+CREATE TABLE columns (
+    id TEXT PRIMARY KEY, table_id TEXT NOT NULL REFERENCES tables(id), position INTEGER NOT NULL, label TEXT NOT NULL,
+    kind TEXT NOT NULL, append INTEGER NOT NULL, dictate INTEGER NOT NULL, width INTEGER NOT NULL,
+    start INTEGER NOT NULL DEFAULT 1, wrap INTEGER NOT NULL DEFAULT 0, year INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO "columns" VALUES('c1','3a77130161124c7f8e3b441ac6230953',0,'Имя','name',0,1,120,1,0,0);
+INSERT INTO "columns" VALUES('c2','3a77130161124c7f8e3b441ac6230953',1,'Дата','date',0,1,120,1,0,1847);
+CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE glossaries (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+INSERT INTO "glossaries" VALUES('68d2788423e3466f877761e1afab2d3f','Approved: Имя');
+CREATE TABLE rows (id TEXT PRIMARY KEY, table_id TEXT NOT NULL REFERENCES tables(id), position INTEGER NOT NULL);
+INSERT INTO "rows" VALUES('ec530d9bf64a4dd99af3bfc3195025e7','3a77130161124c7f8e3b441ac6230953',0);
+INSERT INTO "rows" VALUES('ba337bd93d854a2db3fc0de8e1966b46','3a77130161124c7f8e3b441ac6230953',1);
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+INSERT INTO "settings" VALUES('learn','yes');
+CREATE TABLE tables (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT,
+    folder_id TEXT REFERENCES folders(id)
+);
+INSERT INTO "tables" VALUES('3a77130161124c7f8e3b441ac6230953','Крещения','2026-12-27T17:16:01',NULL,NULL);
+CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, columns TEXT NOT NULL);
+CREATE TABLE terms (
+    glossary_id TEXT NOT NULL REFERENCES glossaries(id) ON DELETE CASCADE, term TEXT NOT NULL,
+    PRIMARY KEY (glossary_id, term)
+) WITHOUT ROWID;
+INSERT INTO "terms" VALUES('68d2788423e3466f877761e1afab2d3f','Анна');
+CREATE INDEX rows_by_table ON rows(table_id, position);
+COMMIT;
+PRAGMA user_version = 6;

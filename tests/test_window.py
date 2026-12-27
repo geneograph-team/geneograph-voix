@@ -27,7 +27,7 @@ from voix.dictation import Answer
 from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocabulary
 from voix.storage import Storage
 from voix.system import MAC, keys
-from voix.tables import Cell, Key, default_columns
+from voix.tables import Cell, Column, Key, default_columns
 from voix.ui.columns import ColumnDialog
 from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
 from voix.ui.grid import Grid
@@ -320,6 +320,42 @@ def test_only_approved_names_are_learned_and_mistakes_are_forgotten(app: App) ->
     assert words("Фамилия") == ("Чолак",)
     type_text(1, "Комментарий", "Неразборчиво")
     assert words("Комментарий") == ()
+
+
+def test_a_correction_after_a_restart_forgets_the_learned_name(app: App, tmp_path: Path, qtbot: QtBot) -> None:
+    def words(storage: Storage) -> tuple[str, ...]:
+        return storage.glossaries()[0].terms
+
+    def approve(key: Key, text: str) -> None:
+        window: Any = app.window
+        app.table.set_cell(key, Cell(text))
+        window._approved(key)
+
+    first, second, third = (app.cell(row, "Имя") for row in range(3))
+    approve(first, "Анна")
+    approve(second, "Анна")
+    approve(third, "Пётрр")
+    here = app.table.id
+    other = app.storage.create_table("Другая", [Column("c", "Имя", "name")])
+    app.window.open_table(other)
+    approve((app.table.rows[0].id, "c"), "Пётрр")
+    assert words(app.storage) == ("Анна", "Пётрр")
+    app.close()
+
+    again = App(tmp_path)
+    qtbot.addWidget(again.window)
+    again.window.open_table(here)
+    again.table.set_cell(third, Cell("Пётр"))
+    assert words(again.storage) == ("Анна", "Пётрр")  # The other table still has it.
+    again.window.open_table(other)
+    again.table.set_cell((again.table.rows[0].id, "c"), Cell("Пётр"))
+    assert words(again.storage) == ("Анна",)
+    again.window.open_table(here)
+    again.table.set_cell(first, Cell("Инна"))
+    assert words(again.storage) == ("Анна",)
+    again.table.set_cell(second, Cell("Инна"))
+    assert words(again.storage) == ()
+    again.close()
 
 
 def test_a_problem_is_shown_until_the_next_change(app: App) -> None:

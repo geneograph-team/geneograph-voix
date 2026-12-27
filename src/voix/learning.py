@@ -14,7 +14,7 @@ class Learning:
 
     def __init__(self, storage: Storage, table: Table, vocabulary: Callable[[str], Vocabulary]) -> None:
         self._storage, self._table, self._vocabulary = storage, table, vocabulary
-        self._taught: dict[tuple[str, str], set[Key]] = {}  # Words new to a list, and the cells that taught them.
+        self._taught = storage.taught(table.id)  # Lists, words and cells, also of earlier sessions.
 
     def approve(self, key: Key) -> bool:
         """Learn the words the column does not know yet. Returns whether its list changed."""
@@ -22,36 +22,23 @@ class Learning:
         if column.kind != "name" or cell is None or cell.marked:
             return False
         words = [word for word in re.findall(r"\w+", cell.text) if re.fullmatch("[А-Яа-яЁёІіѢѣѲѳѴѵ]{2,}", word)]
-        for word in words:
-            if cells := self._taught.get((column.label, word)):
-                cells.add(key)
         vocabulary = self._vocabulary(column.id)
         new = [word for word in dict.fromkeys(words) if not vocabulary.knows(word)]
-        if not new:
-            return False
-        name = self._list(column.label)
-        self._storage.add_glossaries([(name, new)])
-        glossary = next(glossary for glossary in self._storage.glossaries() if glossary.name == name)
-        self._storage.use_glossary(column.id, glossary.id, True)
-        for word in new:
-            self._taught[column.label, word] = {key}
-        return True
+        known = [word for word in dict.fromkeys(words) if word not in new]
+        for glossary, word in self._storage.learn(self._list(column.label), new, known, key):
+            self._taught.add((glossary, word, key))
+        return bool(new)
 
     def forget_corrected(self) -> bool:
         """Drop words whose cells were undone or changed, such as typing mistakes. Deletions change nothing."""
         dropped = False
-        for (label, word), cells in list(self._taught.items()):
-            cells -= {key for key in cells if self._withdrawn(key, word)}
-            if not cells:
-                del self._taught[label, word]
-                for glossary in self._storage.glossaries():
-                    if glossary.name == self._list(label):
-                        self._storage.remove_terms(glossary.id, [word])
-                        dropped = True
+        for entry in [(g, word, key) for g, word, key in self._taught if self._withdrawn(key, word)]:
+            self._taught.remove(entry)
+            dropped |= self._storage.withdraw(*entry)
         return dropped
 
     def _withdrawn(self, key: Key, word: str) -> bool:
-        if self._table.revision(key) is None:
+        if not self._table.revision(key):  # Its row or column was deleted, or the cell was not touched since the start.
             return False
         cell = self._table.cell(key)
         return cell is None or cell.marked or word not in re.findall(r"\w+", cell.text)
