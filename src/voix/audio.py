@@ -175,6 +175,7 @@ class Listener:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._session = 0
+        self.levels: deque[float] = deque(maxlen=64)  # How loud the latest blocks were, for the window to show.
 
     def start(self, session: int, microphone: str | None) -> None:
         """Raises if the microphone cannot be opened."""
@@ -183,6 +184,7 @@ class Listener:
         full = threading.Event()
 
         def receive(block: Samples) -> None:
+            self.levels.append(float(np.sqrt(np.mean(block * block))))
             try:
                 blocks.put_nowait(block)
             except queue.Full:

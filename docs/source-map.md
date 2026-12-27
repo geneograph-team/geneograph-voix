@@ -25,7 +25,9 @@ viewer (`scans.py`, `ui/viewer.py`) in
 | `updates.py` | The optional look at the latest GitHub release |
 | `ui/columns.py`, `ui/dialogs.py` | Column settings; new table, tables and projects, import, backups |
 | `ui/icons.py` | Line icons, drawn in the colors of the theme |
-| `ui/settings.py` | The settings window; `Window.apply_settings` applies what changed |
+| `ui/listen.py` | The listening button and the sound wave, also drawn in the receiving cell |
+| `ui/parts.py` | Controls that several windows share: switch, setting line, card |
+| `ui/settings.py` | The settings window; `Window.apply_settings` applies each change at once |
 
 ## Source owners and entry points
 

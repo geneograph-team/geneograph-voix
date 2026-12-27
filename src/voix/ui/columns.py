@@ -5,18 +5,18 @@ from dataclasses import replace
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
-    QLabel,
     QLineEdit,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
 from voix.language import tr
 from voix.tables import Column, Kind
+from voix.ui.parts import Problem, drop_down, label, roomy
 
 
 class ColumnDialog(QDialog):
@@ -29,7 +29,7 @@ class ColumnDialog(QDialog):
         self._column, self._save = column, save
         self.label = QLineEdit(column.label)
         self.label.selectAll()
-        self.kind = QComboBox()
+        self.kind = drop_down()
         kinds: tuple[tuple[Kind, str], ...] = (
             ("text", tr("Text")),
             ("name", tr("Personal name")),
@@ -48,31 +48,32 @@ class ColumnDialog(QDialog):
         self.start.setValue(column.start)
         self.append = QCheckBox(tr("Takes several phrases, until I press Enter"))
         self.append.setChecked(column.append)
-        self.dictate = QCheckBox(tr("Dictation stops here"))
+        self.dictate = QCheckBox(tr("Fill this column by dictation"))
         self.dictate.setChecked(column.dictate or column.counter)
-        self.about = QLabel()
-        self.about.setObjectName("small")
-        self.about.setWordWrap(True)
-        self.about.setMinimumHeight(38)
-        self.problem = QLabel()
-        self.problem.setObjectName("small")
-        self.problem.setProperty("warning", "true")
-        self.problem.setWordWrap(True)
+        self.about = label("", "small")
+        self.problem = Problem()
         buttons = QDialogButtonBox()
         save_button = buttons.addButton(tr("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
         save_button.setDefault(True)
+        save_button.setObjectName("primary")
         buttons.addButton(tr("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        form = QFormLayout(self)
+        self._form = form = QFormLayout()
+        form.setSpacing(12)
         form.addRow(tr("Name"), self.label)
         form.addRow(tr("Type"), self.kind)
         form.addRow("", self.about)
         form.addRow(tr("Counts from"), self.start)
         form.addRow("", self.append)
         form.addRow("", self.dictate)
-        form.addRow("", self.problem)
-        form.addRow(buttons)
+        layout = QVBoxLayout(self)
+        roomy(layout)
+        layout.addLayout(form)
+        layout.addWidget(self.problem)
+        layout.addStretch()
+        layout.addWidget(buttons)
+        self.setMinimumHeight(330)  # The rows change with the type, the window does not.
         self.kind.currentIndexChanged.connect(self._explain)
         self._explain()
 
@@ -93,6 +94,8 @@ class ColumnDialog(QDialog):
         self.append.setEnabled(kind in ("text", "name"))
         self.dictate.setEnabled(not counter)
         self.start.setEnabled(counter)
+        for control in (self.append, self.dictate, self.start):
+            self._form.setRowVisible(control, control.isEnabled())
         self.about.setText(
             {
                 "name": tr("Every word starts with a capital letter."),

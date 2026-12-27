@@ -104,6 +104,10 @@ The table stays visible while dictating, so there is no compact bar-only view.
 These are candidates, not committed first-release features. Users should retain
 control over corrections and learned vocabulary.
 
+The founder also accepted the [settings design](mockups/settings.html), whose changes
+apply at once, and asked for a visible sign of dictation: the listening button shows the
+sound as a moving wave, and so does the cell that receives the phrase.
+
 GigaAM v4 is the chosen recognition engine on CPU and GPU, based on a
 [test with real dictation](technical-research.md#founder-dictation-test-2026-12-23).
 Glossaries guide the engine while it listens, and its best alternatives are

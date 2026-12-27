@@ -1,8 +1,11 @@
 """Line icons in the style of GeneoGraph. Most are its own; the export, settings and layout icons were drawn here."""
 
-from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QPushButton, QWidget
+
+from voix.ui.palette import Palette
 
 SIZE = 18
 SHAPES = {
@@ -30,18 +33,40 @@ SHAPES = {
     "rotate": '<path d="M17 7h4V3"/><path d="M20.5 7.5A9 9 0 1 0 19 18"/>',
     "beside": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 4v16M14.5 9H18M14.5 12H18M14.5 15H18"/>',
     "above": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 11h18M7 14.5h10M7 17h10"/>',
+    "delete": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+    "microphone": (
+        '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>'
+    ),
+    "interface": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    "about": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/>',
 }
 
 
-def icon(name: str, color: str) -> QIcon:
+def draw(painter: QPainter, name: str, color: str, area: QRectF) -> None:
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
         f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{SHAPES[name]}</svg>'
     )
-    picture = QPixmap(SIZE * 3, SIZE * 3)  # Sharp up to a screen scale of 300 %.
-    picture.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(picture)
-    QSvgRenderer(QByteArray(svg.encode())).render(painter)
-    painter.end()
-    return QIcon(picture)
+    QSvgRenderer(QByteArray(svg.encode())).render(painter, area)
+
+
+def icon(name: str, color: str, selected: str = "") -> QIcon:
+    """Selected is the color in the selected row of a list."""
+    made = QIcon()
+    for mode, tone in ((QIcon.Mode.Normal, color), (QIcon.Mode.Selected, selected or color)):
+        picture = QPixmap(SIZE * 3, SIZE * 3)  # Sharp up to a screen scale of 300 %.
+        picture.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        draw(painter, name, tone, QRectF(picture.rect()))
+        painter.end()
+        made.addPixmap(picture, mode)
+    return made
+
+
+def draw_icons(widget: QWidget, colors: Palette) -> None:
+    """Give every button in it with a "symbol" its icon in these colors."""
+    for button in widget.findChildren(QPushButton):
+        if symbol := button.property("symbol"):
+            primary = button.objectName() == "primary"
+            button.setIcon(icon(symbol, colors.on_primary if primary else colors.text))

@@ -12,6 +12,7 @@ analysis = Analysis(
     datas=[
         (str(source / "languages"), "voix/languages"),
         (str(source / "assets"), "voix/assets"),
+        (str(source / "ui" / "images"), "voix/ui/images"),
         *collect_data_files("onnx_asr"),
         *copy_metadata("geneograph-voix"),
         *copy_metadata("onnx-asr"),

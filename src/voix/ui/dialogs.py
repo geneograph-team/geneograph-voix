@@ -7,7 +7,6 @@ from pathlib import Path
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMenu,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -28,10 +28,11 @@ from PySide6.QtWidgets import (
 )
 
 from voix.exchange import Imported, Rows, arrange
-from voix.language import tr
+from voix.language import current, tr
 from voix.storage import Storage, TableInfo
 from voix.tables import Column, Row, Table
 from voix.templates import Template, ready_made
+from voix.ui.parts import Problem, drop_down, icon_button, label, roomy
 
 ID = Qt.ItemDataRole.UserRole
 PREVIEW = 30
@@ -42,6 +43,7 @@ def confirm(parent: QWidget, text: str, details: str, action: str) -> bool:
     question.setText(text)
     question.setInformativeText(details)
     yes = question.addButton(action, QMessageBox.ButtonRole.DestructiveRole)
+    yes.setObjectName("danger")
     question.setDefaultButton(question.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole))
     question.exec()
     return question.clickedButton() is yes
@@ -53,25 +55,19 @@ def ask_name(parent: QWidget, title: str, name: str = "") -> str:
 
 
 def moment(text: str) -> str:
-    return QLocale().toString(QDateTime.fromString(text[:19], Qt.DateFormat.ISODate), QLocale.FormatType.ShortFormat)
+    usual = QLocale() if current() == "en" else QLocale(current())  # English dates follow Windows.
+    return usual.toString(QDateTime.fromString(text[:19], Qt.DateFormat.ISODate), QLocale.FormatType.ShortFormat)
 
 
 def _buttons(dialog: QDialog, action: str) -> tuple[QDialogButtonBox, QPushButton]:
     box = QDialogButtonBox()
     accept = box.addButton(action, QDialogButtonBox.ButtonRole.AcceptRole)
     accept.setDefault(True)
+    accept.setObjectName("primary")
     box.addButton(tr("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
     box.accepted.connect(dialog.accept)
     box.rejected.connect(dialog.reject)
     return box, accept
-
-
-def _problem() -> QLabel:
-    label = QLabel()
-    label.setObjectName("small")
-    label.setProperty("warning", "true")
-    label.setWordWrap(True)
-    return label
 
 
 class _Attempts(QDialog):
@@ -85,7 +81,7 @@ class _Attempts(QDialog):
         except Exception as error:
             self.problem.setText(str(error))
             return False
-        self.problem.clear()
+        self.problem.setText("")
         return True
 
 
@@ -96,29 +92,32 @@ class NewTableDialog(_Attempts):
         self.setMinimumWidth(480)
         self._storage = storage
         self.name = QLineEdit()
-        self.template = QComboBox()
-        self.about = QLabel()
-        self.about.setObjectName("small")
-        self.about.setWordWrap(True)
-        self.about.setMinimumHeight(56)
+        self.template = drop_down()
+        self.about = label("", "small")
+        self.about.setMinimumHeight(40)  # Two rows, so that the window seldom changes its height.
         self.about.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.rename = QPushButton(tr("Rename template…"))
-        self.rename.clicked.connect(self._rename)
-        self.remove = QPushButton(tr("Delete template"))
-        self.remove.clicked.connect(self._remove)
-        self.problem = _problem()
+        own = QMenu(self)
+        self.rename = own.addAction(tr("Rename template…"), self._rename)
+        self.remove = own.addAction(tr("Delete template"), self._remove)
+        self._own = icon_button("more", tr("Change this template"), lambda: None)
+        self._own.setMenu(own)
+        self.problem = Problem()
         box, self._create = _buttons(self, tr("Create"))
-        own = QHBoxLayout()
-        own.addWidget(self.rename)
-        own.addWidget(self.remove)
-        own.addStretch()
-        form = QFormLayout(self)
+        templates = QHBoxLayout()
+        templates.setSpacing(6)
+        templates.addWidget(self.template, 1)
+        templates.addWidget(self._own)
+        form = QFormLayout()
+        form.setSpacing(12)
         form.addRow(tr("Name"), self.name)
-        form.addRow(tr("Template"), self.template)
+        form.addRow(tr("Template"), templates)
         form.addRow("", self.about)
-        form.addRow("", own)
-        form.addRow("", self.problem)
-        form.addRow(box)
+        layout = QVBoxLayout(self)
+        roomy(layout)
+        layout.addLayout(form)
+        layout.addWidget(self.problem)
+        layout.addStretch()
+        layout.addWidget(box)
         self.name.textChanged.connect(self._show)
         self.template.currentIndexChanged.connect(self._show)
         self._fill(last)
@@ -138,8 +137,8 @@ class NewTableDialog(_Attempts):
     def _show(self) -> None:
         template = self.chosen()
         self.about.setText(", ".join(column.label for column in template.columns))
-        for button in (self.rename, self.remove):
-            button.setEnabled(bool(template.id))
+        for action in (self.rename, self.remove, self._own):  # Ready-made templates cannot be changed.
+            action.setEnabled(bool(template.id))
         self._create.setEnabled(bool(self.name.text().strip()))
 
     def _rename(self) -> None:
@@ -162,23 +161,27 @@ class TablesDialog(_Attempts):
     def __init__(self, parent: QWidget, storage: Storage, current: str) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Tables and projects"))
-        self.resize(760, 520)
+        self.resize(860, 560)
         self._storage, self._current = storage, current
         self.chosen = ""  # The table to open afterwards.
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels([tr("Name"), tr("Records"), tr("Created")])
-        self.tree.setColumnWidth(0, 290)
+        self.tree.setColumnWidth(0, 340)
+        self.tree.header().setStretchLastSection(True)
         self.tree.currentItemChanged.connect(self._show)
         self.tree.itemActivated.connect(self._open)
         self.open_button = self._button(tr("Open"), self._open)
+        self.open_button.setObjectName("primary")
         self.rename = self._button(tr("Rename…"), self._rename)
         self.move_button = self._button(tr("Move to project…"), self._move)
         self.delete = self._button(tr("Delete"), self._delete)
+        self.delete.setObjectName("danger")
         self.restore = self._button(tr("Restore"), self._restore)
         project = self._button(tr("New project…"), self._new_project)
         close = self._button(tr("Close"), self.reject)
-        self.problem = _problem()
+        self.problem = Problem()
         side = QVBoxLayout()
+        side.setSpacing(8)
         for button in (self.open_button, self.rename, self.move_button, self.delete, self.restore):
             side.addWidget(button)
         side.addSpacing(16)
@@ -186,9 +189,11 @@ class TablesDialog(_Attempts):
         side.addStretch()
         side.addWidget(close)
         row = QHBoxLayout()
+        row.setSpacing(16)
         row.addWidget(self.tree, 1)
         row.addLayout(side)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addLayout(row)
         layout.addWidget(self.problem)
         self.fill(current)
@@ -297,23 +302,25 @@ class ImportDialog(QDialog):
         self.resize(820, 560)
         self._sheets, self._known = sheets, known
         self.name = QLineEdit(file.stem)
-        self.sheet = QComboBox()
+        self.sheet = drop_down()
         self.sheet.addItems(list(sheets))
         self.header = QCheckBox(tr("The first row holds the column names"))
         self.header.setChecked(True)
         self.only_columns = QCheckBox(tr("Only the columns, without records"))
         self.preview = QTableWidget()
         self.preview.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.about = QLabel()
-        self.about.setObjectName("small")
+        self.preview.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.about = label("", "small")
         box, _ = _buttons(self, tr("Import"))
         form = QFormLayout()
+        form.setSpacing(12)
         form.addRow(tr("New table"), self.name)
         if len(sheets) > 1:
             form.addRow(tr("Sheet"), self.sheet)
         form.addRow("", self.header)
         form.addRow("", self.only_columns)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addLayout(form)
         layout.addWidget(self.preview, 1)
         layout.addWidget(self.about)
@@ -340,9 +347,10 @@ class ImportDialog(QDialog):
         for i in range(len(shown)):
             for j, column in enumerate(columns):
                 self.preview.setItem(i, j, QTableWidgetItem(table.text((str(i), column.id))))
-        self.about.setText(
-            tr("Columns: %d. Records: %d. The first %d are shown.") % (len(columns), len(records), len(shown))
-        )
+        text = tr("Columns: %d. Records: %d.") % (len(columns), len(records))
+        if len(shown) < len(records):
+            text += " " + tr("The first %d are shown.") % len(shown)
+        self.about.setText(text)
         self.result_table = Imported(columns, records)
 
 
@@ -350,37 +358,54 @@ class BackupsDialog(QDialog):
     def __init__(self, parent: QWidget, storage: Storage) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Restore a backup"))
-        self.setMinimumSize(460, 380)
+        self.setMinimumSize(520, 440)
         self.chosen: Path | None = None
-        self._files = storage.automatic_backups()
+        self._files: list[Path] = []
         self.list = QListWidget()
-        for file in self._files:
-            made = datetime.fromtimestamp(file.stat().st_mtime).isoformat()
-            self.list.addItem(f"{moment(made)}   ({file.stat().st_size // 1024} KB)")
-        self.list.setCurrentRow(0)
-        about = QLabel(
-            tr(
-                "VoIx makes a backup each time it starts and keeps the last ten. "
-                "Restoring replaces all tables, glossaries and settings. The present state is backed up first."
-            )
-        )
-        about.setWordWrap(True)
+        self.list.setAccessibleName(tr("Backups"))
+        self.list.currentRowChanged.connect(self._show)
+        about = label(tr("VoIx makes a backup each time it starts and keeps the last ten."), "")
+        self._none = label(tr("There are no backups yet. You can choose a file."), "small")
         other = QPushButton(tr("Choose a file…"))
+        other.setAutoDefault(False)
         other.clicked.connect(self._choose)
-        box, accept = _buttons(self, tr("Restore"))
-        accept.setEnabled(bool(self._files))
+        box, self._restore = _buttons(self, tr("Restore…"))
+        ending = QHBoxLayout()
+        ending.addWidget(other)
+        ending.addWidget(box, 1)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addWidget(about)
+        layout.addWidget(self._none)
         layout.addWidget(self.list, 1)
-        layout.addWidget(other, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(box)
+        layout.addLayout(ending)
+        for file in storage.automatic_backups():
+            self._add(file, len(self._files))
+        self.list.setCurrentRow(0)
+        self._show()
+
+    def _add(self, file: Path, place: int, name: str = "") -> None:
+        made = moment(datetime.fromtimestamp(file.stat().st_mtime).isoformat())
+        self._files.insert(place, file)
+        self.list.insertItem(place, f"{name or made}   ({f'{made}, ' if name else ''}{file.stat().st_size // 1024} KB)")
+
+    def _show(self) -> None:
+        self._none.setHidden(bool(self._files))
+        self._restore.setEnabled(self.list.currentRow() >= 0)
 
     def _choose(self) -> None:
         name, _ = QFileDialog.getOpenFileName(self, tr("Restore a backup"), "", tr("VoIx backups (*.db)"))
         if name:
-            self.chosen = Path(name)
-            super().accept()
+            self._add(Path(name), 0, Path(name).name)
+            self.list.setCurrentRow(0)
+            self._show()
 
     def accept(self) -> None:
-        self.chosen = self._files[self.list.currentRow()]
-        super().accept()
+        """Nothing is restored before the user has confirmed which backup."""
+        row = self.list.currentRow()
+        if row < 0:
+            return
+        details = tr("It replaces all tables, glossaries and settings. The present state is backed up first.")
+        if confirm(self, tr("Restore this backup? %s") % self.list.item(row).text(), details, tr("Restore")):
+            self.chosen = self._files[row]
+            super().accept()

@@ -110,6 +110,7 @@ def test_stopping_finishes_the_phrase_in_progress_and_can_be_repeated() -> None:
         listener.stop()
         listener.stop()
     assert log.events == [("start", 1), ("end", 1), ("start", 2), ("end", 2)] and all(s.closed for s in streams)
+    assert len(listener.levels) == 40 and min(listener.levels) > 0
 
 
 def test_a_lost_microphone_is_reported_after_its_last_phrase(monkeypatch: Any) -> None:

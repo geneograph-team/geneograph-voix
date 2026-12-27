@@ -10,7 +10,9 @@ from PySide6.QtCore import (
     QModelIndex,
     QObject,
     QPersistentModelIndex,
+    QPointF,
     QRect,
+    QRectF,
     Qt,
     QTimer,
     Signal,
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
 from voix.dictation import Dictation
 from voix.language import tr
 from voix.tables import Cell, InsertRow, Key, RemoveRow, SetCell, Step, Table
+from voix.ui.listen import draw_wave
 from voix.ui.palette import LIGHT, Palette
 
 type Index = QModelIndex | QPersistentModelIndex
@@ -148,10 +151,18 @@ class CellDelegate(QStyledItemDelegate):
             painter.drawText(inside, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "?")
             inside = inside.adjusted(0, 0, -14, 0)
         if receiving:
-            painter.setPen(QColor(colors.primary))
-            dots = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            painter.drawText(inside, dots, "●")
-            inside = inside.adjusted(0, 0, -16, 0)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if self._grid.wave:
+                place = QRectF(inside.right() - 28, inside.top() + 7, 28, inside.height() - 14)
+                draw_wave(painter, place, self._grid.wave, QColor(colors.primary))
+                inside = inside.adjusted(0, 0, -34, 0)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(colors.primary))
+                painter.drawEllipse(QPointF(inside.right() - 5, inside.center().y() + 1), 4, 4)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                inside = inside.adjusted(0, 0, -16, 0)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         painter.setPen(QColor(front))
         align = index.data(Role.TextAlignmentRole) or Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         text = painter.fontMetrics().elidedText(str(index.data()), Qt.TextElideMode.ElideRight, inside.width())
@@ -209,6 +220,7 @@ class Grid(QTableView):
         super().__init__()
         self.colors: Palette = LIGHT
         self.receiving: Key | None = None
+        self.wave: list[float] = []  # The latest sound while a phrase is being said.
         self.grid_model: GridModel
         self.dictation: Dictation
         self._moving = False
@@ -272,6 +284,11 @@ class Grid(QTableView):
         id = self.dictation.table.columns[before].id
         # Not while the header still handles the mouse.
         QTimer.singleShot(0, self, lambda: self.attempt(lambda: self.dictation.table.move_column(id, after)))
+
+    def show_wave(self, wave: list[float]) -> None:
+        self.wave = wave
+        if self.receiving:
+            self.viewport().update(self.visualRect(self.grid_model.place(self.receiving)))
 
     def follow(self) -> None:
         """Show where the dictation is now."""

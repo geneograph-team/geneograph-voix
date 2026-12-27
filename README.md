@@ -40,7 +40,9 @@ Windows may warn about an unknown publisher: choose **More info**, then **Run an
 Your voice and records stay on your computer.
 
 Click a cell, press F1 and read. Each phrase goes into the current cell, and the next
-field is selected by itself.
+field is selected by itself. The button at the top left shows whether VoIx is listening. Its
+wave moves with the sound, and a small one appears in the cell that receives the phrase. A
+flat line while you read means that no sound arrives.
 
 | Key | Action |
 | --- | --- |
@@ -53,6 +55,8 @@ field is selected by itself.
 | Delete | Empty the selected cells |
 | Esc | Forget phrases not entered yet, or stop checking |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+N, Ctrl+E | New table, export |
+| Ctrl+Comma | Settings |
 | F6 | Move between the table, the toolbar and the scan |
 | Ctrl+Page Down, Ctrl+Page Up | Next or previous page of the scan |
 | Ctrl+Plus, Ctrl+Minus | Zoom the scan; Ctrl+mouse wheel zooms at the pointer |
@@ -65,7 +69,7 @@ remembers the last page on this computer. Scans in PDF are not supported yet.
 
 **Settings** (the gear) has the interface language (English, Russian, Ukrainian), theme, text
 size, microphone, speech recognition on a graphics card and updates. **Glossary strength**
-there sets how much your lists influence recognition. Try **Strong** if names from your lists
+there sets how much your lists influence recognition. Changes apply at once. Try **Strong** if names from your lists
 are still often wrong.
 
 Tick **Learn names I approve** in the Glossary panel to let the app remember names you type,

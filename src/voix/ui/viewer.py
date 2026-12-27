@@ -200,7 +200,7 @@ class Viewer(QWidget):
         self._images.setText(tr("Open folder…"))
         self.open_image.setText(" " + tr("Open image…"))
         self.open_folder.setText(" " + tr("Open folder…"))
-        self.open_button.setText(" " + tr("Open scan"))
+        self._show_label()
         smaller, larger, fit, rotate = self._view_buttons
         for button, tip in (
             (self.open_button, tr("Open an image or a folder")),
@@ -216,6 +216,16 @@ class Viewer(QWidget):
         if self.scan is None:
             self.note.setText(tr("Read the scan and fill the table in one window. Files are never changed."))
         self._refresh()
+
+    def _show_label(self) -> None:
+        """Only if the page number has room beside it."""
+        text = " " + tr("Open scan")
+        narrow = self.width() < 26 * self.fontMetrics().height()
+        self.open_button.setText("" if narrow else text)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._show_label()
 
     def _button(self, symbol: str, action: Callable[[], None] | None) -> QPushButton:
         button = QPushButton()

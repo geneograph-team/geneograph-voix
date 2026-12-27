@@ -2,13 +2,14 @@ from collections import deque
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QInputDialog, QLabel, QLineEdit, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from voix.dictation import Answer
@@ -16,8 +17,9 @@ from voix.recognition import HINT_STRENGTH, STRONG_HINTS, Result, Samples, Vocab
 from voix.storage import Storage
 from voix.tables import Cell, Key, default_columns
 from voix.ui.columns import ColumnDialog
-from voix.ui.dialogs import ImportDialog, NewTableDialog, TablesDialog
+from voix.ui.dialogs import BackupsDialog, ImportDialog, NewTableDialog, TablesDialog
 from voix.ui.grid import Grid
+from voix.ui.parts import Switch
 from voix.ui.settings import DEFAULTS, SettingsDialog
 from voix.ui.window import Window
 
@@ -312,7 +314,7 @@ def test_columns_are_changed_in_the_window(app: App, monkeypatch: pytest.MonkeyP
     assert labels()[6] == "Возраст" and app.table.columns[6].kind == "number"
     assert window.dictation.current == app.cell(1, "Имя")
     assert window.grid.currentIndex() == window.grid.grid_model.place(app.cell(1, "Имя"))
-    assert window.glossary.column.findText("Column: Возраст") >= 0
+    assert window.glossary.column.findText("Возраст") >= 0
 
     header = window.grid.horizontalHeader()
     header.resizeSection(6, 222)
@@ -541,17 +543,68 @@ def test_rows_and_columns_are_added_by_number(app: App, monkeypatch: pytest.Monk
     assert len(asked) == 1
 
 
-def test_settings_report_only_changes_and_explain_a_missing_microphone(app: App) -> None:
+def settings(app: App, microphones: list[str], problem: str = "") -> SettingsDialog:
+    window: Any = app.window
     values = DEFAULTS | {"language": "en", "microphone": "Old one"}
-    dialog = SettingsDialog(app.window, values, ["Desk"], "", lambda: None)
-    assert dialog.changes() == {}
+    look = lambda: (window.grid.colors, 1.0)  # noqa: E731
+    return SettingsDialog(window, values, microphones, problem, window.apply_settings, lambda: None, look)
+
+
+def test_settings_apply_at_once_and_explain_what_cannot_be_used(app: App, qtbot: QtBot, tmp_path: Path) -> None:
+    window, dialog = app.window, settings(app, ["Desk"])
     dialog.choose("microphone", "Desk")
-    dialog.choose("theme", "dark")
-    assert dialog.changes() == {"microphone": "Desk", "theme": "dark"}
-    app.window.apply_settings(dialog.changes())
-    assert app.window.dictation.microphone_name == "Desk" and app.storage.setting("theme") == "dark"
-    broken = SettingsDialog(app.window, values, [], "no driver", lambda: None)
+    assert window.dictation.microphone_name == "Desk"
+    learn = dialog.controls["learn"]
+    assert isinstance(learn, Switch)
+    learn.click()
+    assert window.glossary.learn.isChecked()
+
+    app.storage.set_setting("models", str(tmp_path))
+    dialog.choose("device", "gpu")  # Its model is not in that folder.
+    device = dialog.controls["device"]
+    assert isinstance(device, QComboBox) and device.currentData() == "cpu"
+    assert "missing" in dialog.lines["device"].hint.text() and app.storage.setting("device") != "gpu"
+
+    dialog.sections.setCurrentRow(0)
+    try:
+        dialog.choose("language", "ru")
+        qtbot.waitUntil(lambda: dialog.windowTitle() == "Настройки")
+        dialog.choose("theme", "dark")
+        assert app.storage.setting("theme") == "dark" and window.listen.text().startswith("Слушать")
+    finally:
+        window.apply_settings({"language": "en"})
+    broken = settings(app, [], "no driver")
     assert any("no driver" in label.text() for label in broken.findChildren(QLabel))
+
+
+def test_the_wave_shows_sound_only_while_listening(app: App) -> None:
+    window: Any = app.window
+    window.dictation.start()
+    window.listen.levels.extend([0.0, 0.1])
+    window.listen._move()
+    window.listen._move()
+    assert window.listen.wave[0] > 0.5 and window.listen.wave[1] == 0  # Flat again without new sound.
+    assert window.grid.wave == []
+    window.dictation.speech_started(window.dictation._session, False)
+    window.listen._move()
+    assert window.listen.hearing and len(window.grid.wave) == 3
+    window.dictation.pause()
+    assert not window.listen.live and not window.listen.wave and window.grid.wave == []
+
+
+def test_a_backup_is_restored_only_after_confirming(app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    file = tmp_path / "mine.db"
+    app.storage.back_up(file)
+    dialog: Any = BackupsDialog(app.window, app.storage)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", Mock(return_value=(str(file), "")))
+    dialog._choose()
+    assert dialog.chosen is None and "mine.db" in dialog.list.item(0).text()
+    answers = Mock(side_effect=[False, True])
+    monkeypatch.setattr("voix.ui.dialogs.confirm", answers)
+    dialog.accept()
+    assert dialog.chosen is None
+    dialog.accept()
+    assert dialog.chosen == file and dialog.result() == 1
 
 
 def test_speech_loads_only_after_the_window_is_drawn(
