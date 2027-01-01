@@ -36,7 +36,7 @@ computer, without the internet.
 
 Everything is included, also the speech model. After the download you need no internet.
 
-VoIx is new and still being tested, so please [tell us](https://github.com/geneograph-team/geneograph-voix/issues)
+VoIx is new and still being tested, so please [tell us on Telegram](https://t.me/geneograph)
 what goes wrong, and export your tables now and then.
 
 ## Install
@@ -104,8 +104,8 @@ The [user guide](docs/user-guide.md) covers the keys, glossaries, columns, templ
 
 ## Help and contribute
 
-- **Something wrong or missing?** [Open an issue](https://github.com/geneograph-team/geneograph-voix/issues).
-  Please leave out recordings and personal data: issues are public.
+- **A question, a problem or an idea?** Write to us in the [GeneoGraph chat on Telegram](https://t.me/geneograph).
+  Please leave out recordings and personal data: the chat is public.
 - **Want to work on the code?** Start with [running from source](docs/building.md) and the
   [contributor guidelines](CONTRIBUTING.md). Pull requests are welcome; the maintainer decides on merging.
 

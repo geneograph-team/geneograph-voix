@@ -4,8 +4,8 @@ Thank you for helping. You can write in English or Russian.
 
 ## Report a problem or an idea
 
-[Open an issue](https://github.com/geneograph-team/geneograph-voix/issues) and say what you did, what you
-expected and what happened, with your system and the version of VoIx. Issues are public: leave out
+Write to us in the [GeneoGraph chat on Telegram](https://t.me/geneograph) and say what you did, what you
+expected and what happened, with your system and the version of VoIx. The chat is public: leave out
 recordings, archival records and personal data.
 
 ## Change the code
